@@ -55,8 +55,12 @@ export function shownInput(tool, input) {
   const found = [input, ...actions.map(a => a?.input)].map(i => first(i, ['action_summary'])).find(Boolean)
     ?? [...actions.filter(a => a?.name === 'navigate').map(a => a.input), input].map(i => first(i, ['url'])).find(Boolean);
   if (found) return found;
-  const quiet = READS.includes(step) ? 'Reading the page'
-    : step === 'computer' && LOOKS.includes(input?.action) ? 'Looking at the page'
+  // A batch that only looks or reads says so, as the single step would
+  const calls = actions.length ? actions.map(a => [a?.name, a?.input]) : [[step, input]];
+  const reads = ([name]) => READS.includes(name);
+  const looks = ([name, i]) => name === 'computer' && LOOKS.includes(i?.action);
+  const quiet = calls.every(reads) ? 'Reading the page'
+    : calls.every(c => reads(c) || looks(c)) ? 'Looking at the page'
       : 'Working in the browser';
   return { key: 'action_summary', value: quiet };
 }

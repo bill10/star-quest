@@ -45,10 +45,12 @@ export const LINE_CHARS = 120;
 const SILENT = new Set(['mcp__star-quest__set_status', 'mcp__star-quest__tell_user', 'ToolSearch']);
 const MCP_NAME = /(?<![\w/.-])mcp__[A-Za-z0-9_-]+?__[A-Za-z0-9_-]+(?![\w/.])/g; // a name on its own, never part of a path or file name
 const MASK = '•••';
-const SECRET_VALUE = /(\bauthorization\s*[:=]\s*(?:bearer\s+|basic\s+|token\s+)?|\bbearer\s+|\b(?:token|password|passwd|api[_-]?key|secret)\s*[=:]\s*)(?:"[^"]*"|'[^']*'|[^\s"']+)/gi;
+const SECRET_VALUE = /(\bauthorization\s*[:=]\s*(?:bearer\s+|basic\s+|token\s+)?|\bbearer\s+|\b(?:[a-z0-9]+[_-])*(?:token|password|passwd|api[_-]?key|secret)\s*[=:]\s*)(?:"[^"]*"|'[^']*'|[^\s"']+)/gi;
+const URL_LOGIN = /(:\/\/)[^\s\/?#]+@/g; // the name and password before a URL's host
 const LONG_RUN = /[A-Za-z0-9+_=-]{32,}/g;
 export function maskSecrets(text) {
   return String(text)
+    .replace(URL_LOGIN, `$1${MASK}@`)
     .replace(SECRET_VALUE, (_, head) => head + MASK)
     .replace(LONG_RUN, run => (/[A-Za-z]/.test(run) && /\d/.test(run) ? MASK : run));
 }
