@@ -281,6 +281,8 @@ test('the hook script: trims, posts with the token, prints nothing, exits 0, and
     r = await run({ hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: '/x' }, tool_response: { file: 'secret' } });
     assert.deepEqual(got[1].body, { hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: '/x' } }, 'one main input value, never the result');
     assert.deepEqual(trim({ hook_event_name: 'UserPromptSubmit', prompt: 'x'.repeat(500) }).prompt.length, 200);
+    await run({ hook_event_name: 'PreToolUse', tool_name: 'mcp__claude-in-chrome__browser_batch', tool_input: { actions: [{ name: 'computer', input: { action: 'type', text: 'made-up words', action_summary: 'Fills in the name field' } }] } });
+    assert.deepEqual(got[2].body.tool_input, { action_summary: 'Fills in the name field' }, 'the nested sentence, nothing else of the batch');
     // The server is down: spooled, still nothing printed and exit 0
     await new Promise(res => server.close(res));
     r = await run({ hook_event_name: 'Stop', prompt_id: 'p', last_assistant_message: 'The reply' });
@@ -330,6 +332,39 @@ test('the status line: the hook\'s own words, readable tool name + main input, c
   assert.equal(statusFor('WebFetch', { url: 'https://x.test/?token=abcd1234&b=1' }), 'WebFetch: https://x.test/?token=•••');
   assert.equal(statusFor('Read', { file_path: '/a/ghp_abcdefghijklmnopqrstuvwxyz0123456789' }), 'Read: /a/•••');
   assert.equal(statusFor('Read', { file_path: '/Users/alex/.ssh/config' }), 'Read: /Users/alex/.ssh/config', 'paths are not hidden');
+  assert.equal(statusFor('WebFetch', { url: 'https://u:hunter2@example.test/cb?access_token=abc123' }), 'WebFetch: https://•••@example.test/cb?access_token=•••');
+  assert.equal(statusFor('Bash', { command: 'CLIENT_SECRET=abc123 refresh-token: xyz npm start' }), 'CLIENT_SECRET=••• refresh-token: ••• npm start');
+});
+
+// Value: protects=Home says what a browser step does, from the one value the hook sends; fails_when=a bare tool name ("claude in chrome: computer") reaches Home, typed text or the rest of a step's input is sent, or the hook and the status line disagree; seam=trim+statusFor
+test('browser steps: the hook sends one value, and the status line says what the step does', () => {
+  const chrome = 'mcp__claude-in-chrome__';
+  const check = (tool, input, sent, line) => {
+    const trimmed = trim({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input }).tool_input;
+    assert.deepEqual(trimmed, sent, `sent for ${tool}`);
+    assert.equal(statusFor(tool, trimmed), line);
+    assert.equal(statusFor(tool, input), line, 'the same from the whole input');
+  };
+  const says = s => ({ action_summary: s });
+  check(`${chrome}computer`, { action: 'left_click', coordinate: [10, 20], tabId: 1, action_summary: 'Opens the settings page' }, says('Opens the settings page'), 'Opens the settings page');
+  check(`${chrome}computer`, { action: 'screenshot', tabId: 1 }, says('Looking at the page'), 'Looking at the page');
+  check(`${chrome}computer`, { action: 'wait', duration: 2 }, says('Looking at the page'), 'Looking at the page');
+  check(`${chrome}computer`, { action: 'type', text: 'made-up words' }, says('Working in the browser'), 'Working in the browser');
+  check(`${chrome}find`, { query: 'the save button' }, says('Reading the page'), 'Reading the page');
+  check('mcp__Claude_Browser__read_page', {}, says('Reading the page'), 'Reading the page');
+  check(`${chrome}navigate`, { url: 'https://example.test/docs', tabId: 1 }, { url: 'https://example.test/docs' }, 'Opening https://example.test/docs');
+  check(`${chrome}navigate`, { url: 'back' }, { url: 'back' }, 'Going back');
+  check(`${chrome}navigate`, { url: 'https://example.test/', action_summary: 'Opens the example home page' }, says('Opens the example home page'), 'Opens the example home page');
+  const shot = { name: 'computer', input: { action: 'screenshot' } };
+  const go = { name: 'navigate', input: { url: 'https://example.test/a' } };
+  const click = { name: 'computer', input: { action: 'left_click', action_summary: 'Presses Save' } };
+  check(`${chrome}browser_batch`, { actions: [go, shot, click, { name: 'computer', input: { action_summary: 'Closes the box' } }] }, says('Presses Save'), 'Presses Save');
+  check(`${chrome}browser_batch`, { actions: [shot, go] }, { url: 'https://example.test/a' }, 'Opening https://example.test/a');
+  check(`${chrome}browser_batch`, { actions: [shot] }, says('Looking at the page'), 'Looking at the page');
+  check(`${chrome}browser_batch`, { actions: [{ name: 'get_page_text', input: {} }] }, says('Reading the page'), 'Reading the page');
+  check(`${chrome}browser_batch`, { actions: [shot, { name: 'computer', input: { action: 'left_click' } }] }, says('Working in the browser'), 'Working in the browser');
+  assert.equal(statusFor(`${chrome}computer`, says('Types token=abcd1234 into the field')), 'Types token=••• into the field');
+  assert.equal(statusFor(`${chrome}tabs_context_mcp`), 'Working in the browser');
 });
 
 // Value: protects=a reply shows or offers a local file only from the allowed folders, and any other path is never served; fails_when=a path outside them (or a symlink leading out) is handed to the Backpack; seam=allowedRoots+localFiles

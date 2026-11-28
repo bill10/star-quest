@@ -7,8 +7,8 @@
 //   [Job board] or [Bulletin] line, the restart prompt, [Money]) is background. The user's messages it takes in are
 //   those given to Vega and still waiting for a reply when it opens (took).
 // - During a user's turn, each PreToolUse sets Home's status line: a Bash call's own description
-//   (as Claude Code wrote it; else the command), any other tool its readable name and main input (statusFor), cut to
-//   one length, with credentials masked. Never a result.
+//   (as Claude Code wrote it; else the command), a browser step what it does, any other tool its readable name and
+//   main input (statusFor), cut to one length, with credentials masked. Never a result.
 //   set_status still works and wins until the next tool call. A background turn's tools are no status line: each is a
 //   step on Home's "What I'm doing" paper only (chat.ownToolStep), under the turn's reason ("Checking on the quests"),
 //   and Vega's box never changes for them (11/26).
@@ -26,12 +26,14 @@
 import { readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { basename, join, resolve, sep } from 'path';
 import { PREFIX } from './chat.js';
-import { mainInput } from './vega-hook.js';
+import { BROWSER_TOOL, shownInput } from './vega-hook.js';
 
 export const TURN_FILE = 'vega-turn.json';
 
 // Home's status line for a tool call is what the hook says, not a table of sentences:
 //   Bash: its description as Claude Code wrote it, else the command itself.
+//   A call with an action_summary (the browser's tools): that sentence alone. A browser step without one: "Opening"
+//   and the address it goes to, else a few plain words ("Looking at the page"); never its tool name (shownInput).
 //   Anything else: the tool's name made readable ("Read", "WebSearch", "Google Sheets: update values") and, after a
 //   colon, its main input (the first of MAIN_INPUT present: a path, a query, a URL...).
 // One limit (LINE_CHARS, cut at a word with "…"), whitespace collapsed. The one guard: anything that looks like a
@@ -43,10 +45,12 @@ export const LINE_CHARS = 120;
 const SILENT = new Set(['mcp__star-quest__set_status', 'mcp__star-quest__tell_user', 'ToolSearch']);
 const MCP_NAME = /(?<![\w/.-])mcp__[A-Za-z0-9_-]+?__[A-Za-z0-9_-]+(?![\w/.])/g; // a name on its own, never part of a path or file name
 const MASK = '•••';
-const SECRET_VALUE = /(\bauthorization\s*[:=]\s*(?:bearer\s+|basic\s+|token\s+)?|\bbearer\s+|\b(?:token|password|passwd|api[_-]?key|secret)\s*[=:]\s*)(?:"[^"]*"|'[^']*'|[^\s"']+)/gi;
+const SECRET_VALUE = /(\bauthorization\s*[:=]\s*(?:bearer\s+|basic\s+|token\s+)?|\bbearer\s+|\b(?:[a-z0-9]+[_-])*(?:token|password|passwd|api[_-]?key|secret)\s*[=:]\s*)(?:"[^"]*"|'[^']*'|[^\s"']+)/gi;
+const URL_LOGIN = /(:\/\/)[^\s\/?#]+@/g; // the name and password before a URL's host
 const LONG_RUN = /[A-Za-z0-9+_=-]{32,}/g;
 export function maskSecrets(text) {
   return String(text)
+    .replace(URL_LOGIN, `$1${MASK}@`)
     .replace(SECRET_VALUE, (_, head) => head + MASK)
     .replace(LONG_RUN, run => (/[A-Za-z]/.test(run) && /\d/.test(run) ? MASK : run));
 }
@@ -68,11 +72,16 @@ export function cutLine(text, max = LINE_CHARS) {
 export function statusFor(tool, input = {}) {
   const name = String(tool || '');
   if (SILENT.has(name)) return null;
+  const shown = shownInput(name, input);
+  const main = shown?.value;
   let line;
   if (name === 'Bash') {
-    line = mainInput(input, ['description', 'command']) ?? 'Bash';
+    line = main ?? 'Bash';
+  } else if (shown?.key === 'action_summary') {
+    line = main; // what the step does, in a sentence: shown alone, as a Bash description is
+  } else if (shown?.key === 'url' && BROWSER_TOOL.test(name)) {
+    line = main === 'back' || main === 'forward' ? `Going ${main}` : `Opening ${main}`;
   } else {
-    const main = mainInput(input);
     const label = readableName(name) || 'Working';
     line = main ? `${label}${label.includes(': ') ? ' ' : ': '}${main}` : label;
   }
