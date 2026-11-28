@@ -230,3 +230,81 @@ test('the count and a file import both work the streams out, for a bank by file 
     assert.deepEqual(streams(db).map(x => x.description).sort(), ['CITY WATER UTILITY', 'HILLTOP INTERNET']);
   } finally { cleanup(); }
 });
+
+// A bill that moved to another account or card: the household paid it from checking …1111, then from …2222; a card
+// bill went from card …3333 to card …4444. Made-up payees and amounts.
+function moves(db) {
+  db.exec("INSERT INTO accounts (account_id, item_id, name, type, subtype, mask, owner) VALUES ('chk2','item1','Harbor Joint Checking','depository','checking','2222','sam')");
+  db.exec("INSERT INTO accounts (account_id, item_id, name, type, subtype, mask, owner) VALUES ('cc3','item1','Harbor Rewards','credit','credit card','3333','sam')");
+  db.exec("INSERT INTO accounts (account_id, item_id, name, type, subtype, mask, owner) VALUES ('cc4','item1','Harbor Travel','credit','credit card','4444','sam')");
+  const on = (from, k) => iso(months(-k, new Date(`${days(from)}T00:00:00Z`)));
+  // a monthly Zelle from …1111 for eight months, then from …2222 (eleven days ago); a new Conf# and memo every time
+  for (let k = 8; k >= 1; k--) txn(db, 'chk', on(-11, k), 221.02, `Zelle payment to Pat Lee Conf# Q${k}X7${k}K; rent ${k}`);
+  txn(db, 'chk2', days(-11), 221.02, 'ZELLE PAYMENT TO PAT LEE CONF# M4N8P2');
+  // an insurer on card …3333 for six months, then on card …4444 (nine days ago)
+  for (let k = 6; k >= 1; k--) txn(db, 'cc3', on(-9, k), 227.31, 'HARBORLINE INSURANCE 800-555-0199', 'Harborline Insurance');
+  txn(db, 'cc4', days(-9), 227.31, 'HARBORLINE INS #5521', 'Harborline Insurance');
+  // a real skip: internet on …1111, nothing this month, anywhere
+  for (let k = 6; k >= 1; k--) txn(db, 'chk', on(-10, k), 60, 'BRIGHTWAVE INTERNET');
+  // a near-match that is not one: a Zelle of the same amount to someone else, from …2222, the day it was due
+  for (let k = 6; k >= 1; k--) txn(db, 'chk', on(-12, k), 150, `Zelle payment to Jordan Kim Conf# J${k}Z; lessons`);
+  txn(db, 'chk2', days(-12), 150, 'Zelle payment to Casey Park Conf# C9Z; lessons');
+}
+
+// Value: protects=recurring_changed's "skipped"; fails_when=a bill paid from another account or card reads as skipped, shows twice, loses first_seen_at, a real skip goes quiet, or another payee of the same amount counts as the bill; why_new=the household's own moves were flagged; seam=refresh on a real store, then the copied recurring_changed and new_recurring detectors and money_recurring; no_claim=Plaid's streams
+test('a bill that moved to another account or card is not skipped; a real skip, and another payee of the same amount, still are', () => {
+  const { dir, db, cleanup } = setup();
+  try {
+    moves(db);
+    // before the move: the streams on the old accounts
+    recurring.refresh(db, `${days(-15)} 12:00:00`);
+    const before = Object.fromEntries(streams(db).map(r => [r.account_id + ':' + (r.merchant_name ?? r.description).slice(0, 18), r]));
+    const zelle = Object.values(before).find(r => r.account_id === 'chk' && /pat lee/i.test(r.description));
+    const ins = Object.values(before).find(r => r.merchant_name === 'Harborline Insurance');
+    assert.ok(zelle && ins, 'both streams found before the move');
+    assert.equal(ins.account_id, 'cc3');
+
+    recurring.refresh(db, AS_OF);
+    const all = streams(db);
+    const pat = all.filter(r => /pat lee/i.test(r.description));
+    assert.equal(pat.length, 1, 'the Zelle is one stream');
+    assert.deepEqual([pat[0].stream_id, pat[0].account_id, pat[0].is_active, pat[0].last_date, pat[0].frequency, pat[0].first_seen_at],
+      [zelle.stream_id, 'chk2', 1, days(-11), 'MONTHLY', zelle.first_seen_at], 'on the new account, the same stream, still seen since its start');
+    assert.equal(pat[0].predicted_next_date, iso(months(1, new Date(`${days(-11)}T00:00:00Z`))));
+    const hl = all.filter(r => r.merchant_name === 'Harborline Insurance');
+    assert.deepEqual(hl.map(r => [r.stream_id, r.account_id, r.is_active, r.last_date, r.first_seen_at]), [[ins.stream_id, 'cc4', 1, days(-9), ins.first_seen_at]]);
+    assert.ok(!all.some(r => /casey park/i.test(r.description)), 'one Zelle to someone else is not a stream');
+
+    const rule = name => detect.detectors().find(f => f.endsWith(`/${name}.sql`));
+    const alerts = kind => db.prepare('SELECT payload_json FROM alerts WHERE kind=? ORDER BY id').all(kind).map(r => JSON.parse(r.payload_json));
+    detect.runOne(db, rule('recurring_changed'), AS_OF);
+    const skipped = alerts('anomaly:recurring_changed');
+    assert.deepEqual(skipped.map(a => [a.change, a.mask, a.last_amount]).sort(), [['skipped', '1111', 150], ['skipped', '1111', 60]],
+      'the internet bill and Jordan Kim skipped; Pat Lee and the insurer moved');
+    assert.ok(skipped.some(a => a.merchant === 'BRIGHTWAVE INTERNET'));
+    assert.ok(skipped.some(a => /jordan kim/i.test(a.merchant)));
+    detect.runOne(db, rule('new_recurring'), AS_OF);
+    assert.deepEqual(alerts('new_recurring'), [], 'a moved bill is not a new one');
+
+    const money = createMoneyTools({ configDir: dir });
+    const answer = r => (typeof r === 'string' ? JSON.parse(r.slice(r.indexOf('\n') + 1)) : r);
+    const shown = answer(money.call('money_recurring', { include_ended: true })).recurring;
+    assert.equal(shown.filter(r => /pat lee/i.test(r.merchant)).length, 1, 'shown once');
+    assert.equal(shown.filter(r => r.merchant === 'Harborline Insurance').length, 1, 'shown once');
+
+    // the same again: nothing moves back
+    recurring.refresh(db, `${days(1)} 12:00:00`);
+    assert.deepEqual(streams(db).map(r => [r.stream_id, r.account_id, r.first_seen_at]), all.map(r => [r.stream_id, r.account_id, r.first_seen_at]));
+  } finally { cleanup(); }
+});
+
+// Value: protects=the Zelle payee as the merchant; fails_when=two payees share a key, or the Conf#/memo/case splits one; why_new=new; seam=merchantKey; no_claim=other banks' wording beyond these
+test('a Zelle line is its payee: the Conf# and memo left out, short names kept', () => {
+  const k = recurring.merchantKey;
+  assert.equal(k('Zelle payment to Pat Lee Conf# A1B2C3; rent'), 'zelle pat lee');
+  assert.equal(k('ZELLE PAYMENT TO PAT LEE CONF# Z9Y8'), 'zelle pat lee');
+  assert.equal(k('Zelle to Pat Lee Memo: October'), 'zelle pat lee');
+  assert.notEqual(k('Zelle payment to Al Wu Conf# 1'), k('Zelle payment to Bo Li Conf# 2'));
+  assert.notEqual(k('Zelle payment to Pat Lee Conf# 1'), k('Zelle payment to Pat Leeds Conf# 1'));
+  assert.equal(k('Zelle'), 'zelle', 'no payee: the name as before');
+});

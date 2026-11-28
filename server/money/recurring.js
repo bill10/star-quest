@@ -14,7 +14,10 @@
 // - Group: account, direction (amount > 0 is an outflow, < 0 an inflow, Plaid's sign) and merchant: Plaid's
 //   merchant_entity_id, else the normalised merchant (the alias, else merchant_name, else the raw name; see merchantKey).
 //   A row with no entity id whose normalised name is one entity's on that account joins that entity's group.
-//   One charge per day: the biggest of a day's charges.
+//   One charge per day: the biggest of a day's charges. A Zelle line's merchant is its payee (zellePayee).
+// - Moved: a stream overdue on its account whose merchant charged an amount within AMOUNT_STEP on another account
+//   after its last charge (before it would read as ended) moved there, and is not a skip: one stream, on the new
+//   account, keeping its stream_id and first_seen_at (see movedTo). A real skip has no such charge anywhere.
 // - Frequency: walking back from the latest charge, the longest run of charges each one interval before the next:
 //       WEEKLY        7 days ± 1
 //       BIWEEKLY      gaps of 12 to 16 days, averaging at most 14.6
@@ -83,7 +86,21 @@ const NOISE = new Set(['com', 'www', 'net', 'org', 'inc', 'llc', 'ltd', 'corp', 
 // "NETFLIX.COM 866-555-0100 CA", "Netflix.com #4821" and "Netflix" are one merchant; "Acme Gym" and "Acme Gym Kids"
 // are two, and so are "BP #1234 SPRINGFIELD" and "QT 55 SPRINGFIELD". Nothing left (a name in another script, or only
 // digits): the whole name, spaces collapsed, so it never shares an empty key with another.
+// A Zelle line is the payee's: "Zelle payment to Pat Lee Conf# A1B2C3; rent" and "ZELLE TO PAT LEE MEMO: RENT" are
+// one merchant, "zelle pat lee", every word of the name kept (so "Al Wu" and "Bo Li" never share a key), the Conf#,
+// reference and memo left out.
+const ZELLE = /\bzelle\b/i;
+export function zellePayee(s) {
+  const m = String(s ?? '').toLowerCase().match(/\bzelle\b(.*)$/);
+  if (!m) return null;
+  const rest = m[1].replace(/^[^a-z]*(?:(?:payment|transfer|pmt|instant|sent|send|debit)\b[^a-z]*)*(?:(?:to|from)\b)?/, '')
+    .split(/\b(?:conf|confirmation|ref|reference|memo|id|on\s+\d)\b|[#;:\d]/)[0];
+  const words = rest.replace(/[^a-z]+/g, ' ').trim();
+  return words || null;
+}
 export function merchantKey(s) {
+  const payee = ZELLE.test(String(s ?? '')) ? zellePayee(s) : null;
+  if (payee) return `zelle ${payee}`;
   const low = String(s ?? '').toLowerCase();
   const words = low.replace(/[^a-z]+/g, ' ').trim().split(' ').filter(w => w && !NOISE.has(w));
   const kept = words.filter((w, i) => i === 0 || w.length > 2);
@@ -146,50 +163,110 @@ export function streamOf(charges, asOfDay) {
 }
 
 // --- detect ------------------------------------------------------------------------------------------
+// A row's merchant name, as its group reads it: the alias; else, for a Zelle line, its payee (the raw name holds it,
+// and merchant_name, when the bank fills one, is often just "Zelle"); else merchant_name, else the raw name
+const nameKey = r => merchantKey(r.alias_canonical ?? (ZELLE.test(r.name ?? '') ? r.name : (r.merchant_name ?? r.name)));
+const isZelle = r => !r.alias_canonical && ZELLE.test(r.name ?? '') && zellePayee(r.name) !== null;
+
+// A bill that moved to another account or card: the stream on the old account is overdue (no charge by its predicted
+// date and the tolerance), and the same merchant (the same entity, or the same normalised name: for Zelle, the same
+// payee) charged an amount within AMOUNT_STEP of the last one on another account, in the same direction, after the
+// old stream's last charge and before it would read as ended. Then it is one stream that moved, not a skip: the
+// charges on the new account carry it on, and it sits on the new account (once). A real skip has no such charge. Not a
+// move when the other account already had a stream of its own at that merchant before the old one stopped (two bills).
+function movedTo(g, s, groups, asOfDay, consumed) {
+  const f = FREQUENCIES.find(x => x.name === s.frequency);
+  const next = dayNum(s.predicted_next_date);
+  if (asOfDay <= next + f.tol) return null; // not overdue yet
+  const lastDay = s.last.day, end = (f.name === 'SEMI_MONTHLY' ? addMonths(lastDay, 1) : step(f, next)) + f.tol;
+  let best = null;
+  for (const h of groups) {
+    if (h === g || consumed.has(h) || h.direction !== g.direction || g.accounts.includes(h.account_id)) continue;
+    if (h.key !== g.key && ![...h.names].some(n => g.names.has(n))) continue;
+    const c = [...h.days.values()].filter(x => x.day > lastDay && x.day <= end && fits(x.amount, s.last_amount)).sort((x, y) => x.day - y.day)[0];
+    if (!c || (best && best.c.day <= c.day)) continue;
+    const own = h.days.size >= MIN_COUNT ? streamOf([...h.days.values()].filter(x => x.day <= lastDay).sort((x, y) => x.day - y.day), asOfDay) : null;
+    if (own) continue; // the other account had this bill already: two bills, and the old one stopped
+    best = { h, c };
+  }
+  return best;
+}
+
 export function detect(db, asOf = nowLocal()) {
   const asOfDay = dayNum(asOf);
   const rows = db.prepare("SELECT transaction_id, account_id, date, amount, name, merchant_name, merchant_entity_id, alias_canonical FROM tx_now "
     + "WHERE pending = 0 AND amount <> 0 AND account_type IN ('depository', 'credit') AND date <= date(?) ORDER BY date, transaction_id").all(asOf);
-  // a name seen with exactly one entity id on an account: rows with that name and no id join the entity's group
+  // a name seen with exactly one entity id on an account: rows with that name and no id join the entity's group. A
+  // Zelle line's entity is Zelle's, shared by every payee: the payee is the merchant, so its entity id is passed over.
   const named = new Map();
   for (const r of rows) {
-    if (!r.merchant_entity_id) continue;
-    const k = `${r.account_id}|${merchantKey(r.alias_canonical ?? r.merchant_name ?? r.name)}`;
+    if (!r.merchant_entity_id || isZelle(r)) continue;
+    const k = `${r.account_id}|${nameKey(r)}`;
     const ids = named.get(k) ?? new Set();
     ids.add(r.merchant_entity_id);
     named.set(k, ids);
   }
-  const groups = new Map();
+  const byKey = new Map();
   for (const r of rows) {
     const direction = r.amount > 0 ? 'outflow' : 'inflow';
-    let entity = r.merchant_entity_id;
-    const name = merchantKey(r.alias_canonical ?? r.merchant_name ?? r.name);
+    let entity = isZelle(r) ? null : r.merchant_entity_id;
+    const name = nameKey(r);
     if (!entity) {
       const ids = named.get(`${r.account_id}|${name}`);
       if (ids?.size === 1) [entity] = ids;
     }
     const key = entity ? `e:${entity}` : `n:${name}`;
     const g = `${r.account_id}\u0000${direction}\u0000${key}`;
-    if (!groups.has(g)) groups.set(g, { account_id: r.account_id, direction, key, entity, days: new Map() });
-    const days = groups.get(g).days, d = dayNum(r.date), was = days.get(d);
-    if (!was || Math.abs(r.amount) > Math.abs(was.amount)) days.set(d, { day: d, amount: r.amount, row: r }); // one charge a day: the biggest
+    if (!byKey.has(g)) byKey.set(g, { account_id: r.account_id, accounts: [r.account_id], direction, key, entity, names: new Set(), days: new Map() });
+    const grp = byKey.get(g), d = dayNum(r.date), was = grp.days.get(d);
+    grp.names.add(name);
+    if (!was || Math.abs(r.amount) > Math.abs(was.amount)) grp.days.set(d, { day: d, amount: r.amount, row: r }); // one charge a day: the biggest
   }
-  const out = [];
-  for (const g of groups.values()) {
+  const groups = [...byKey.values()];
+  // each group's own stream, then the oldest first, so a bill's first account is where its chain starts
+  const own = new Map();
+  for (const g of groups) {
     if (g.days.size < MIN_COUNT) continue;
     const s = streamOf([...g.days.values()].sort((a, b) => a.day - b.day), asOfDay);
-    if (!s) continue;
+    if (s) own.set(g, s);
+  }
+  const order = [...own.keys()].sort((a, b) => own.get(a).run[0].day - own.get(b).run[0].day || own.get(a).last.day - own.get(b).last.day);
+  const found = [], consumed = new Set(); // consumed: a group a moved bill's chain took in
+  for (const g of order) {
+    if (consumed.has(g)) continue;
+    let s = own.get(g);
+    consumed.add(g);
+    // follow the bill from account to account (it may have moved more than once)
+    let at = g;
+    const days = new Map(g.days);
+    for (let m; (m = movedTo(at, s, groups, asOfDay, consumed));) {
+      const add = [...m.h.days.values()].filter(c => c.day >= m.c.day);
+      const merged = new Map(days);
+      for (const c of add) if (!merged.has(c.day) || Math.abs(c.amount) > Math.abs(merged.get(c.day).amount)) merged.set(c.day, c);
+      const moved = streamOf([...merged.values()].sort((a, b) => a.day - b.day), asOfDay);
+      if (!moved || moved.last.day < m.c.day) break; // the charges do not carry the stream on: leave it where it was
+      consumed.add(m.h);
+      for (const [d, c] of merged) days.set(d, c);
+      s = moved;
+      at = { ...m.h, accounts: [...at.accounts, m.h.account_id], names: new Set([...at.names, ...m.h.names]) };
+    }
+    found.push({ g, at, s });
+  }
+  const out = [];
+  for (const { g, at, s } of found) {
     const last = s.last.row;
     const merchant = [...s.run].reverse().map(c => c.row.merchant_name).find(m => m && m.trim()) ?? null;
     out.push({
-      stream_id: streamId(g.account_id, g.direction, g.key, s.frequency), account_id: g.account_id, direction: g.direction,
-      merchant_entity_id: g.entity ?? null,
+      // the id is the first account's, so a stream that moved keeps its id (and first_seen_at, and any "I cancelled it")
+      stream_id: streamId(g.account_id, g.direction, g.key, s.frequency), account_id: at.account_id, direction: g.direction,
+      merchant_entity_id: at.entity ?? g.entity ?? null,
       // the charges' own merchant_name, as Plaid's streams held: the readers match a charge on it (budgets.RECURRING,
       // recurring_price), and an alias would match none. The raw name is the description.
       merchant_name: merchant,
       description: last.name ?? null, frequency: s.frequency, avg_amount: s.avg_amount, last_amount: s.last_amount,
       first_date: s.first_date, last_date: s.last_date, predicted_next_date: s.predicted_next_date,
       status: s.active ? 'MATURE' : 'TOMBSTONED', is_active: s.active ? 1 : 0, merchant_key: g.key,
+      accounts: at.accounts, // every account it was charged on, oldest first (not stored: refresh's heirs read it)
     });
   }
   return out.sort((a, b) => (a.stream_id < b.stream_id ? -1 : 1));
@@ -229,7 +306,7 @@ export function refresh(db, asOf = nowLocal()) {
       let seen = asOf;
       if (!known.has(s.stream_id)) {
         const keys = streamKeys(s);
-        const same = old.filter(p => p.account_id === s.account_id && p.direction === s.direction && rowKeys(p).some(k => keys.has(k)));
+        const same = old.filter(p => (s.accounts ?? [s.account_id]).includes(p.account_id) && p.direction === s.direction && rowKeys(p).some(k => keys.has(k)));
         if (same.length) {
           seen = same.map(p => p.first_seen_at).sort()[0]; // the oldest: not news again
           for (const p of same) heirs.set(p.stream_id, [...(heirs.get(p.stream_id) ?? []), s]);
