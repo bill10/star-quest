@@ -108,7 +108,8 @@ function renderLog(messages) {
   if (end) logbook.scrollTop = logbook.scrollHeight;
 }
 
-// ----- the input: Enter sends what you typed, Shift+Enter is a new line. Empty, Enter shows Vega's next page
+// ----- the input: Enter sends what you typed, Shift+Enter is a new line. Empty, Enter shows Vega's next page. Nothing else typed
+// there turns a page while pages remain (11/27): not a letter, not a Space, not a page read aloud to its end while you type
 const words = () => { const r = input.getBoundingClientRect(), s = getComputedStyle(input); return { x: r.left + input.clientLeft + parseFloat(s.paddingLeft), y: r.top + input.clientTop + parseFloat(s.paddingTop) }; };
 const clearInput = () => { input.value = ''; input.dispatchEvent(new Event('input')); };
 // What you typed and haven't sent: kept for the tab, so going to Party and back (or a reload) finds it still in the input.
@@ -118,6 +119,8 @@ input.addEventListener('input', () => { try { if (input.value) sessionStorage.se
 // Starting to type is moving on from the line in the box (once, as the input goes from empty to words, not on every key): with
 // Next up, as Next is; else from the line once it is shown to its last page, so a line Vega says next shows at once, the box
 // being at rest. Not from a question's (its choices or your answer move on from it) or a page still waiting for Enter
+let typedAt = -1; // when you last typed in the input yourself (a draft put back or dictation fires 'input' too, untrusted)
+input.addEventListener('input', e => { if (e.isTrusted) typedAt = performance.now(); });
 let hadWords = !!input.value.trim(), started = false; // started: the module has run (a draft put back as it loads moves on from nothing)
 input.addEventListener('input', () => {
   const has = !!input.value.trim();
@@ -139,12 +142,12 @@ input.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
   e.preventDefault();
   if (input.value.trim() || picked.length) form.requestSubmit();
-  else if (!typing()) forth();
+  else if (!typing()) { if (input.value) clearInput(); forth(); } // a stray space typed first goes with the page it didn't turn
 });
 addEventListener('keydown', e => {
   if (!more() || typing() || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open) return;
   if (e.key !== 'Enter' && e.key !== ' ') return;
-  if (e.target.matches('textarea') && (e.key === 'Enter' || input.value)) return;
+  if (e.target.closest('textarea, input')) return; // in the input a Space is a space, never a page (11/27); its own handler has Enter
   if (e.target.closest('a, button, [contenteditable]')) return;
   e.preventDefault();
   forth();
@@ -677,7 +680,7 @@ let reflow = null, reflowing = 0;
 addEventListener('resize', () => { clearTimeout(reflowing); reflowing = setTimeout(() => reflow?.(), 150); });
 let gen = 0; // each change of what the box shows: a line still paging from before stops where it is
 // said: the message, when it is new and read aloud is on (see Read aloud below): each page is spoken as it types in,
-// and once spoken, the next page turns by itself; Enter turns it sooner, cutting the voice off for the next page
+// and once spoken, the next page turns by itself (not while you are typing a reply); Enter turns it sooner, cutting the voice off for the next page
 // files: the line's own (tell_user, notify_user, post_note: files), shown under its last page once it has typed in: a picture large,
 // fitted to the box's width (and a height that keeps the plate in view), opening full size in a new tab. Never read aloud.
 // A tall picture scrolls in its frame on a desktop: its foot fades while there is more below, as the line's does.
@@ -700,7 +703,7 @@ async function speak(text, g, id, sub = '', said = null, files = null) {
   let all = pages(text), was = Math.min(seen(id), all.length - 1), tall = say.clientHeight; // typed out before: shown at once, on the page you last saw
   for (let i = 0; i < all.length; i++) {
     if (i < was) continue;
-    const page = all[i];
+    const page = all[i], shownAt = performance.now();
     lineEl.className = 'line';
     lineEl.replaceChildren(md(page));
     subEl.textContent = i === all.length - 1 ? sub : '';
@@ -719,7 +722,9 @@ async function speak(text, g, id, sub = '', said = null, files = null) {
       skipPages = () => r(true);
       reflow = () => { if (!growing && say.clientHeight !== tall) r('reflow'); }; // not while the box grows to the height it was paged for
       reflow();
-      voiced?.then(done => { if (done) setTimeout(() => r(false), 400); }); // read to its end: on to the next page
+      // read to its end: on to the next page, unless you are typing a reply (words you typed since this page came, not a draft put
+      // back or dictation): then it waits for Enter (empty), the hint or a tap, or for the input to be emptied again (11/27)
+      voiced?.then(done => { if (done) setTimeout(function turn() { if (input.value.trim() && typedAt > shownAt) input.addEventListener('input', turn, { once: true }); else r(false); }, 400); });
       pageAt = `${i + 1}/${all.length}`;
       cue();
     });
