@@ -2,6 +2,7 @@
 // repos: its remote reduced to host and owner/name (a token in the URL never
 // reaches the page), its default branch, its open quests by column, its last
 // finished one; and the page's adapter (map-read, stable spots, the busiest). No Claude usage.
+// The Map page is hidden for now (no clear use yet); these keep what it needs working for when it comes back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';

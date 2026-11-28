@@ -91,7 +91,6 @@ npm start          # the same server; npm start -- --help for the commands
 | ![Party](docs/readme/party.png) | **Party** (P). Vega and the running workers. Each plate opens that agent's live terminal, which you can type into. |
 | ![Backpack](docs/readme/backpack.png) | **Backpack** (I). Files you attach or Vega hands you; your keys by name and state, never the secret; optional [money](docs/money.md). |
 | ![Skills](docs/readme/skills.png) | **Skills** (K). Your Claude Code skills as a star chart: install, uninstall, or turn a skill off for Vega and the workers ([more](docs/skills.md)). |
-| ![Map](docs/readme/map.png) | **Map** (M). Your repos as places on a paper map, each with its open quests. |
 | ![Settings](docs/readme/settings.png) | **Settings** (S). Update, themes and accent colour, remote access, voices ([more](docs/configuration.md#settings)). |
 
 ## Features

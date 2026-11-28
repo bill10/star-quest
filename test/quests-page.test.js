@@ -60,6 +60,9 @@ test('Quests page: To do in start order, and a card\'s brief folded under Detail
     assert.equal(await page.evaluate('[...document.querySelectorAll(".qs details.brief")].filter(d => d.open).length'), 0, 'every card folded');
     await shot('quests-folded');
 
+    // Each card's project tag links to Quests filtered to that project
+    assert.equal(await page.evaluate(`${r}.querySelector("a.ptag").getAttribute("href")`), 'quests.html?place=life-admin');
+
     // Details opens the whole brief, as written
     await page.evaluate(`${r}.querySelector("details.brief summary").click()`);
     await page.until(`${r}.querySelector("details.brief p").checkVisibility()`);
@@ -72,6 +75,14 @@ test('Quests page: To do in start order, and a card\'s brief folded under Detail
     await page.until('document.querySelectorAll("#todo + .qs > li").length === 5');
     assert.equal(await page.evaluate(`${card('Remind the owner')}.querySelector("details.brief").open`), true, 'still open after the redraw');
     assert.equal(await page.evaluate('[...document.querySelectorAll("#todo + .qs h3")].map(h => h.textContent).indexOf("Book the MOT")'), 3);
+
+    // The tag filters to its project, and All projects goes back
+    await page.evaluate(`${card('Remind the owner')}.querySelector("a.ptag").click()`);
+    await page.until('location.search === "?place=life-admin" && document.querySelector(".meta a")');
+    assert.equal(await page.evaluate('[...new Set([...document.querySelectorAll(".qs a.ptag")].map(a => a.textContent))].join()'), 'life admin');
+    assert.equal(await page.evaluate('document.querySelector(".meta a").textContent'), 'All projects');
+    await page.evaluate('document.querySelector(".meta a").click()');
+    await page.until('location.search === "" && document.querySelectorAll("#todo + .qs > li").length === 5');
   } finally {
     await page.close();
     await app.close();

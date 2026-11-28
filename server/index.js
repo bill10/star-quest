@@ -900,6 +900,8 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     uploads.delete(String(req.body?.token ?? ''));
     res.json({ ok: true });
   });
+  // The Map page is hidden for now (no clear use yet): old links land on Quests. Drop this line to bring it back.
+  app.get('/map.html', (req, res) => res.redirect('quests.html'));
   app.use(express.static(join(root, 'public')));
   app.use(express.static(join(root, 'docs/mocks'), { index: false }));
 

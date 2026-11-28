@@ -1,3 +1,4 @@
+// HIDDEN for now (no clear use yet): the Map page is off the menu, see "Map" in docs/ARCHITECTURE.md.
 // The Map's backend: each repo on the board as a place. Its remote's host and
 // owner/name (never the URL: a user and token written into a remote's URL
 // never reach the page), its default branch, its open quests by column and its

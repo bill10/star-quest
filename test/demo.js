@@ -6,8 +6,8 @@
 // morning bulletin: four open questions and two notes (one new since it), with thirty past ones folded under it. The Quests
 // open on the mock's board: throwaway git repos in a temp dir, scripted
 // workers (test/fake-worker.js) on the In progress quests, a made-up gh, and
-// Vega's Daily routine schedule, whose next run the Bulletin names. The Map
-// shows those repos as places, three with made-up GitHub remotes. Skills is a star chart of a scratch HOME's
+// Vega's Daily routine schedule, whose next run the Bulletin names. Three of
+// those repos have made-up GitHub remotes. Skills is a star chart of a scratch HOME's
 // packages (test/fake-skills.js), its Install and Uninstall stubbed: nothing is downloaded or removed. Party
 // shows Vega and those workers, each terminal live, typed into from Party. The
 // Backpack holds the mock's files (two drawn images, notes and a table to preview), and its keys come from a scripted
@@ -97,7 +97,7 @@ const ahead = d => new Date(Date.now() + d * 86400e3).toISOString();
 export function seedQuests(dir) {
   const root = join(dir, 'repos'), repos = {};
   for (const r of ['finnamon', 'agent-007', 'life-admin', 'star-quest']) repos[r] = fakeRepo(r, root).dir;
-  // The Map's remotes, made up; ssh is off in these repos, so a worker's fetch fails at once and never leaves the machine
+  // Made-up remotes; ssh is off in these repos, so a worker's fetch fails at once and never leaves the machine
   for (const r of ['finnamon', 'agent-007', 'star-quest']) {
     git(repos[r], 'remote', 'add', 'origin', `git@github.com:example/${r}.git`);
     git(repos[r], 'config', 'protocol.ssh.allow', 'never');
@@ -130,7 +130,7 @@ export function seedQuests(dir) {
 // Posted for scripted workers, so they're live In progress, each at its step
 export const WORKING = [
   ['finnamon', 'Fix the login bug', 'People with an expired session get a blank page instead of the sign-in form.', 'Reading the login code|Looking for where the session is checked|Writing a failing test|Fixing the expired session check', 'claude-opus-5-5'],
-  ['star-quest', 'A game menu for every screen', 'Home, Bulletin, Quests, Skills, Backpack, Party and Map, with a key for each.', 'Reading the mocks|Drawing the quest log', 'claude-opus-5-5'],
+  ['star-quest', 'A game menu for every screen', 'Home, Bulletin, Quests, Skills, Backpack and Party, with a key for each.', 'Reading the mocks|Drawing the quest log', 'claude-opus-5-5'],
   ['life-admin', 'Sort the October receipts', 'Forty-one receipts from the zip you attached, filed by month and category.', 'Unzipping the receipts|Reading the dates|Matching receipts to the bank export', 'claude-haiku-5-5'],
 ];
 export const seedWorkers = app => WORKING.forEach(([repo, title, detail, steps, model]) => app.quests.post({ title, repo, model, detail: `${detail}\n\nFAKE:wait\nFAKE:steps=${steps}` }));
