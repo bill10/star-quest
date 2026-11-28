@@ -69,32 +69,34 @@
     <h2 id="remote-h">Remote access</h2>
     <div class="rem" aria-live="polite"><p class="dim">Reading…</p></div>
   </section>
-  <!-- Read aloud: who speaks (Kokoro on the computer running Star Quest, server/tts.js, or this browser's voice), the voice
-       Home's Read uses (sq.read.kokoro or sq.read.voice, per browser), a sample to hear it, and the command that sets
-       Kokoro up (`npm start -- voice --read`). readaloud.js is the one place that picks -->
-  <section class="setting" aria-labelledby="read-h">
-    <h2 id="read-h">Read aloud</h2>
-    <div class="read">
-      <div class="read-engine" aria-live="polite" hidden></div>
-      <p class="unsupported" hidden>Read aloud isn't supported in this browser.</p>
-      <div class="voicerow">
-        <label for="voice">Voice</label>
-        <select id="voice"></select>
-        <div class="acts"><button class="btn plain" type="button" id="sample"><i class="i i-play"></i><span>Play sample</span></button></div>
-      </div>
-      <div class="speedrow">
-        <label id="speed-l">Speed</label>
-        <div class="speed" role="group" aria-labelledby="speed-l">
-          <button class="btn plain" type="button" id="slower">Slower</button>
-          <output id="speed-v" aria-live="polite"></output>
-          <button class="btn plain" type="button" id="faster">Faster</button>
+  <!-- Voice: Home's mic (whisper.cpp) and Read aloud (Kokoro), both on the computer running Star Quest and only there
+       (GET /api/voice). Each part is a label and either a tick or the command that sets it up (star-quest voice,
+       star-quest voice --read). With Kokoro: the voice Home's Read uses (sq.read.kokoro, per browser), Play sample, the speed -->
+  <section class="setting" aria-labelledby="voice-h">
+    <h2 id="voice-h">Voice</h2>
+    <div class="voice" aria-busy="true">
+      <dl class="parts" aria-live="polite">
+        <div class="part" data-part="mic"><dt>Dictation</dt><dd><span class="dim">Checking…</span></dd></div>
+        <div class="part" data-part="read"><dt>Read aloud</dt><dd><span class="dim">Checking…</span></dd></div>
+      </dl>
+      <p class="where dim" hidden></p>
+      <div class="read" hidden>
+        <div class="voicerow">
+          <label for="voice">Voice</label>
+          <select id="voice"></select>
+          <button class="btn plain" type="button" id="sample"><i class="i i-play"></i><span>Play sample</span></button>
         </div>
+        <div class="speedrow">
+          <label id="speed-l">Speed</label>
+          <div class="speed" role="group" aria-labelledby="speed-l">
+            <button class="btn plain" type="button" id="slower">Slower</button>
+            <output id="speed-v" aria-live="polite"></output>
+            <button class="btn plain" type="button" id="faster">Faster</button>
+          </div>
+        </div>
+        <p class="missing dim" aria-live="polite" hidden></p>
+        <p class="dim hint">Saved in this browser.</p>
       </div>
-      <p class="auto dim" aria-live="polite"></p>
-      <p class="missing" aria-live="polite" hidden></p>
-      <p class="dim hint">Saved in this browser, so each device has its own voice.</p>
-      <p class="dim hint mac">More natural voices can be downloaded on a Mac in System Settings → Accessibility → Spoken Content → System voice → Manage Voices.</p>
-      <div class="read-setup" hidden></div>
     </div>
   </section>
   <!-- Money: bring a finnamon.db and secrets.toml from another computer (server/money/import.js, settings-money.js). The drop folder or the

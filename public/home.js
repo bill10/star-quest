@@ -173,10 +173,11 @@ say.addEventListener('pointerup', e => {
 say.addEventListener('click', e => { if (!e.target.closest('a')) e.stopPropagation(); });
 hint.addEventListener('click', e => { e.stopPropagation(); forth(); });
 
-// ----- the mic: dictation into the box (voice.js, Agent 007's): transcribed on the computer running Star Quest when it has
-// whisper.cpp, else the browser's own. Speech lands after what you typed; nothing is sent until you do.
+// ----- the mic: dictation into the box (voice.js, Agent 007's), transcribed on the computer running Star Quest by whisper.cpp.
+// Without it set up there the mic isn't in the row at all (Settings > Voice says what to run). Speech lands after what
+// you typed; nothing is sent until you do.
 // Click or tap toggles it, Esc stops it; Vega's terminal opening stops it too (the box is the only place it types)
-// The server's voice setup, asked once: the mic's engine, and whether Read speaks with Kokoro there (readaloud.js)
+// The server's voice setup, asked once: whether the mic and Read are there (whisper.cpp and Kokoro on it)
 const voiceSetup = readVoiceSetup();
 voiceSetup.then(aloud.useServer);
 // echo: deaf while Read aloud speaks, so Vega's own voice from the speakers isn't typed into the box; pressing the mic
@@ -1331,8 +1332,8 @@ function render() {
     else if (mode === 'said' && v.email?.q.id === err.id && mailQ()) { asked = err.id; askMail(v.email); }
   }
 }
-// ----- Read aloud (readaloud.js, Agent 007's; Kokoro on this computer when it's set up, server/tts.js, else the browser's
-// voice): the Read tool, key R (never while typing), switches it on and off for this
+// ----- Read aloud (readaloud.js, Agent 007's; Kokoro on the computer running Star Quest, server/tts.js, and only there:
+// without it the Read tool isn't shown and R does nothing): the Read tool, key R (never while typing), switches it on and off for this
 // browser. While on, each new line of Vega's in the box is spoken as it types in, a page at a time, once: lines said
 // before the page opened, statuses and notices never are. Moving on (Next, Enter, a send) stops the voice. Pressing Read
 // while it speaks stops it, and turns it off. After a reload the browser lets the page speak only after a tap: a line
@@ -1362,13 +1363,15 @@ function readPage(m, page, i, n) {
   return aloud.say(text, m.id); // marked heard once spoken, not when it merely waits for a tap
 }
 function renderRead() {
-  const on = aloud.readOn(), resume = aloud.needsResume();
+  const on = aloud.readOn(), resume = aloud.needsResume(), why = aloud.trouble();
+  readTool.hidden = !aloud.readAloudSupported();
   readTool.setAttribute('aria-pressed', on);
+  readTool.classList.toggle('trouble', on && !!why && !resume);
   readTool.classList.toggle('resume', resume);
   readTool.querySelector('span').textContent = resume ? 'Resume' : 'Read';
-  readTool.querySelector('.vh').textContent = resume ? ': Vega has a new message, tap to hear it' : ' new messages aloud';
-  readTool.title = !aloud.readAloudSupported() ? 'This browser can\'t read aloud'
-    : resume ? 'Tap to hear Vega\'s new message (R)' : on ? 'Reading Vega\'s new messages aloud: press to stop (R)' : 'Read Vega\'s new messages aloud (R)';
+  readTool.querySelector('.vh').textContent = resume ? ': Vega has a new message, tap to hear it' : on && why ? ` new messages aloud. ${why}` : ' new messages aloud';
+  readTool.title = resume ? 'Tap to hear Vega\'s new message (R)' : on && why ? `${why}. Press to turn Read off (R)`
+    : on ? 'Reading Vega\'s new messages aloud: press to stop (R)' : 'Read Vega\'s new messages aloud (R)';
 }
 readTool.addEventListener('click', () => { // mock.js flips aria-pressed first; renderRead sets it from what is stored
   if (aloud.needsResume()) aloud.unlock();
@@ -1378,7 +1381,7 @@ readTool.addEventListener('click', () => { // mock.js flips aria-pressed first; 
 aloud.onReadChange(renderRead);
 renderRead();
 addEventListener('keydown', e => {
-  if (e.key !== 'r' && e.key !== 'R' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open || e.target.closest('input, textarea, [contenteditable]')) return;
+  if (e.key !== 'r' && e.key !== 'R' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open || readTool.hidden || e.target.closest('input, textarea, [contenteditable]')) return;
   e.preventDefault();
   readTool.click();
 });

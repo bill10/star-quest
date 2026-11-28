@@ -11,14 +11,16 @@ import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
 
 test('Terminal tool: T opens Billion\'s terminal over Home, keys reach its pty, the draft survives', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sq-hometerm-'));
   const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 } });
   const page = await chrome();
   try {
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: KOKORO_PAGE }); // Kokoro set up, so the Read tool is there
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
-    await page.until('document.querySelector(".line")?.textContent.length > 0');
+    await page.until('document.querySelector(".line")?.textContent.length > 0 && !document.querySelector(".tool[aria-pressed]").hidden');
     assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".tools .tool")].map(b => b.textContent.trim())'),
       ['LogConversation log', 'Terminal', 'Read new messages aloud'], 'Log · Terminal · Read');
     assert.equal(await page.evaluate('document.querySelector(".tool[aria-haspopup=dialog]").ariaLabel'), 'Vega\'s terminal');

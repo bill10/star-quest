@@ -1,5 +1,5 @@
 // Pictures in Vega's replies, on Home in a real page: headless Chrome (test/chrome.js), the real server, the scripted Vega
-// and tell_user / notify_user over /mcp with files. window.speechSynthesis stubbed as test/home-read.test.js does. No Claude usage.
+// and tell_user / notify_user over /mcp with files. window.Read aloud's Kokoro faked in the page (test/kokoro-page.js). No Claude usage.
 // protects: a picture under Vega's words in the box, as wide as the words' column (a contact sheet judged there, not in the
 //   Backpack), opening full size in a new tab; a non-image as the clip and name; the Log and the Bulletin showing them as
 //   prints; a reload bringing them back; no horizontal overflow on a phone; Read aloud speaking the words only
@@ -14,14 +14,11 @@ import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS, png } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const STUB = `(() => {
-  window.__said = [];
-  const synth = { speak(u) { window.__said.push(u.text); setTimeout(() => { u.onstart?.({}); u.onend?.({}); }, 10); }, cancel() {}, resume() {}, pause() {},
-    getVoices: () => [{ name: 'Test Voice', lang: 'en-US', voiceURI: 'test', default: true }], speaking: false, pending: false };
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
-})();`;
+const STUB = `${KOKORO_PAGE}
+window.__ttsMs = 10;`;
 const BOX = `(() => { const l = document.querySelector('.line'), f = l.querySelector('.figs'); return f && JSON.stringify({
   lineW: l.clientWidth, overflow: document.documentElement.scrollWidth - innerWidth,
   figs: [...f.querySelectorAll('figure')].map(x => { const a = x.querySelector('a.fig'), i = a.querySelector('img'); return { href: a.getAttribute('href'), target: a.target, w: Math.round(a.getBoundingClientRect().width), loaded: i.complete && i.naturalWidth > 0, cap: x.querySelector('figcaption .nm').textContent }; }),

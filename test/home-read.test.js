@@ -1,10 +1,12 @@
-// Home's Read tool: Vega's new lines read aloud. Headless Chrome (test/chrome.js), the real server and the scripted
-// Vega, with window.speechSynthesis stubbed to record what it is asked to say. No Claude usage, no sound.
+// Home's Read tool: Vega's new lines read aloud, by Kokoro on the server and nothing else. Headless Chrome
+// (test/chrome.js), the real server and the scripted Vega, with Kokoro faked in the page (test/kokoro-page.js) to record
+// what it is asked to say. No model, no Claude usage, no sound.
 // protects: Read on → a new line of Vega's spoken in pieces, its question's choices last; a reload not reading it
-//   again; Resume until the page's first tap; R and the tool turning it off, which stops the voice
+//   again; Resume until the page's first tap; R and the tool turning it off, which stops the voice; without Kokoro on
+//   the server no Read tool at all, R doing nothing, and a Read left on in this browser reading nothing
 // fails_when: Read stays the mock's switch, a line is read again on every visit, statuses are read, or Read off leaves
-//   it talking
-// seam=window.__said (the utterances' text, per page load) and window.__cancels from the stub
+//   it talking, or the tool shows (or the browser's speechSynthesis speaks) without Kokoro
+// seam=window.__said (each piece's text, per page load) and window.__cancels from the fake
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'fs';
@@ -13,28 +15,15 @@ import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const LINE = 'document.querySelector(".line").textContent';
 const SAID = 'window.__said.join(" | ")';
 const PRESSED = 'document.querySelector(".tool[aria-pressed]").getAttribute("aria-pressed")';
 const LABEL = 'document.querySelector(".tool[aria-pressed] span").textContent';
-// Each utterance "speaks" for window.__ttsMs, one after another, then fires onend; cancel() fires onerror on them all
-const STUB = `(() => {
-  window.__said = []; window.__cancels = 0; window.__ttsMs = 30;
-  let q = [], timer = null;
-  // window.__stuck: Chrome's stuck queue, speak() queues and nothing plays (no onstart) until cancel()
-  const run = () => { if (timer || !q.length || window.__stuck) return; q[0].onstart?.({}); timer = setTimeout(() => { timer = null; const u = q.shift(); u?.onend?.({}); run(); }, window.__ttsMs); };
-  const synth = {
-    speak(u) { window.__said.push(u.text); q.push(u); run(); },
-    cancel() { window.__cancels++; window.__stuck = false; clearTimeout(timer); timer = null; const was = q; q = []; was.forEach(u => u.onerror?.({ error: 'interrupted' })); },
-    resume() {}, pause() {},
-    getVoices: () => [{ name: 'Test Voice', lang: 'en-US', voiceURI: 'test', default: true }],
-    get speaking() { return q.length > 0; },
-    get pending() { return q.length > 1; },
-  };
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
-})();`;
+// Kokoro on the server, faked in the page: each piece "speaks" for window.__ttsMs
+const STUB = KOKORO_PAGE;
 
 test('Read reads Billion\'s new lines aloud once, in pieces; a reload doesn\'t read it again; off stops it', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sq-read-'));
@@ -70,7 +59,7 @@ test('Read reads Billion\'s new lines aloud once, in pieces; a reload doesn\'t r
     assert.ok(q >= 0, `the question is read with its number: ${JSON.stringify(said)}`);
     const pieces = said.slice(q);
     assert.ok(pieces.length >= 2, `a long line goes in pieces: ${JSON.stringify(pieces)}`);
-    assert.ok(pieces.every(t => t.length <= 180), 'each under Chrome\'s cut-off');
+    assert.ok(pieces.every(t => t.length <= 250), 'Kokoro\'s piece size');
     assert.match(pieces.join(' '), /PR number 58/, 'read as said, not as written');
     assert.ok(!said.some(t => /On it|step|Reading the login code/.test(t)), `no status is read: ${JSON.stringify(said)}`);
 
@@ -101,7 +90,9 @@ test('Read reads Billion\'s new lines aloud once, in pieces; a reload doesn\'t r
     assert.equal(await page.evaluate(PRESSED), 'false');
     assert.equal(await page.evaluate('localStorage.getItem("sq.read")'), null);
     assert.ok(await page.evaluate('window.__cancels') > cancels, 'Read off stops the speech');
-    assert.equal(await page.evaluate('window.speechSynthesis.speaking'), false);
+    const ended = await page.evaluate('window.__ended.length');
+    await sleep(300);
+    assert.equal(await page.evaluate('window.__ended.length'), ended, 'nothing plays on');
 
     // R typed into the input is a letter, not the switch
     await page.evaluate('document.querySelector("#say").focus()');
@@ -116,5 +107,31 @@ test('Read reads Billion\'s new lines aloud once, in pieces; a reload doesn\'t r
     await page.until(`${LINE}.includes("hello there")`, 20000);
     await sleep(500);
     assert.equal(await page.evaluate(SAID), '', 'off: nothing is read');
+  } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('without Kokoro on the server there is no Read: no tool, R does nothing, a Read left on reads nothing, never the browser\'s voice', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sq-read-none-'));
+  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 } });
+  const page = await chrome();
+  try {
+    // Read was left on in this browser, and the browser has a voice: neither makes Read speak without Kokoro
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('sq.read', '1'); localStorage.setItem('sq.read.voice', 'old');
+      window.__synth = []; Object.defineProperty(window, 'speechSynthesis', { value: { speak(u) { window.__synth.push(u.text); }, cancel() {}, resume() {}, getVoices: () => [] }, configurable: true });` });
+    await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
+    await page.until(`${LINE}.length > 0`);
+    await sleep(800); // GET /api/voice has answered
+    assert.equal(await page.evaluate('document.querySelector(".tool[aria-pressed]").hidden'), true, 'no Read tool');
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".tool[aria-pressed]")).display'), 'none');
+    assert.equal(await page.evaluate('localStorage.getItem("sq.read.voice")'), null, 'the old browser voice is dropped');
+    await page.evaluate('document.activeElement?.blur()');
+    await page.key('r');
+    assert.equal(await page.evaluate(PRESSED), 'false', 'R does nothing');
+    await page.evaluate('document.querySelector("#say").focus()');
+    await page.type('hello there');
+    await page.key('Enter');
+    await page.until(`${LINE}.includes("hello there")`, 20000);
+    await sleep(500);
+    assert.deepEqual(await page.evaluate('window.__synth'), [], 'never the browser\'s voice');
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });

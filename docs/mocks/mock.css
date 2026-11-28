@@ -235,6 +235,7 @@ kbd { font: 700 .8rem var(--mono); border: 1px solid var(--line-2); border-botto
 
 /* where the player answers. No label: the ▶ and the live input say it's your move */
 .reply { position: relative; --pad: .7rem; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: .5rem; padding: var(--pad) .9rem; background: var(--surface-2); border-top: 1px solid var(--line); border-radius: 0 0 7px 7px; transition: opacity .25s; }
+.flow .reply:has(> .mic[hidden]) { grid-template-columns: minmax(0, 1fr) auto auto; } /* no mic (whisper.cpp isn't set up): no empty column, no stray gap */
 
 .typing .reply { opacity: .55; }
 .typing .choices, .typing .also { pointer-events: none; }
@@ -471,6 +472,7 @@ kbd { font: 700 .8rem var(--mono); border: 1px solid var(--line-2); border-botto
   .room.long .line.above.below { mask-image: linear-gradient(transparent, #000 1.6rem, #000 calc(100% - 2.4rem), transparent); }
   .next { right: .6rem; bottom: .1rem; min-width: 2.75rem; justify-content: center; } /* a 44px target, even as Tap ▸ alone */
   .reply { --pad: .55rem; grid-template-columns: minmax(0, 1fr) auto auto; padding: var(--pad) .6rem .6rem; gap: .35rem .3rem; }
+  .flow .reply:has(> .mic[hidden]) { grid-template-columns: minmax(0, 1fr) auto; }
   .reply :is(input, textarea) { grid-column: 1 / -1; font-size: 16px; }
   .reply .attach { justify-self: start; }
   .reply .btn:not(.send) { padding: 0 .5rem; }
@@ -1887,7 +1889,7 @@ dialog.inspect .facts .note { grid-column: 1 / -1; color: var(--ink-2); font-siz
 .ver .ok .i { width: 1.05rem; height: 1.05rem; color: var(--c); }
 .ver .busy { display: flex; align-items: flex-start; gap: .55rem; }
 .ver .busy .nib { flex: none; margin-top: .4rem; background: var(--c); }
-.ver pre, .rem pre, .read pre { margin: 0; padding: .7rem .85rem; overflow-x: auto; background: var(--ground); border: 1px solid var(--line); border-radius: 4px; font: 400 .85rem/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ver pre, .rem pre { margin: 0; padding: .7rem .85rem; overflow-x: auto; background: var(--ground); border: 1px solid var(--line); border-radius: 4px; font: 400 .85rem/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ver .log { max-height: 14rem; overflow-y: auto; color: var(--ink-2); }
 .ver .acts { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .35rem; }
 .ver .acts .send { min-width: 8rem; }
@@ -1942,28 +1944,45 @@ dialog.inspect .facts .note { grid-column: 1 / -1; color: var(--ink-2); font-siz
 .accent-pick .colour::-moz-color-swatch { border: 0; border-radius: 2px; }
 .accent-pick .colour:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
 .accent-pick:has(:checked) .tn .i { visibility: visible; }
-.read { display: grid; gap: .55rem; }
-.read [hidden] { display: none; }
-.read p { line-height: 1.45; text-wrap: pretty; }
-.read .dim { color: var(--ink-2); }
-.read .voicerow { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
-.read label { font: 800 .9rem/1 var(--display); font-stretch: 112%; text-transform: uppercase; letter-spacing: .04em; }
-.read select { flex: 1 1 16rem; min-width: 0; min-height: 2.75rem; padding: 0 .75rem; background: var(--ground); color: var(--ink); border: 1px solid var(--line-2); border-radius: 4px; font: inherit; }
-.read select:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
-.read select:disabled { opacity: .55; }
-.read .speedrow { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .75rem; }
-.read .speed { display: flex; align-items: center; gap: .5rem; }
-.read .speed output { min-width: 3.5rem; text-align: center; font: 700 1rem var(--mono); }
-.read .speed .btn:disabled { opacity: .45; cursor: default; }
-.read .acts { display: flex; align-items: center; }
-.read .btn .i { width: 1rem; height: 1rem; }
-.read .plain { text-decoration: underline var(--c) 2px; text-underline-offset: 3px; }
-.read .missing { padding-left: .8rem; border-left: 3px solid var(--c); }
-.read-engine, .read-setup { display: grid; gap: .55rem; }
-.read-setup { margin-top: .35rem; }
+/* Settings > Voice: two parts, each a label and a tick or the command that sets it up; with Kokoro, its voice, sample and
+   speed under them, on the same label column */
+.voice { --lab: 7.5rem; display: grid; gap: 1rem; }
+.voice [hidden] { display: none !important; }
+.voice .parts { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); align-items: center; gap: .25rem 1rem; margin: 0; }
+.voice .part { display: contents; }
+.voice dt, .voice label { font: 800 .9rem/1 var(--display); font-stretch: 112%; text-transform: uppercase; letter-spacing: .04em; }
+.voice dd { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; min-height: 2.75rem; margin: 0; line-height: 1.4; }
+.voice .ok { display: inline-flex; align-items: center; gap: .4rem; }
+.voice .ok .i { width: 1.05rem; height: 1.05rem; color: var(--c); }
+.voice .off { color: var(--ink-2); }
+.voice .cmd { padding: .3rem .55rem; background: var(--ground); border: 1px solid var(--line); border-radius: 4px; font: 400 .88rem/1.4 var(--mono); user-select: all; overflow-wrap: anywhere; }
+.voice .dim { color: var(--ink-2); }
+.voice .where { margin: -.4rem 0 0 calc(var(--lab) + 1rem); font-size: .92rem; line-height: 1.45; text-wrap: pretty; }
+.voice .where code { font: 400 .86rem var(--mono); overflow-wrap: anywhere; }
+.voice .read { display: grid; gap: .75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.voice .voicerow, .voice .speedrow { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr) auto; align-items: center; gap: .5rem 1rem; }
+.voice .speedrow { grid-template-columns: var(--lab) auto; justify-content: start; }
+.voice select { min-width: 0; min-height: 2.75rem; padding: 0 .75rem; background: var(--ground); color: var(--ink); border: 1px solid var(--line-2); border-radius: 4px; font: inherit; }
+.voice select:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.voice select:disabled { opacity: .55; }
+.voice .speed { display: flex; align-items: center; gap: .5rem; }
+.voice .speed output { min-width: 3.5rem; text-align: center; font: 700 1rem var(--mono); font-variant-numeric: tabular-nums; }
+.voice .speed .btn:disabled { opacity: .45; cursor: default; }
+.voice .btn .i { width: 1rem; height: 1rem; }
+.voice .plain { text-decoration: underline var(--c) 2px; text-underline-offset: 3px; }
+.voice .missing, .voice .hint { margin: 0 0 0 calc(var(--lab) + 1rem); font-size: .92rem; line-height: 1.45; }
+@media (max-width: 560px) {
+  .voice .parts, .voice .voicerow, .voice .speedrow { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+  .voice .parts { row-gap: .35rem; }
+  .voice .part + .part dt { margin-top: .6rem; }
+  .voice dd { min-height: 0; }
+  .voice .voicerow .btn { justify-self: start; }
+  .voice .where, .voice .missing, .voice .hint { margin-left: 0; }
+  .voice .where { margin-top: 0; }
+}
 .ver .acts .send:disabled { opacity: .45; cursor: not-allowed; }
 .ver .acts .send:disabled:hover::before { filter: none; }
-.rem .ok .i, .read .ok .i { display: inline-block; width: 1.05rem; height: 1.05rem; margin-right: .4rem; vertical-align: -.15rem; color: var(--c); }
+.rem .ok .i { display: inline-block; width: 1.05rem; height: 1.05rem; margin-right: .4rem; vertical-align: -.15rem; color: var(--c); }
 .rem a { color: inherit; text-decoration: underline var(--c) 2px; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .rem a:hover { color: var(--c); }
 .rem .acts { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
@@ -2033,7 +2052,7 @@ dialog.news { width: min(36rem, calc(100vw - 2rem)); }
 
 /* Home's mic: an icon-only toggle the size of the clip (dictation, public/voice.js). Pressed, it turns citron in a citron frame,
    and a small pill over the input, at its left edge, out of the row's flow, says what it's doing: Listening… (the recording dot),
-   the words being heard (the browser's dictation), Transcribing… (whisper, a ring once the mic is off), or why it stopped */
+   Paused while Vega speaks, Transcribing… (a ring once the mic is off), or why it stopped. Without whisper.cpp on the server it isn't there */
 .reply .mic { min-width: 2.75rem; padding: 0 .5rem; }
 .reply .mic .i { width: 1.25rem; height: 1.25rem; }
 .reply .mic:disabled { color: var(--ink-2); opacity: .45; cursor: not-allowed; }

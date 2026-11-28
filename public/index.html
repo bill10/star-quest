@@ -88,7 +88,7 @@
     <div class="tools">
       <button class="tool" type="button" aria-expanded="false" aria-controls="log"><i class="i i-log"></i><span>Log</span><span class="vh">Conversation log</span></button>
       <button class="tool" type="button" aria-haspopup="dialog" aria-label="Vega's terminal" aria-keyshortcuts="T" title="Vega's terminal (T)"><i class="i i-term"></i><span>Terminal</span></button>
-      <button class="tool" type="button" aria-pressed="false" aria-keyshortcuts="R" title="Read Vega's new messages aloud (R)"><i class="i i-speak"></i><span>Read</span><span class="vh"> new messages aloud</span></button>
+      <button class="tool" type="button" aria-pressed="false" aria-keyshortcuts="R" title="Read Vega's new messages aloud (R)" hidden><i class="i i-speak"></i><span>Read</span><span class="vh"> new messages aloud</span></button>
     </div>
     <div class="say page" role="log" aria-live="polite">
       <div class="line"></div>
@@ -102,7 +102,7 @@
       <textarea id="say" rows="1" aria-label="Say something to Vega" maxlength="4000" autocomplete="off" placeholder="Say something to Vega"></textarea>
       <button class="btn attach" type="button" aria-label="Attach files" title="Attach files: they go to Vega with your message, and into the Backpack"><i class="i i-clip"></i></button>
       <input type="file" multiple hidden aria-hidden="true" tabindex="-1">
-      <button class="btn mic" type="button" aria-label="Dictate a message" aria-pressed="false" title="Dictate a message"><i class="i i-mic"></i></button>
+      <button class="btn mic" type="button" aria-label="Dictate a message" aria-pressed="false" title="Dictate a message" hidden><i class="i i-mic"></i></button>
       <p class="heard" hidden><span class="text"></span></p>
       <p class="vh" id="voice-status" role="status"></p>
       <button class="btn send">Send <kbd>Enter</kbd></button>

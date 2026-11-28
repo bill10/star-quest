@@ -1,147 +1,80 @@
-// Settings' Read aloud section: the voice picker and its sample. Headless Chrome (test/chrome.js), the real server, with
-// window.speechSynthesis stubbed (several voices, delivered late with voiceschanged). No sound, no Claude usage.
-// protects: the list's order (en-US, other English, the rest) and labels, "Automatic" resolving to the best voice,
-//   choosing saving sq.read.voice (Automatic clearing it), Play sample speaking with the chosen voice and stopping,
-//   a missing saved voice falling back to Automatic with a note, no speechSynthesis saying so, and Home's Read using it
-// fails_when: the picker saves nothing, the sample uses another voice, Home ignores the saved voice, or a late voice list is never shown
-// seam=window.__said / window.__voiceOf (the stub records each utterance's text and voice), window.__fire() for voiceschanged
+// Settings > Voice: Home's mic (whisper.cpp) and Read aloud (Kokoro), both on the computer running Star Quest and only
+// there. Headless Chrome (test/chrome.js), the real server with a fake whisper.cpp and ffmpeg on its PATH (or none), and
+// Kokoro faked in the page (test/kokoro-page.js) where a test wants it set up. No sound, no model, no Claude usage.
+// protects: each part as a label and a tick (whisper.cpp and its model; Kokoro) or "Not set up" and the command that sets
+//   it up (npm start -- voice, npm start -- voice --read in a checkout), with the folder to run it in; nothing about the
+//   browser's own dictation or voices; the speed's Slower / Faster stepping through the speeds, saved as sq.read.speed,
+//   1.2× by default, and sent with the sample
+// fails_when: a part that isn't set up has no command, a set-up part still offers one, the browser's voices are listed,
+//   or the speed isn't saved or used
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
 
-const VOICES = [
-  { name: 'Anna', lang: 'de-DE', voiceURI: 'anna' },
-  { name: 'Daniel', lang: 'en-GB', voiceURI: 'daniel' },
-  { name: 'Zoe (Premium)', lang: 'en-US', voiceURI: 'zoe' },
-  { name: 'Alex', lang: 'en-US', voiceURI: 'alex', default: true },
-  { name: 'Samantha (Enhanced)', lang: 'en_US', voiceURI: 'sam' },
-];
-const STUB = (late = true, voices = VOICES) => `(() => {
-  const V = ${JSON.stringify(voices)}; let ready = ${late ? 'false' : 'true'};
-  window.__said = []; window.__voiceOf = []; window.__cancels = 0;
-  const target = new EventTarget();
-  const synth = {
-    addEventListener: (...a) => target.addEventListener(...a), removeEventListener: (...a) => target.removeEventListener(...a),
-    speak(u) { window.__said.push(u.text); window.__voiceOf.push(u.voice?.voiceURI ?? null); window.__last = u; },
-    cancel() { window.__cancels++; const u = window.__last; window.__last = null; u?.onerror?.({ error: 'interrupted' }); },
-    resume() {}, pause() {}, getVoices: () => ready ? V : [], speaking: false,
-  };
-  window.__fire = () => { ready = true; target.dispatchEvent(new Event('voiceschanged')); };
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
-  window.SpeechSynthesisUtterance = function (text) { this.text = text; };
-})();`;
-const OPTS = 'JSON.stringify([...document.querySelectorAll("#voice option")].map(o => [o.parentNode.label ?? "", o.value, o.textContent]))';
+// A fake whisper.cpp, ffmpeg and model, so GET /api/voice says stt: 'whisper'
+function fakeWhisper(dir) {
+  const bin = join(dir, 'bin');
+  mkdirSync(bin);
+  mkdirSync(join(dir, 'models'));
+  writeFileSync(join(dir, 'models', 'ggml-base.en.bin'), 'model');
+  for (const n of ['whisper-cli', 'ffmpeg']) { writeFileSync(join(bin, n), '#!/bin/sh\n'); chmodSync(join(bin, n), 0o755); }
+  return { env: { PATH: `${bin}:/usr/bin:/bin` } };
+}
 
-test('Settings\' Read aloud picker: order, Automatic, saving, the sample, a missing voice, Home using it', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+async function settings({ whisper = false, kokoro = false } = {}, fn) {
   const dir = mkdtempSync(join(tmpdir(), 'sq-voice-'));
-  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: false });
-  const page = await chrome();
-  const url = `http://127.0.0.1:${app.port}/settings.html`;
-  try {
-    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: STUB() });
-    await page.open(url, { cookie: app.cookie, height: 1100 });
-    await page.until('document.querySelector(".read .auto").textContent.includes("No voices are listed yet")');
-    assert.equal(await page.evaluate('document.querySelector("#voice").disabled'), true);
-
-    // Voices arrive late
-    await page.evaluate('window.__fire()');
-    await page.until('document.querySelectorAll("#voice option").length === 6');
-    const opts = JSON.parse(await page.evaluate(OPTS));
-    assert.deepEqual(opts.map(o => o[1]), ['', 'alex', 'sam', 'zoe', 'daniel', 'anna'], 'Automatic, en-US, other English, the rest, each by name');
-    assert.deepEqual(opts.map(o => o[0]), ['', 'English (US)', 'English (US)', 'English (US)', 'Other English', 'Other languages']);
-    assert.equal(opts[0][2], 'Automatic (best available)');
-    assert.equal(opts[3][2], 'Zoe (Premium) · en-US');
-    assert.equal(opts[2][2], 'Samantha (Enhanced) · en-US');
-    assert.equal(await page.evaluate('document.querySelector("#voice").value'), '');
-    assert.equal(await page.evaluate('document.querySelector(".read .auto").textContent'), 'Automatic uses Zoe (Premium) · en-US on this device.');
-
-    // The sample, Automatic: Zoe; stoppable
-    assert.equal(await page.evaluate('document.querySelector("#sample").textContent.trim()'), 'Play sample');
-    await page.evaluate('document.querySelector("#sample").click()');
-    assert.deepEqual(await page.evaluate('window.__said'), ['Hi, I\'m Vega. This is how I\'ll sound.']);
-    assert.deepEqual(await page.evaluate('window.__voiceOf'), ['zoe']);
-    assert.equal(await page.evaluate('document.querySelector("#sample").textContent.trim()'), 'Stop');
-    await page.evaluate('document.querySelector("#sample").click()');
-    assert.equal(await page.evaluate('document.querySelector("#sample").textContent.trim()'), 'Play sample');
-    assert.equal(await page.evaluate('window.__cancels'), 1, 'Stop cancels the speech');
-
-    // Choosing saves; the sample uses it
-    await page.evaluate('window.__said.length = 0; window.__voiceOf.length = 0; const s = document.querySelector("#voice"); s.value = "daniel"; s.dispatchEvent(new Event("change"))');
-    assert.equal(await page.evaluate('localStorage.getItem("sq.read.voice")'), 'daniel');
-    await page.evaluate('document.querySelector("#sample").click()');
-    assert.deepEqual(await page.evaluate('window.__voiceOf'), ['daniel']);
-    await page.evaluate('window.__last.onend()');
-    assert.equal(await page.evaluate('document.querySelector("#sample").textContent.trim()'), 'Play sample', 'back when it ends');
-    await page.evaluate('const x = document.querySelector("#voice"); x.value = "anna"; x.dispatchEvent(new Event("change"))');
-    assert.equal(await page.evaluate('localStorage.getItem("sq.read.voice")'), 'anna');
-    const shot = process.env.SHOTS ? join(process.env.SHOTS, 'settings-read-aloud.png') : null;
-    if (shot) writeFileSync(shot, await page.shot());
-
-    // Home's Read speaks with the saved voice
-    await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
-    await page.until('document.querySelector(".tool[aria-pressed]")');
-    await page.evaluate('window.__fire(); document.querySelector(".tool[aria-pressed]").click()');
-    await page.until('window.__said.includes("Reading Vega\'s new messages aloud.")');
-    assert.equal(await page.evaluate('window.__voiceOf.at(-1)'), 'anna', 'Home reads with the voice chosen in Settings');
-
-    // Automatic clears it
-    await page.open(url, { cookie: app.cookie });
-    await page.evaluate('window.__fire()');
-    await page.until('document.querySelector("#voice").value === "anna"');
-    await page.evaluate('const y = document.querySelector("#voice"); y.value = ""; y.dispatchEvent(new Event("change"))');
-    assert.equal(await page.evaluate('localStorage.getItem("sq.read.voice")'), null);
-
-    // A saved voice this device lacks: Automatic, and a note
-    await page.evaluate('localStorage.setItem("sq.read.voice", "gone")');
-    await page.open(url, { cookie: app.cookie });
-    await page.evaluate('window.__fire()');
-    await page.until('!document.querySelector(".read .missing").hidden');
-    assert.equal(await page.evaluate('document.querySelector("#voice").value'), '');
-    assert.match(await page.evaluate('document.querySelector(".read .missing").textContent'), /isn't available on this device/);
-  } finally { await page.close(); await app.close(); }
-});
-
-test('Settings says read aloud isn\'t supported without speechSynthesis', { skip: !CHROME && 'no Chrome to drive' }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'sq-voice-'));
-  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: false });
+  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: false, voice: whisper ? fakeWhisper(dir) : { env: { PATH: '/nonexistent' } } });
   const page = await chrome();
   try {
-    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'Object.defineProperty(window, "speechSynthesis", { value: undefined, configurable: true });' });
-    await page.open(`http://127.0.0.1:${app.port}/settings.html`, { cookie: app.cookie });
-    await page.until('!document.querySelector(".read .unsupported").hidden');
-    assert.equal(await page.evaluate('document.querySelector(".read .voicerow").hidden'), true);
-  } finally { await page.close(); await app.close(); }
-});
+    if (kokoro) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: KOKORO_PAGE });
+    await page.open(`http://127.0.0.1:${app.port}/settings.html`, { cookie: app.cookie, height: 1300 });
+    await page.until('!document.querySelector(".voice").hasAttribute("aria-busy")');
+    await fn(page);
+  } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
+}
+const part = (page, name) => page.evaluate(`(() => { const d = document.querySelector(".part[data-part=${name}] dd"); return { text: d.textContent, cmd: d.querySelector(".cmd")?.textContent ?? null, tick: !!d.querySelector(".i-tick") }; })()`);
 
-test('Settings\' Read aloud speed: Slower / Faster step through the speeds, saved as sq.read.speed, 1.2× by default, used as the utterance rate', { skip: !CHROME && 'no Chrome to drive' }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'sq-speed-'));
-  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: false });
-  const page = await chrome();
+test('Settings > Voice with nothing set up: each part says Not set up with the command that sets it up, and where to run it', { skip: !CHROME && 'no Chrome to drive' }, () => settings({}, async page => {
+  assert.equal(await page.evaluate('document.querySelector("#voice-h").textContent'), 'Voice');
+  assert.deepEqual(await part(page, 'mic'), { text: 'Not set upnpm start -- voice', cmd: 'npm start -- voice', tick: false });
+  assert.deepEqual(await part(page, 'read'), { text: 'Not set upnpm start -- voice --read', cmd: 'npm start -- voice --read', tick: false });
+  assert.match(await page.evaluate('document.querySelector(".voice .where").textContent'), /^Run in \//, 'a checkout: the folder to run it in');
+  assert.equal(await page.evaluate('document.querySelector(".voice .read").hidden'), true, 'no voice picker or speed');
+  assert.doesNotMatch(await page.evaluate('document.querySelector(".voice").textContent'), /browser's|Google|Apple|System Settings|system voice/i, 'nothing about the browser\'s own voice or dictation');
+  // Labels, not sentences: the parts' lines are short
+  for (const p of ['mic', 'read']) assert.ok((await part(page, p)).text.length < 40);
+}));
+
+test('Settings > Voice with both set up: ticks, whisper\'s model named, no commands; the Kokoro picker and speed', { skip: !CHROME && 'no Chrome to drive' }, () => settings({ whisper: true, kokoro: true }, async page => {
+  assert.deepEqual(await part(page, 'mic'), { text: 'whisper.cpp · base.en', cmd: null, tick: true });
+  assert.deepEqual(await part(page, 'read'), { text: 'Kokoro', cmd: null, tick: true });
+  assert.equal(await page.evaluate('document.querySelector(".voice .where").hidden'), true);
+  assert.equal(await page.evaluate('document.querySelector(".voice .read").hidden'), false);
+  assert.deepEqual(JSON.parse(await page.evaluate('JSON.stringify([...document.querySelectorAll("#voice option")].map(o => o.value))')), ['af_heart', 'am_michael', 'bf_emma']);
+}));
+
+test('Settings > Voice speed: Slower / Faster step through the speeds, saved as sq.read.speed, 1.2× by default, sent with the sample', { skip: !CHROME && 'no Chrome to drive' }, () => settings({ kokoro: true }, async page => {
   const shown = () => page.evaluate('document.querySelector("#speed-v").textContent');
-  try {
-    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: STUB(false) });
-    await page.open(`http://127.0.0.1:${app.port}/settings.html`, { cookie: app.cookie, height: 1100 });
-    await page.until('document.querySelectorAll("#voice option").length === 6');
-    if (process.env.SHOT_DIR) { await page.evaluate('document.querySelector(".read").scrollIntoView()'); await new Promise(r => setTimeout(r, 300)); }
-    if (process.env.SHOT_DIR) writeFileSync(join(process.env.SHOT_DIR, 'speed.png'), await page.shot());
-    assert.equal(await shown(), '1.2×');
-    await page.evaluate('document.querySelector("#faster").click()');
-    assert.equal(await shown(), '1.3×');
-    assert.equal(await page.evaluate('localStorage.getItem("sq.read.speed")'), '1.3');
-    for (let i = 0; i < 3; i++) await page.evaluate('document.querySelector("#faster").click()');
-    assert.equal(await shown(), '1.5×');
-    assert.equal(await page.evaluate('document.querySelector("#faster").disabled'), true, 'no faster than 1.5');
-    for (let i = 0; i < 6; i++) await page.evaluate('document.querySelector("#slower").click()');
-    assert.equal(await shown(), '0.9×');
-    assert.equal(await page.evaluate('document.querySelector("#slower").disabled'), true);
-    await page.evaluate('document.querySelector("#faster").click(); document.querySelector("#faster").click(); document.querySelector("#faster").click()');
-    assert.equal(await shown(), '1.2×');
-    await page.evaluate('document.querySelector("#sample").click()');
-    assert.equal(await page.evaluate('window.__last.rate'), 1.2, 'the sample is said at the chosen speed');
-  } finally { await page.close(); await app.close(); }
-});
+  assert.equal(await shown(), '1.2×');
+  await page.evaluate('document.querySelector("#faster").click()');
+  assert.equal(await shown(), '1.3×');
+  assert.equal(await page.evaluate('localStorage.getItem("sq.read.speed")'), '1.3');
+  for (let i = 0; i < 3; i++) await page.evaluate('document.querySelector("#faster").click()');
+  assert.equal(await shown(), '1.5×');
+  assert.equal(await page.evaluate('document.querySelector("#faster").disabled'), true, 'no faster than 1.5');
+  for (let i = 0; i < 6; i++) await page.evaluate('document.querySelector("#slower").click()');
+  assert.equal(await shown(), '0.9×');
+  assert.equal(await page.evaluate('document.querySelector("#slower").disabled'), true);
+  await page.evaluate('document.querySelector("#faster").click(); document.querySelector("#faster").click(); document.querySelector("#faster").click()');
+  assert.equal(await shown(), '1.2×');
+  await page.evaluate('document.querySelector("#sample").click()');
+  await page.until('window.__speeds.length > 0');
+  assert.equal(await page.evaluate('window.__speeds.at(-1)'), 1.2, 'the sample is said at the chosen speed');
+  assert.equal(await page.evaluate('window.__said.at(-1)'), 'Hi, I\'m Vega. This is how I\'ll sound.');
+}));

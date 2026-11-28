@@ -1,12 +1,13 @@
-// Read aloud with Kokoro on the server, in the real pages: Settings' picker of Kokoro's voices and its sample, and Home's
+// Read aloud with Kokoro on the server, in the real pages: Settings > Voice's picker of Kokoro's voices and its sample, and Home's
 // Read speaking Vega's new line through POST /api/voice/speak. Headless Chrome (test/chrome.js), the real server with
 // the fake Kokoro child (test/fake-tts.js, short tones) and the scripted Vega; window.Audio wrapped to record what it
 // plays, speechSynthesis stubbed to prove it's not used. No model, no Claude usage.
 // protects: the picker listing Kokoro's voices (American then British, Heart chosen), choosing saving sq.read.kokoro,
-//   Play sample saying it with that voice; Settings offering the setup command when Kokoro isn't there; Home's Read
-//   saying a new line with Kokoro in the chosen voice, piece by piece, and never with the browser's voice
-// fails_when: the picker shows the browser's voices while Kokoro is set up, the sample or Read ignores the chosen voice,
-//   a piece of the line isn't played in the page, Read still uses speechSynthesis, or the setup command is missing when Kokoro isn't set up
+//   Play sample saying it with that voice; Settings showing only the setup command when Kokoro isn't there (no picker,
+//   no browser voices, no Mac system-voice tip); Home's Read saying a new line with Kokoro in the chosen voice, piece by
+//   piece, and never with the browser's voice
+// fails_when: the picker shows the browser's voices, the sample or Read ignores the chosen voice, a piece of the line
+//   isn't played in the page, Read uses speechSynthesis, or the setup command is missing when Kokoro isn't set up
 // seam=FAKE_TTS_LOG (each piece the fake said, with its voice), window.__played and window.__said
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,26 +37,27 @@ function scratch(model = true) {
   return { dir, tts: { worker: FAKE, env: { ...process.env, FAKE_TTS_LOG: log, FAKE_TTS_MS: '60' } }, said: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(l => !l.startsWith('LOAD')) : []) };
 }
 
-test('Settings\' Read aloud with Kokoro: its voices, Heart first, choosing saves, the sample speaks with it', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+test('Settings > Voice with Kokoro: a tick, its voices, Heart first, choosing saves, the sample speaks with it', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const s = scratch();
   const app = await startServer({ skills: NO_SKILLS, configDir: s.dir, port: 0, billion: false, tts: s.tts });
   const page = await chrome();
   try {
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: STUB });
     await page.open(`http://127.0.0.1:${app.port}/settings.html`, { cookie: app.cookie, height: 1300 });
-    await page.until('document.querySelector(".read").dataset.engine === "kokoro"');
-    assert.match(await page.evaluate('document.querySelector(".read-engine").textContent'), /On this computer, with Kokoro/);
+    await page.until('!document.querySelector(".voice .read").hidden');
+    assert.equal(await page.evaluate('document.querySelector(".part[data-part=read] dd").textContent'), 'Kokoro');
+    assert.ok(await page.evaluate('!!document.querySelector(".part[data-part=read] .ok .i-tick")'), 'a tick');
     const opts = JSON.parse(await page.evaluate('JSON.stringify([...document.querySelectorAll("#voice option")].map(o => [o.parentNode.label, o.value, o.textContent]))'));
     assert.deepEqual(opts[0], ['American English', 'af_heart', 'Heart · American, female']);
     assert.ok(opts.some(o => o[0] === 'British English' && o[1] === 'bf_emma'));
     assert.ok(opts.findIndex(o => o[0] === 'British English') > opts.findLastIndex(o => o[0] === 'American English'), 'American, then British');
     assert.equal(await page.evaluate('document.querySelector("#voice").value'), 'af_heart');
-    assert.equal(await page.evaluate('document.querySelector(".read-setup").hidden'), true, 'no setup command: it\'s set up');
-    assert.equal(await page.evaluate('document.querySelector(".read .hint.mac").hidden'), true, 'no Mac system-voice advice');
+    assert.equal(await page.evaluate('!!document.querySelector(".part[data-part=read] .cmd")'), false, 'no setup command: it\'s set up');
+    assert.equal(await page.evaluate('!!document.querySelector(".hint.mac")'), false, 'no Mac system-voice advice');
 
     await page.evaluate('const v = document.querySelector("#voice"); v.value = "am_michael"; v.dispatchEvent(new Event("change"))');
     assert.equal(await page.evaluate('localStorage.getItem("sq.read.kokoro")'), 'am_michael');
-    assert.equal(await page.evaluate('localStorage.getItem("sq.read.voice")'), null, 'the browser voice is left alone');
+    assert.equal(await page.evaluate('localStorage.getItem("sq.read.voice")'), null, 'no browser voice saved');
 
     await page.evaluate('document.querySelector("#sample").focus()');
     await page.key('Enter'); // a real key: a gesture, so the page may play sound
@@ -66,18 +68,19 @@ test('Settings\' Read aloud with Kokoro: its voices, Heart first, choosing saves
   } finally { await page.close(); await app.close(); rmSync(s.dir, { recursive: true, force: true }); }
 });
 
-test('Settings without Kokoro: the browser\'s voices, and the command that sets Kokoro up', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+test('Settings > Voice without Kokoro: the command that sets it up, and no picker, no browser voices', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const s = scratch(false);
   const app = await startServer({ skills: NO_SKILLS, configDir: s.dir, port: 0, billion: false, tts: s.tts });
   const page = await chrome();
   try {
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: STUB });
     await page.open(`http://127.0.0.1:${app.port}/settings.html`, { cookie: app.cookie, height: 1300 });
-    await page.until('!document.querySelector(".read-setup").hidden');
-    assert.equal(await page.evaluate('document.querySelector(".read").dataset.engine'), 'browser');
-    assert.match(await page.evaluate('document.querySelector(".read-setup").textContent'), /npm start -- voice --read.*about 330 MB.*No Kokoro voice model yet/s);
-    assert.equal(await page.evaluate('!!document.querySelector(".mic-engine, #mic-h")'), false, 'Settings has no Dictation section');
-    assert.deepEqual(JSON.parse(await page.evaluate('JSON.stringify([...document.querySelectorAll("#voice option")].map(o => o.value))')), ['', 'sam']);
+    await page.until('!!document.querySelector(".part[data-part=read] .cmd")');
+    assert.equal(await page.evaluate('document.querySelector(".part[data-part=read] .cmd").textContent'), 'npm start -- voice --read');
+    assert.equal(await page.evaluate('document.querySelector(".part[data-part=read] .off").textContent'), 'Not set up');
+    assert.equal(await page.evaluate('document.querySelector(".voice .read").hidden'), true, 'no picker, no speed');
+    assert.equal(await page.evaluate('document.querySelectorAll("#voice option").length'), 0, 'no browser voices listed');
+    assert.equal(await page.evaluate('!!document.querySelector(".hint.mac")'), false, 'no Mac system-voice tip');
   } finally { await page.close(); await app.close(); rmSync(s.dir, { recursive: true, force: true }); }
 });
 
