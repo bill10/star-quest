@@ -1,7 +1,7 @@
 // `npm start -- voice [--yes] [--mic | --read]`: what Star Quest's voice needs on this computer. For Home's mic
-// (--mic): whisper.cpp, ffmpeg and a ggml speech model, so it transcribes here (server/voice.js) instead of the
-// browser's dictation. For Read aloud (--read): the Kokoro-82M voice model, so Vega's lines are spoken here
-// (server/tts.js) instead of by the browser's voice. Neither flag: both. Ported from Agent 007's server/voice-setup.js
+// (--mic): whisper.cpp, ffmpeg and a ggml speech model, so it transcribes here (server/voice.js); without them Home has
+// no mic. For Read aloud (--read): the Kokoro-82M voice model, so Vega's lines are spoken here (server/tts.js); without
+// it Home has no Read. Neither flag: both. Ported from Agent 007's server/voice-setup.js
 // (`agent007 install --voice`), cut down: the models go in the config dir's models/ folder, where the server looks for
 // them on every ask, so there is no .env to write and no restart. Nothing is installed or downloaded unless the person
 // ran the command, and each download is confirmed first (--yes accepts the default models). Everything that touches the

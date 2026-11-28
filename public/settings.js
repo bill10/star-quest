@@ -8,9 +8,8 @@
 import { connect, version, badges, shortDate, applyAccent, applyTheme } from './billion.js';
 import { PRESETS, tokensOf } from './accent.js';
 import { readVoiceSetup } from './voice.js';
-import { readAloudSupported, voices, sortedVoices, voiceLabel, pickVoice, savedVoice, saveVoice, speakSample, stopSample,
-  useServer, serverVoices, chosenServerVoice, savedServerVoice, saveServerVoice, serverVoiceLabel,
-  SPEEDS, chosenSpeed, saveSpeed } from './readaloud.js';
+import { readAloudSupported, speakSample, stopSample, useServer, serverVoices, chosenServerVoice, savedServerVoice,
+  saveServerVoice, serverVoiceLabel, SPEEDS, chosenSpeed, saveSpeed } from './readaloud.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -289,101 +288,65 @@ $('.ver').addEventListener('click', async e => {
   }
 });
 
-// Read aloud: the voice Home's Read speaks with. Kokoro's on the computer running Star Quest when GET /api/voice says
-// it's set up there (its voices, af_heart unless one is saved), else the browser's own list, where Automatic clears
-// the saved voice and lets pickVoice choose. Browser voices arrive late in some browsers (voiceschanged), so that list
-// is drawn again then. Until the server answers, the browser's list shows.
+// Voice: Home's mic and Read aloud, each there only when the computer running Star Quest has its local model
+// (GET /api/voice: stt 'whisper', tts 'kokoro'). A part that's there is a tick and what runs it; one that isn't is the
+// command that sets it up, and Home leaves its control out. With Kokoro, the voice Home's Read uses (af_heart unless one
+// is saved), Play sample and the speed, all saved in this browser.
 const SAMPLE = 'Hi, I\'m Vega. This is how I\'ll sound.';
 const voiceSel = $('#voice'), sampleBtn = $('#sample');
 let sampling = false;
-const kokoro = () => !!serverVoices();
 function drawSample() {
   sampleBtn.querySelector('span').textContent = sampling ? 'Stop' : 'Play sample';
   sampleBtn.querySelector('.i').className = `i ${sampling ? 'i-x' : 'i-play'}`;
 }
 function renderServerVoices() {
-  const list = serverVoices(), chosen = chosenServerVoice();
+  const list = serverVoices() || [], chosen = chosenServerVoice();
   const group = accent => {
     const vs = list.filter(v => v.accent === accent);
     return vs.length ? `<optgroup label="${esc(accent)} English">${vs.map(v => `<option value="${esc(v.id)}">${esc(serverVoiceLabel(v))}</option>`).join('')}</optgroup>` : '';
   };
-  const accents = [...new Set(list.map(v => v.accent))];
-  if (voiceSel.dataset.list !== 'kokoro') { voiceSel.innerHTML = accents.map(group).join(''); voiceSel.dataset.list = 'kokoro'; }
+  if (!voiceSel.options.length) voiceSel.innerHTML = [...new Set(list.map(v => v.accent))].map(group).join('');
   voiceSel.value = chosen;
   voiceSel.disabled = !list.length;
-  $('.read .auto').textContent = chosen === 'af_heart' && !savedServerVoice() ? 'Heart is Kokoro\'s most natural voice; try a few with Play sample.' : '';
-  const missing = $('.read .missing'), saved = savedServerVoice(), gone = !!saved && !list.some(v => v.id === saved);
+  const missing = $('.voice-set .missing'), saved = savedServerVoice(), gone = !!saved && !list.some(v => v.id === saved);
   missing.hidden = !gone;
-  missing.textContent = gone ? 'The voice you saved isn\'t one Kokoro has any more, so Heart is used.' : '';
+  missing.textContent = gone ? 'The saved voice is gone; Heart reads instead.' : '';
 }
-function renderBrowserVoices() {
-  const list = sortedVoices(voices());
-  const saved = savedVoice();
-  const have = !saved || list.some(v => v.voiceURI === saved);
-  const auto = pickVoice(list, null);
-  const group = (label, vs) => vs.length ? `<optgroup label="${esc(label)}">${vs.map(v => `<option value="${esc(v.voiceURI)}">${esc(voiceLabel(v))}</option>`).join('')}</optgroup>` : '';
-  const lang = v => String(v.lang || '').replace('_', '-').toLowerCase();
-  voiceSel.innerHTML = `<option value="">Automatic (best available)</option>`
-    + group('English (US)', list.filter(v => lang(v) === 'en-us'))
-    + group('Other English', list.filter(v => lang(v) !== 'en-us' && lang(v).startsWith('en')))
-    + group('Other languages', list.filter(v => !lang(v).startsWith('en')));
-  voiceSel.dataset.list = 'browser';
-  voiceSel.value = have && saved ? saved : '';
-  $('.read .auto').textContent = list.length
-    ? `Automatic uses ${voiceLabel(auto)} on this device.`
-    : 'No voices are listed yet. Some browsers load them a moment after the page opens.';
-  const missing = $('.read .missing');
-  missing.hidden = have;
-  missing.textContent = have ? '' : 'The voice you saved isn\'t available on this device, so Automatic is used.';
-  voiceSel.disabled = !list.length;
+// One part's line: a tick and what runs it, or the command that sets it up (and, set up but unusable here, why)
+const tick = what => `<span class="ok"><i class="i i-tick"></i>${esc(what)}</span>`;
+// why: the server's reason (missing / ttsMissing), on the label's tooltip, the command it names taken off
+const setupCmd = (cmd, why) => `<span class="off"${why ? ` title="${esc(String(why).replace(/[:;] run .*$/, ''))}"` : ''}>Not set up</span><code class="cmd">${esc(cmd)}</code>`;
+function partHtml(part, server) {
+  if (!server) return '<span class="dim">Couldn\'t ask Star Quest</span>';
+  if (part === 'mic') {
+    if (server.stt !== 'whisper') return setupCmd(server.command || 'star-quest voice', server.missing);
+    if (!window.isSecureContext) return `${tick('whisper.cpp')}<span class="dim">Needs the https address on this device</span>`;
+    if (!navigator.mediaDevices?.getUserMedia) return `${tick('whisper.cpp')}<span class="dim">No microphone in this browser</span>`;
+    return tick(server.model ? `whisper.cpp · ${server.model.replace(/^ggml-|\.bin$/g, '')}` : 'whisper.cpp');
+  }
+  return server.tts === 'kokoro' ? tick('Kokoro') : setupCmd(`${server.command || 'star-quest voice'} --read`, server.ttsMissing);
 }
-// Who speaks, and (with the browser's voice) the command that sets Kokoro up there
-function readEngineHtml() {
-  if (kokoro()) return '<p class="ok"><i class="i i-tick"></i><b>On this computer</b>, with Kokoro: Vega\'s lines are spoken by the computer running Star Quest, in a natural voice.</p>';
-  return '<p><b>This browser\'s voice</b>, one of this device\'s system voices.</p>';
+function renderVoice(server) {
+  for (const part of ['mic', 'read']) $(`.part[data-part=${part}] dd`).innerHTML = partHtml(part, server);
+  const unset = !!server && (server.stt !== 'whisper' || server.tts !== 'kokoro');
+  $('.voice-set .where').hidden = !(unset && server.dir);
+  $('.voice-set .where').innerHTML = unset && server.dir ? `Run in <code>${esc(server.dir)}</code>` : '';
+  $('.voice-set').removeAttribute('aria-busy');
+  const can = readAloudSupported();
+  $('.voice-set .read').hidden = !can;
+  if (can) renderServerVoices();
 }
-function readSetupHtml(server) {
-  if (kokoro() || !server?.command) return '';
-  const why = server.ttsMissing ? ` Not set up now: ${esc(server.ttsMissing.replace(/[:;] run .*$/, ''))}.` : '';
-  return [`<p>For a voice that sounds like a person reading, set up Kokoro on the computer running Star Quest: run this there, or ask Vega to:</p>`,
-    `<pre class="cmd"><code>${esc(`${server.command} --read`)}</code></pre>`,
-    `<p class="dim">${server.dir ? `In Star Quest's folder, <code>${esc(server.dir)}</code>. ` : ''}It downloads the Kokoro voice model (about 330 MB). No restart: reload Home after.${why}</p>`].join('');
-}
-function renderRead(server) {
-  const on = kokoro(), can = readAloudSupported();
-  $('.read-engine').innerHTML = readEngineHtml();
-  $('.read-engine').hidden = false;
-  $('.read').dataset.engine = on ? 'kokoro' : 'browser';
-  $('.read .voicerow').hidden = !can;
-  $('.read .speedrow').hidden = !can;
-  $('.read .unsupported').hidden = can;
-  $('.read .auto').hidden = !can;
-  const setup = readSetupHtml(server);
-  $('.read .hint.mac').hidden = on || !can || !!setup; // Kokoro's setup is the better advice when it's on offer
-  $('.read .hint:not(.mac)').hidden = !can;
-  $('.read .hint:not(.mac)').textContent = on
-    ? 'Saved in this browser, so each device has its own voice. If the computer running Star Quest can\'t be reached, this browser\'s own voice reads instead.'
-    : 'Saved in this browser, so each device has its own voice.';
-  $('.read-setup').innerHTML = setup;
-  $('.read-setup').hidden = !setup;
-  if (!can) return;
-  if (on) renderServerVoices(); else renderBrowserVoices();
-}
-renderRead(null);
-window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (!kokoro()) renderBrowserVoices(); });
 voiceSel.addEventListener('change', () => {
-  if (kokoro()) saveServerVoice(voiceSel.value || null);
-  else saveVoice(voiceSel.value || null);
+  saveServerVoice(voiceSel.value || null);
   sampling = false; stopSample(); drawSample();
-  if (kokoro()) renderServerVoices(); else renderBrowserVoices();
+  renderServerVoices();
 });
 sampleBtn.addEventListener('click', () => {
   if (sampling) { sampling = false; stopSample(); drawSample(); return; }
-  const voice = kokoro() ? voiceSel.value || chosenServerVoice() : pickVoice(voices(), voiceSel.value || null);
   sampling = true; drawSample();
-  speakSample(SAMPLE, voice, () => { sampling = false; drawSample(); });
+  speakSample(SAMPLE, voiceSel.value || chosenServerVoice(), () => { sampling = false; drawSample(); });
 });
-// Speed: Slower / Faster step through SPEEDS (Kokoro's speed, the browser's rate), saved in this browser
+// Speed: Slower / Faster step through SPEEDS (Kokoro's speed), saved in this browser
 const speedV = $('#speed-v'), slower = $('#slower'), faster = $('#faster');
 function drawSpeed() {
   const i = SPEEDS.indexOf(chosenSpeed());
@@ -396,8 +359,7 @@ faster.addEventListener('click', () => stepSpeed(1));
 drawSpeed();
 addEventListener('pagehide', stopSample);
 
-
 readVoiceSetup().then(server => {
   useServer(server);
-  renderRead(server);
+  renderVoice(server);
 });

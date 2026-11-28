@@ -1,10 +1,10 @@
 // Read aloud, one line at a time: a newer line of Vega's waits while one is being read, instead of cutting it off.
 // Headless Chrome, the real server and the scripted Vega ("preface": a tell_user mid-turn, then the turn's closing text,
-// its reply, back to back), speechSynthesis stubbed and slowed so the first line is still speaking when the second comes. No sound.
+// its reply, back to back), Kokoro faked in the page (test/kokoro-page.js) and slowed so the first line is still speaking when the second comes. No sound.
 // protects: the first line is read to its end and stays in the box, the hint says 1 more, then the second shows, is
 //   read; Next skips ahead (cutting the voice); on a phone too
 // fails_when: a new line cuts off the one being read, lines are read out of order, or Next can't skip ahead
-// seam=window.__said (the utterances' text) and window.__cancels from the stub
+// seam=window.__said (each piece's text), window.__ended and window.__cancels from the fake
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'fs';
@@ -13,26 +13,14 @@ import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
 
 const LINE = 'document.querySelector(".line").textContent';
 const HINT = '(document.querySelector(".next").hidden ? "" : document.querySelector(".next .pg").textContent)';
 const FIRST = 'One thing needs you', SECOND = 'Merge it?';
-// Each utterance "speaks" for window.__ttsMs, then fires onend; cancel() fires onerror on what is queued
-const STUB = `(() => {
-  localStorage.setItem('sq.read', '1');
-  window.__said = []; window.__cancels = 0; window.__ttsMs = 30; window.__ended = [];
-  let q = [], timer = null;
-  const run = () => { if (timer || !q.length) return; q[0].onstart?.({}); timer = setTimeout(() => { timer = null; const u = q.shift(); window.__ended.push(u.text); u?.onend?.({}); run(); }, window.__ttsMs); };
-  const synth = {
-    speak(u) { window.__said.push(u.text); q.push(u); run(); },
-    cancel() { window.__cancels++; clearTimeout(timer); timer = null; const was = q; q = []; was.forEach(u => u.onerror?.({ error: 'interrupted' })); },
-    resume() {}, pause() {},
-    getVoices: () => [{ name: 'Test Voice', lang: 'en-US', voiceURI: 'test', default: true }],
-    get speaking() { return q.length > 0; },
-    get pending() { return q.length > 1; },
-  };
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
-})();`;
+// Read on, Kokoro faked in the page (test/kokoro-page.js): each piece "speaks" for window.__ttsMs
+const STUB = `localStorage.setItem('sq.read', '1');
+${KOKORO_PAGE}`;
 const SEND = t => `(() => { const i = document.querySelector("#say"); i.value = ${JSON.stringify(t)}; i.closest("form").requestSubmit(); })()`;
 const idx = (said, s) => said.findIndex(t => t.includes(s));
 

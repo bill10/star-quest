@@ -71,6 +71,17 @@
       <button class="btn skill-close" type="button"><i class="i i-x"></i>Close<kbd aria-hidden="true">Esc</kbd></button>
     </div>
   </div>
+  <div class="move-list" id="move-list" popover role="menu" aria-label="Move to a family">
+    <div class="move-picks"></div>
+    <form class="move-new" hidden>
+      <label for="move-name">New family</label>
+      <input id="move-name" name="name" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Name" required>
+      <div class="move-new-acts">
+        <button class="btn send" type="submit">Add</button>
+        <button class="btn plain" type="button" data-back>Back</button>
+      </div>
+    </form>
+  </div>
   <div class="uninstall" hidden>
     <p class="uninstall-ask"></p>
     <ul class="removes"></ul>

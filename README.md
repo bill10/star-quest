@@ -2,7 +2,7 @@
 
 **A colleague for your projects, not a dashboard of agents.**
 
-Star Quest runs Vega, an always-on [Claude Code](https://claude.com/claude-code) agent you talk to like a character in an RPG. Give Vega a mission and it turns it into quests on a quest log; workers (Claude Code, each in its own git worktree) take them and open pull requests; Vega reviews and merges them. Twice a day a Bulletin collects everything that needs you. Agent orchestrators show you the machinery. Star Quest shows you a colleague and keeps the machinery one click behind them.
+Star Quest runs Vega, an always-on [Claude Code](https://claude.com/claude-code) agent you talk to like a character in an RPG. Vega helps with your work, your life, or anything in between: give it a mission and it turns it into quests on a quest log for worker agents (Claude Code, each in its own git worktree). Vega reviews every result before it reaches you, merges the good ones, and brings you only the decisions that need you. Three times a day a Bulletin collects everything that needs you. Agent orchestrators show you the machinery. Star Quest shows you a colleague and keeps the machinery one click behind them.
 
 ![Home: Vega answers a mission in a dialog box under a starry ship's window](docs/readme/hero.png)
 
@@ -22,8 +22,8 @@ Required. `star-quest` and `star-quest start` check these first, and stop with t
 Recommended. The first time you start Star Quest in a terminal, it asks about each one, yes or no, and sets up the ones you say yes to. It skips what's set up already, remembers your answers (in `~/.star-quest/setup.json`) and doesn't ask again; `star-quest setup` asks again whenever you like.
 
 - **GitHub CLI (`gh`)**, for quests that end in a pull request. Star Quest installs it, then runs `gh auth login` in your terminal so you sign in to GitHub yourself.
-- **Voice in**: whisper.cpp and ffmpeg, so Home's mic transcribes on your computer. Star Quest installs both, then offers the speech model download (it asks before downloading).
-- **Read aloud**: the Kokoro voice model speaks Vega's lines. Nothing to install; it offers the download.
+- **Voice in**: whisper.cpp and ffmpeg, so Home's mic transcribes on your computer. Star Quest installs both, then offers the speech model download (it asks before downloading). Without them Home has no mic.
+- **Read aloud**: the Kokoro voice model speaks Vega's lines. Nothing to install; it offers the download. Without it Home has no Read.
 - **agent-browser**, so Vega and the workers can drive a browser: page checks, screenshots, web tasks. Star Quest runs `npm install -g agent-browser` and `agent-browser install` (its own Chrome). Add its skill on the Skills page.
 - **Gmail, Calendar and Drive**, so Vega can read mail and your calendar. These are claude.ai connectors: Star Quest opens [claude.ai/settings/connectors](https://claude.ai/settings/connectors), where you click Connect and sign in with Google yourself.
 - **Remote access (Tailscale)**: open Star Quest from your other devices (laptop, phone, tablet) over your tailnet. If Tailscale is installed, Star Quest offers to set it up (`star-quest remote`); if not, it prints the [download link](https://tailscale.com/download).
@@ -86,7 +86,7 @@ npm start          # the same server; npm start -- --help for the commands
 
 | | |
 | --- | --- |
-| ![Bulletin](docs/readme/bulletin.png) | **Bulletin** (B). Every open question and note from Vega, by project, with one-tap answers. Released twice a day. |
+| ![Bulletin](docs/readme/bulletin.png) | **Bulletin** (B). Every open question and note from Vega, by project, with one-tap answers. Released at each run of Vega's Daily routine (three a day by default). |
 | ![Quests](docs/readme/quests.png) | **Quests** (Q). The quest log: schedules, To do, In progress (the worker and its step), Review (PR, checks, Vega's verdict). |
 | ![Party](docs/readme/party.png) | **Party** (P). Vega and the running workers. Each plate opens that agent's live terminal, which you can type into. |
 | ![Backpack](docs/readme/backpack.png) | **Backpack** (I). Files you attach or Vega hands you; your keys by name and state, never the secret; optional [money](docs/money.md). |
@@ -98,10 +98,10 @@ npm start          # the same server; npm start -- --help for the commands
 - Talk to Vega on Home: a portrait, a dialog box, live steps while it works, messages queued while it's busy, rich replies on paper.
 - Missions become quests; workers open PRs in their own worktrees; Vega reviews, merges or sends them back.
 - Recurring quests on a schedule (a daily routine, a weekly dependency check).
-- The Bulletin, twice a day: everything that needs you, nothing buried in the chat.
+- The Bulletin, three times a day: everything that needs you, nothing buried in the chat.
 - Live terminals for every agent, one click away.
 - Themes (bring your own picture and character) and accent colours.
-- Voice in (whisper.cpp on your computer, or the browser) and read aloud (Kokoro on your computer, or the browser): [docs/voice.md](docs/voice.md).
+- Voice in (whisper.cpp) and read aloud (Kokoro), both on your computer and offline: [docs/voice.md](docs/voice.md).
 - Your phone over Tailscale: [docs/remote-access.md](docs/remote-access.md).
 - Start at login as a service: [docs/install-service.md](docs/install-service.md).
 - Optional, read-only money: net worth, spending, budgets, alerts: [docs/money.md](docs/money.md).

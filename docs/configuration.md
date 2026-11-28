@@ -18,7 +18,7 @@ Star Quest keeps its own folder and its own port, so it never touches an [Agent 
 
 ## The first start
 
-The first start takes about half a minute while Vega's Claude Code starts. Vega then introduces itself on Home and sets up with you, one question at a time: what to call you, the short list of things it always asks you about first, your mission, where your git repos live (it looks, shallowly, under your home folder), and whether to ask before merging a pull request that deploys. Its notes go in `~/.star-quest/billion`, a git repo you can read.
+The first start takes about half a minute while Vega's Claude Code starts. Vega then introduces itself on Home and sets up with you, one question at a time: what to call you, the short list of things it always asks you about first, your mission, where your git repos live (it looks, shallowly, under your home folder), and whether to ask before merging a pull request that deploys (skipped with no GitHub: then changes are merged on this computer). It then asks for a go-ahead before touching your repos, and posts its Daily routine: a schedule on the Quests page (08:00, 15:00 and 20:00; ask Vega to change them) at which it sums up the Bulletin. Its notes go in `~/.star-quest/billion`, a git repo you can read.
 
 The link Star Quest prints carries a token that is new on every start and is kept in a cookie, so the address bar loses it after the first load; a plain `http://localhost:7077` answers "Open Star Quest from the link printed when it started." After a restart, open the new link.
 
@@ -29,7 +29,7 @@ The gear at the end of the menu (or S) opens Settings:
 - **Version**: the version Star Quest runs and whether there's a newer one, What's new, and Update, which says what it will run and then restarts: `npm install -g star-quest@<latest>` for an npm install; for a clone, `git pull` and `npm install` if needed. Started with `npx`, it says to run `npx star-quest@latest` instead.
 - **Theme**: the art behind every room and the Vega standing in it: **Space** (a ship's bridge, nearly all window onto a starry night, the default), **Library** (the hall of ledgers), or one of your own: a folder in `~/.star-quest/themes/` with a `theme.json` naming its background, its character's poses (still images or looping video) and its accent, listed in Settings on the next load with no code and no restart ([themes.md](themes.md)). Vega can make one from a background picture, a character picture and a colour (`node scripts/make-theme.js`). Saved in `~/.star-quest/config.json` as `"theme": "space"`, so this computer and every device over Tailscale show the same one, and every open page changes at once. Missing, unknown or broken is Space.
 - **Accent**: the UI's one glowing colour (name plates, the current tab, Send, focus rings, lit stars, Vega's outline): the theme's own (the default), **Citron**, **Ion blue**, **Space grey**, **Solar orange**, **Nebula violet**, **Rose**, or any colour of your own (lightened if it is too dark to read on the plates, and Settings says so). Saved in `config.json` as `"accent": "blue"` or `"accent": "#1e3a8a"`.
-- **Remote access** ([remote-access.md](remote-access.md)), **Read aloud** and **Dictation** ([voice.md](voice.md)), **Money** ([money.md](money.md)).
+- **Remote access** ([remote-access.md](remote-access.md)), **Voice** ([voice.md](voice.md)), **Money** ([money.md](money.md)).
 
 ## Bulletin times
 

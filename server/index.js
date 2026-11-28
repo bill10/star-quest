@@ -13,11 +13,11 @@ import { createToolStreams, handleMcpMessage, TOOLS } from './mcp.js';
 import { HOOK_EVENTS, HOOK_SPOOL, saveToolNames, startBillion } from './billion.js';
 import { createTurns } from './turns.js';
 import { readSpool } from './vega-hook.js';
-import { createQuests } from './quests.js';
+import { createQuests, isVegaRoutine } from './quests.js';
 import { PAGE_LINES, PAGE_MAX } from './screen.js';
 import { createBackpack, MAX_FILE_BYTES } from './backpack.js';
 import { keyring } from './keys.js';
-import { forPage, scanSkills } from './skills.js';
+import { forPage, moveSkill, scanSkills } from './skills.js';
 import { createSkillPackages } from './skill-packages.js';
 import { readPlaces } from './map.js';
 import { createWake } from './wake.js';
@@ -178,7 +178,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   // nextRunAt moves on only when the log fires it; while an update or a usage limit holds the log, an overdue one fires
   // as soon as the hold lifts, so it is no time at all (the page says Vega releases it with its routine), never a past one
   const routine = () => {
-    const runs = quests.cards().filter(c => c.schedule && c.state !== 'done' && /daily routine/i.test(c.title) && c.nextRunAt).map(c => c.nextRunAt).sort();
+    const runs = quests.cards().filter(c => isVegaRoutine(c) && c.state !== 'done' && c.nextRunAt).map(c => c.nextRunAt).sort();
     return runs.length && Date.parse(runs[0]) > clock() ? runs[0] : null;
   };
   bulletin = createBulletin({ configDir, chat, billion: () => billion, broadcast, times: bulletinTimes(readConfig(configDir).bulletinTimes), now: clock, routine });
@@ -422,6 +422,17 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     }
     return packages.uninstall(id, { keepData });
   })));
+  // Move a skill into a family (server/skills.js moveSkill): { skill, family } or { skill, newName }. Every open page hears it
+  // (skills-state, the book a quest's skills come from); the answer is the chart, with the skill in its new family.
+  app.post('/api/skills/move', skillGate, (req, res) => {
+    let r;
+    try { r = moveSkill({ configDir, book: skillBook(), skill: req.body?.skill, family: req.body?.family, newName: req.body?.newName }); } catch (err) {
+      console.error('Could not move the skill:', err); // the message can hold a path: the page gets none
+      r = { error: 'I couldn’t move it. The server’s log says why.' };
+    }
+    if (!r.error) try { broadcast({ type: 'skills-state', families: forPage(skillBook()) }); } catch {}
+    answer(res, r);
+  });
   app.post('/api/skills/toggle', skillGate, (req, res) => answer(res, packages.toggle({ skill: req.body?.skill, pkg: req.body?.pkg, on: req.body?.on })));
   // Settings' Money plate: bring a finnamon.db and secrets.toml from another computer (server/money/import.js). Behind the cookie;
   // every change only from this server's own page with the header. Responses carry names, counts and states, never a secret.

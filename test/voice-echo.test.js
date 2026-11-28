@@ -1,12 +1,14 @@
 // The mic doesn't type Vega's own voice: while Read aloud speaks (and ~300 ms after), dictation is deaf, then hears
 // again; pressing the mic over the voice stops it and listens at once. dictation() (public/voice.js) driven in Node
-// with a fake page (button, box, pill), a fake Read aloud speaking flag, a fake SpeechRecognition and a fake voice
-// detector, on mocked timers. No browser, no microphone, no server.
-// protects: no transcript lands in the box during playback or its tail (browser dictation aborted, whisper utterances
-//   that overlap the playback window never sent); capture resuming after; the pill saying Paused while Vega speaks;
-//   barge-in (the mic pressed while Vega speaks stops the voice and hears at once); getUserMedia asked with
-//   echoCancellation
-// fails_when: Vega's words are typed into the box while the mic is on, or dictation stays deaf after the reading ends
+// with a fake page (button, box, pill), a fake Read aloud speaking flag, a fake voice detector and a fake server, on
+// mocked timers. The mic is whisper's only: a SpeechRecognition on the page is there to prove it is never used. No
+// browser, no microphone, no server.
+// protects: whisper utterances that overlap the playback window never sent; capture resuming after; the pill saying
+//   Paused while Vega speaks; barge-in (the mic pressed while Vega speaks stops the voice and hears at once);
+//   getUserMedia asked with echoCancellation; without whisper on the server no mic at all (hidden, a press does
+//   nothing, the browser's dictation never made), and the mic going when the server says whisper is gone
+// fails_when: Vega's words are typed into the box while the mic is on, dictation stays deaf after the reading ends, or
+//   the mic shows or dictates without whisper
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { dictation, echoGate, ECHO_TAIL_MS, PAUSED } from '../public/voice.js';
@@ -19,13 +21,9 @@ function classList() {
 }
 
 // A fake page: the globals dictation() touches, a recognizer the test speaks through, a voice detector, a server
-function page({ whisper = false } = {}) {
+function page({ whisper = true, answer = null } = {}) {
   const recs = [], media = [], posts = [];
-  class Rec {
-    start() { this.running = true; recs.push(this); }
-    stop() { this.running = false; }
-    abort() { this.running = false; this.aborted = true; }
-  }
+  class Rec { constructor() { recs.push(this); } start() {} stop() {} abort() {} }
   globalThis.window = { isSecureContext: true, SpeechRecognition: Rec };
   Object.defineProperty(globalThis, 'navigator', { configurable: true, writable: true, value: { language: 'en-US', mediaDevices: { getUserMedia: async c => { media.push(c); return { getTracks: () => [{ stop() {} }] }; } } } });
   globalThis.document = { addEventListener() {}, hidden: false };
@@ -34,21 +32,20 @@ function page({ whisper = false } = {}) {
   if (whisper) {
     window.ort = {};
     window.vad = { MicVAD: { new: async o => { vad.o = o; await o.getStream(); return { start: async () => {}, pause: async () => {}, destroy: async () => {} }; } } };
-    globalThis.fetch = async (url, init) => { posts.push(init.body.byteLength); return { ok: true, status: 200, json: async () => ({ text: `heard ${posts.length}` }) }; };
+    globalThis.fetch = async (url, init) => { posts.push(init.body.byteLength); return { ok: true, status: 200, json: async () => answer?.(posts.length) ?? ({ text: `heard ${posts.length}` }) }; };
   }
   const text = { textContent: '' };
   const pill = { hidden: true, dataset: {}, querySelector: () => text };
-  const button = { disabled: false, title: '', dataset: {}, classList: classList(), attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {} };
+  const button = { hidden: true, disabled: false, title: '', dataset: {}, classList: classList(), attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener() {} };
   const input = { value: '', scrollTop: 0, scrollHeight: 0, dispatchEvent() {} };
   const status = { textContent: '' };
   // Read aloud, faked: a speaking flag and its listeners; interrupt() stops it as readaloud.stop() does
   const aloud = { on: false, fns: new Set(), interrupts: 0 };
   aloud.set = on => { aloud.on = on; for (const f of aloud.fns) f(); };
   const echo = { speaking: () => aloud.on, onChange: f => aloud.fns.add(f), interrupt: () => { aloud.interrupts++; aloud.set(false); } };
-  const mic = dictation({ button, input, pill, status, setup: Promise.resolve(whisper ? { stt: 'whisper' } : null), echo });
-  const say = words => { const r = recs.at(-1); r.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: words }], { isFinal: true })] }); };
+  const mic = dictation({ button, input, pill, status, setup: Promise.resolve(whisper ? { stt: 'whisper' } : { stt: null, missing: 'no whisper.cpp', command: 'star-quest voice' }), echo });
   const utter = seconds => vad.o.onSpeechEnd(new Float32Array(16000 * seconds).fill(0.1));
-  return { mic, recs, media, posts, pill, text, button, input, aloud, say, utter };
+  return { mic, recs, media, posts, pill, text, button, input, aloud, utter };
 }
 
 test('the echo gate: deaf while Vega speaks and for the tail after, overlaps for whisper, cut for barge-in', () => {
@@ -75,44 +72,29 @@ test('the echo gate: deaf while Vega speaks and for the tail after, overlaps for
   assert.equal(g.resumeIn(), 0);
 });
 
-test('browser dictation: nothing lands in the box while Vega speaks, and it hears again after', async () => {
-  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
-  try {
-    const p = page();
-    await flush();
-    p.mic.toggle();
-    await flush();
-    assert.equal(p.media[0].audio.echoCancellation, true, 'the permission asked with echoCancellation');
-    assert.equal(p.recs.length, 1);
-    p.say('hello');
-    assert.equal(p.input.value, 'hello');
+test('without whisper on the server there is no mic: hidden, a press does nothing, the browser\'s dictation never made', async () => {
+  const p = page({ whisper: false });
+  await flush();
+  assert.equal(p.button.hidden, true);
+  assert.equal(p.mic.engine, null);
+  p.mic.toggle();
+  await flush();
+  assert.equal(p.mic.listening, false);
+  assert.equal(p.media.length, 0, 'the microphone is never asked for');
+  assert.equal(p.recs.length, 0, 'no SpeechRecognition');
+});
 
-    p.aloud.set(true); // Vega starts reading a reply
-    const r1 = p.recs[0];
-    assert.ok(r1.aborted, 'the recognizer is stopped while Vega speaks');
-    assert.equal(p.mic.paused, true);
-    assert.equal(p.text.textContent, PAUSED);
-    assert.equal(p.pill.dataset.kind, 'paused');
-    assert.ok(p.button.classList.contains('paused'));
-    r1.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'vega words' }], { isFinal: true })] });
-    mock.timers.tick(10_000);
-    assert.equal(p.recs.length, 1, 'no recognizer restarts during playback');
-    assert.equal(p.input.value, 'hello', 'Vega\'s words never land');
-
-    p.aloud.set(false); // done reading
-    mock.timers.tick(ECHO_TAIL_MS - 50);
-    assert.equal(p.recs.length, 1, 'still deaf in the tail');
-    assert.equal(p.mic.paused, true);
-    mock.timers.tick(100);
-    assert.equal(p.recs.length, 2, 'capture resumes after the tail');
-    assert.equal(p.mic.paused, false);
-    assert.equal(p.text.textContent, 'Listening…');
-    assert.ok(!p.button.classList.contains('paused'));
-    p.say('world');
-    assert.equal(p.input.value, 'hello world', 'dictation works again right after');
-    assert.equal(p.mic.listening, true);
-    p.mic.stop();
-  } finally { mock.timers.reset(); }
+test('the server saying whisper is gone takes the mic away', async () => {
+  const p = page({ answer: () => ({ error: 'Transcription isn\'t set up: run star-quest voice', noWhisper: true }) });
+  await flush();
+  assert.equal(p.button.hidden, false, 'whisper is there: the mic shows');
+  p.mic.toggle();
+  await flush();
+  p.utter(1);
+  await flush();
+  assert.equal(p.mic.listening, false);
+  assert.equal(p.button.hidden, true, 'gone with whisper');
+  assert.equal(p.recs.length, 0, 'never the browser\'s dictation in its place');
 });
 
 test('barge-in: the mic pressed while Vega speaks stops the voice and listens at once, on or off', async () => {
@@ -128,9 +110,10 @@ test('barge-in: the mic pressed while Vega speaks stops the voice and listens at
     assert.equal(p.aloud.interrupts, 1, 'Read aloud stopped');
     assert.equal(p.mic.listening, true, 'the mic stays on');
     assert.equal(p.mic.paused, false, 'no tail wait');
-    assert.equal(p.recs.at(-1).running, true);
-    p.say('my turn');
-    assert.equal(p.input.value, 'my turn');
+    mock.timers.tick(300);
+    p.utter(0.25); // said just after the press
+    await flush();
+    assert.equal(p.input.value, 'heard 1');
     p.mic.toggle(); // Vega quiet: the mic toggles off as before
     assert.equal(p.mic.listening, false);
 
@@ -140,8 +123,10 @@ test('barge-in: the mic pressed while Vega speaks stops the voice and listens at
     assert.equal(p.aloud.interrupts, 2);
     assert.equal(p.mic.listening, true);
     assert.equal(p.mic.paused, false);
-    p.say('again');
-    assert.equal(p.input.value, 'my turn again');
+    mock.timers.tick(300);
+    p.utter(0.25);
+    await flush();
+    assert.equal(p.input.value, 'heard 1 heard 2');
     p.mic.stop();
   } finally { mock.timers.reset(); }
 });

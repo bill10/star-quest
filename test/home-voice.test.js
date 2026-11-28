@@ -1,15 +1,15 @@
 // Dictation on Home: the icon-only mic, in a real page (headless Chrome, test/chrome.js) with the real server and the
-// scripted Vega, and window.SpeechRecognition stubbed so the test speaks for the user; for whisper, the voice
-// detector stubbed (window.vad) and a fake whisper.cpp and ffmpeg on the server's PATH. No Claude usage, no microphone.
-// protects: whisper used when the server has it (each utterance's words appended in order, Transcribing… meanwhile,
-//   speech that ended at the stop still transcribed, Firefox included), the browser's dictation when it hasn't,
-//   the mic toggling listening (aria-pressed, the pill of words being heard), finalized speech landing in the box
-//   after what was typed (one space between), nothing sent until you press Send, Esc stopping it; a browser with no
-//   SpeechRecognition getting a disabled mic that says why; the mic's silence and time limits (public/voice.js)
-//   the mic deaf while Read aloud speaks (Paused while Vega speaks), listening again after, and the mic pressed over
-//   the voice stopping it and listening at once
+// scripted Vega: the voice detector stubbed (window.vad) and a fake whisper.cpp and ffmpeg on the server's PATH. The mic
+// is whisper's only: the browser's SpeechRecognition is never used, so without whisper there is no mic at all. No Claude
+// usage, no microphone.
+// protects: whisper on the server transcribing each utterance, its words appended in order after what was typed (one
+//   space between), Transcribing… meanwhile, speech that ended at the stop still transcribed, nothing sent until you
+//   press Send, Esc stopping it, in a browser with no SpeechRecognition (Firefox) as in any other; without whisper no
+//   mic in the row (and no Read without Kokoro), even where the browser has SpeechRecognition; the mic deaf while Read
+//   aloud speaks (Paused while Vega speaks, an utterance then never sent), listening again after, and the mic pressed
+//   over the voice stopping it and listening at once; the mic's silence and time limits (public/voice.js)
 // fails_when: speech replaces the typed words or runs into them, a final result sends the message, Esc leaves the mic on,
-//   or the button stays live in a browser that can't dictate
+//   the mic shows (or the browser's dictation runs) without whisper on the server, or Vega's own voice is typed into the box
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
@@ -18,23 +18,13 @@ import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
-import { appendTranscript, collectResults, onEndAction, interimTail, recognitionErrorMessage, SILENT_RESTART_LIMIT, SESSION_MAX_MS, TITLE_UNSUPPORTED, TITLE_WHISPER } from '../public/voice.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
+import { appendTranscript, chooseEngine, mediaErrorMessage, TITLE_WHISPER } from '../public/voice.js';
 
-// A recognizer the test drives: window.__say(text, final) emits a result batch on the running one
-const STUB = `(() => {
-  window.__recs = [];
-  window.SpeechRecognition = class {
-    start() { this.running = true; window.__recs.push(this); }
-    stop() { this.running = false; this.onend?.(); }
-    abort() { this.running = false; }
-  };
-  window.__live = () => window.__recs.filter(r => r.running).length;
-  window.__say = (transcript, isFinal) => {
-    const r = window.__recs.at(-1);
-    const result = Object.assign([{ transcript }], { isFinal });
-    r.onresult?.({ resultIndex: 0, results: [result] });
-  };
-  navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] });
+// A SpeechRecognition that records being made: the mic must never use it
+const SPY = `(() => {
+  window.__recs = 0;
+  window.SpeechRecognition = window.webkitSpeechRecognition = class { constructor() { window.__recs++; } start() {} stop() {} abort() {} };
 })()`;
 const NONE = 'delete window.SpeechRecognition; delete window.webkitSpeechRecognition; window.SpeechRecognition = undefined; window.webkitSpeechRecognition = undefined;';
 
@@ -76,115 +66,6 @@ async function home(script, { whisper = false, path = '/' } = {}) {
   return { app, page, done: async () => { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 
-test('the mic dictates into Home\'s box: after what you typed, nothing sent, Esc stops it', { skip: !CHROME && 'no Chrome to drive' }, async () => {
-  const { app, page, done } = await home(STUB);
-  try {
-    const mic = 'document.querySelector(".reply .mic")';
-    await page.until(`${mic}.dataset.engine === "browser"`);
-    assert.equal(await page.evaluate('window.vad'), undefined, 'no whisper: the voice detector is never loaded');
-    assert.equal(await page.evaluate(`${mic}.textContent.trim()`), '', 'icon only: no "Voice" label');
-    assert.equal(await page.evaluate(`${mic}.getAttribute("aria-label")`), 'Dictate a message');
-    assert.match(await page.evaluate(`${mic}.title`), /Google's speech service; Safari uses Apple's/);
-    assert.equal(await page.evaluate(`${mic}.disabled`), false);
-    assert.ok(await page.evaluate(`${mic}.getBoundingClientRect().width >= 44 && ${mic}.getBoundingClientRect().height >= 44`), 'a 2.75rem touch target');
-    assert.equal(await page.evaluate('document.querySelector(\'a[href="voice.html"]\')'), null, 'Home no longer links to the voice mock');
-
-    await page.evaluate('document.querySelector("#say").focus()');
-    await page.type('Please look at');
-    await page.evaluate(`${mic}.click()`);
-    await page.until(`${mic}.getAttribute("aria-pressed") === "true" && ${mic}.classList.contains("listening") && window.__live() === 1`);
-    await page.until('!document.querySelector(".heard").hidden && document.querySelector(".heard .text").textContent === "Listening…"');
-
-    // Interim words show in the pill, not the box
-    await page.evaluate('__say("the login", false)');
-    assert.equal(await page.evaluate('document.querySelector(".heard .text").textContent'), 'the login');
-    assert.equal(await page.evaluate('document.querySelector("#say").value'), 'Please look at');
-    // A final result lands after the typed words, one space between; the next one too
-    await page.evaluate('__say("  the login   page ", true)');
-    assert.equal(await page.evaluate('document.querySelector("#say").value'), 'Please look at the login page');
-    await page.evaluate('__say("today", true)');
-    assert.equal(await page.evaluate('document.querySelector("#say").value'), 'Please look at the login page today');
-
-    // Nothing was sent: the thread has no message of yours, and the words stay in the box
-    await new Promise(r => setTimeout(r, 600));
-    assert.equal(app.chat.messages().filter(m => m.from === 'owner').length, 0, 'nothing auto-sent');
-    assert.equal(await page.evaluate('document.querySelector("#say").value'), 'Please look at the login page today');
-
-    // Esc stops it
-    await page.key('Escape');
-    await page.until(`${mic}.getAttribute("aria-pressed") === "false" && !${mic}.classList.contains("listening") && window.__live() === 0`);
-    assert.equal(await page.evaluate('document.querySelector(".heard").hidden'), true);
-    // A result flushed after the stop is dropped
-    await page.evaluate('__say("ghost", true)');
-    assert.equal(await page.evaluate('document.querySelector("#say").value'), 'Please look at the login page today');
-
-    // A click toggles it on and off again
-    await page.evaluate(`${mic}.click()`);
-    await page.until(`${mic}.getAttribute("aria-pressed") === "true" && window.__live() === 1`);
-    await page.evaluate(`${mic}.click()`);
-    await page.until(`${mic}.getAttribute("aria-pressed") === "false" && window.__live() === 0`);
-
-    // You send it yourself, as typed words
-    await page.evaluate('document.querySelector("#say").focus()');
-    await page.key('Enter');
-    await page.until('document.querySelector("#say").value === ""', 3000);
-    await new Promise(r => setTimeout(r, 300));
-    assert.equal(app.chat.messages().find(m => m.from === 'owner')?.text, 'Please look at the login page today');
-  } finally { await done(); }
-});
-
-// speechSynthesis, stubbed: an utterance plays until window.__finish() (onend), cancel() interrupts it
-const TTS = `(() => {
-  let q = [];
-  window.__cancels = 0;
-  const synth = {
-    speak(u) { q.push(u); u.onstart?.({}); },
-    cancel() { window.__cancels++; const was = q; q = []; was.forEach(u => u.onerror?.({ error: 'interrupted' })); },
-    resume() {}, pause() {},
-    getVoices: () => [{ name: 'Test Voice', lang: 'en-US', voiceURI: 'test', default: true }],
-    get speaking() { return q.length > 0; }, get pending() { return q.length > 1; },
-  };
-  window.__finish = () => { const was = q; q = []; was.forEach(u => u.onend?.({})); };
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
-})();`;
-
-test('the mic doesn\'t type Vega\'s own read-aloud voice: paused while it speaks, listening after, the mic over it stops it', { skip: !CHROME && 'no Chrome to drive' }, async () => {
-  const { page, done } = await home(STUB + ';' + TTS);
-  try {
-    const mic = 'document.querySelector(".reply .mic")', pill = 'document.querySelector(".heard .text").textContent', box = 'document.querySelector("#say").value';
-    const read = 'document.querySelector(".tool[aria-pressed]")';
-    await page.until(`${mic}.dataset.engine === "browser"`);
-    await page.evaluate(`${mic}.click()`);
-    await page.until(`window.__live() === 1 && ${pill} === "Listening…"`);
-    await page.evaluate('__say("before", true)');
-
-    await page.evaluate(`${read}.click()`); // Read on: it says so, and keeps speaking until __finish()
-    await page.until(`window.__live() === 0 && ${pill} === "Paused while Vega speaks" && ${mic}.classList.contains("paused")`);
-    assert.equal(await page.evaluate(`${mic}.getAttribute("aria-pressed")`), 'true', 'the mic is still on');
-    await page.evaluate('__say("reading vega messages aloud", true)'); // what the speakers would feed back
-    await new Promise(r => setTimeout(r, 400));
-    assert.equal(await page.evaluate('window.__live()'), 0, 'no recognizer while Vega speaks');
-    assert.equal(await page.evaluate(box), 'before', 'Vega\'s words never land in the box');
-
-    await page.evaluate('__finish()');
-    await page.until(`window.__live() === 1 && ${pill} === "Listening…" && !${mic}.classList.contains("paused")`, 3000);
-    await page.evaluate('__say("after", true)');
-    assert.equal(await page.evaluate(box), 'before after', 'dictation works right after');
-
-    // Barge-in: Read speaks again; the mic pressed over it stops the voice and listens at once, still on
-    await page.evaluate(`${read}.click()`); // off
-    await page.evaluate(`${read}.click()`); // on: speaks
-    await page.until(`window.__live() === 0 && ${pill} === "Paused while Vega speaks"`);
-    const cancels = await page.evaluate('window.__cancels');
-    await page.evaluate(`${mic}.click()`);
-    await page.until(`window.__live() === 1 && ${pill} === "Listening…"`, 1000);
-    assert.ok(await page.evaluate('window.__cancels') > cancels, 'the voice was stopped');
-    assert.equal(await page.evaluate(`${mic}.getAttribute("aria-pressed")`), 'true');
-    await page.evaluate('__say("my turn", true)');
-    assert.equal(await page.evaluate(box), 'before after my turn');
-  } finally { await done(); }
-});
-
 test('with whisper on the server, the mic transcribes there: each utterance in order, Transcribing…, nothing sent, Esc keeps the last words', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   // No SpeechRecognition at all, as in Firefox: whisper doesn't need it
   const { app, page, done } = await home(NONE + VAD, { whisper: true });
@@ -193,6 +74,11 @@ test('with whisper on the server, the mic transcribes there: each utterance in o
     await page.until(`${mic}.dataset.engine === "whisper"`);
     assert.equal(await page.evaluate(`${mic}.disabled`), false);
     assert.equal(await page.evaluate(`${mic}.title`), TITLE_WHISPER);
+    assert.equal(await page.evaluate(`${mic}.hidden`), false);
+    assert.equal(await page.evaluate(`${mic}.textContent.trim()`), '', 'icon only: no "Voice" label');
+    assert.equal(await page.evaluate(`${mic}.getAttribute("aria-label")`), 'Dictate a message');
+    assert.ok(await page.evaluate(`${mic}.getBoundingClientRect().width >= 44 && ${mic}.getBoundingClientRect().height >= 44`), 'a 2.75rem touch target');
+    assert.equal(await page.evaluate('document.querySelector(\'a[href="voice.html"]\')'), null, 'Home no longer links to the voice mock');
 
     await page.evaluate(`${box}.focus()`);
     await page.type('Please look at');
@@ -234,28 +120,73 @@ test('with whisper on the server, the mic transcribes there: each utterance in o
 });
 
 
-test('a browser without SpeechRecognition gets a disabled mic that says why', { skip: !CHROME && 'no Chrome to drive' }, async () => {
-  const { page, done } = await home(NONE);
+test('nothing set up on the server: no mic and no Read on Home, even where the browser has its own dictation and voice', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+  const { page, done } = await home(SPY + ';window.__synth = []; Object.defineProperty(window, "speechSynthesis", { value: { speak(u) { window.__synth.push(u.text); }, cancel() {}, resume() {}, getVoices: () => [] }, configurable: true });');
   try {
-    const mic = 'document.querySelector(".reply .mic")';
-    assert.equal(await page.evaluate(`${mic}.disabled`), true);
-    assert.equal(await page.evaluate(`${mic}.title`), TITLE_UNSUPPORTED);
-    assert.equal(await page.evaluate(`${mic}.getAttribute("aria-label")`), 'Dictate a message');
+    await new Promise(r => setTimeout(r, 800)); // GET /api/voice has answered
+    const shown = sel => page.evaluate(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); return !b.hidden && getComputedStyle(b).display !== "none"; })()`);
+    assert.equal(await shown('.reply .mic'), false, 'no mic');
+    assert.equal(await shown('.tool[aria-pressed]'), false, 'no Read');
+    assert.equal(await page.evaluate('document.querySelector(".reply .mic").dataset.engine'), 'none');
+    assert.equal(await page.evaluate('window.__recs'), 0, 'the browser\'s dictation is never made');
+    // The row closes up: Send stays at the right edge, the clip beside it, no empty column
+    const row = JSON.parse(await page.evaluate('JSON.stringify((() => { const r = s => document.querySelector(s).getBoundingClientRect(); return { form: r(".reply").right, send: r(".send").right, clip: r(".attach").right, sendL: r(".send").left }; })())'));
+    assert.ok(row.form - row.send < 20, `Send at the right: ${JSON.stringify(row)}`);
+    assert.ok(row.sendL - row.clip < 30, `the clip next to Send: ${JSON.stringify(row)}`);
+    const shot = process.env.SHOTS ? join(process.env.SHOTS, 'home-no-voice.png') : null;
+    if (shot) writeFileSync(shot, await page.shot());
   } finally { await done(); }
 });
 
-test('voice.js: the transcript and the mic\'s limits', () => {
+test('the mic doesn\'t type Vega\'s own read-aloud voice: paused while it speaks, listening after, the mic over it stops it', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+  const { page, done } = await home(NONE + VAD + ';' + KOKORO_PAGE, { whisper: true });
+  try {
+    const mic = 'document.querySelector(".reply .mic")', pill = 'document.querySelector(".heard .text").textContent', box = 'document.querySelector("#say").value';
+    const read = 'document.querySelector(".tool[aria-pressed]")';
+    await page.until(`${mic}.dataset.engine === "whisper" && !${read}.hidden`);
+    await page.evaluate('window.__ttsMs = 60000');
+    await page.evaluate(`${mic}.click()`);
+    await page.until(`window.__on === true && ${pill} === "Listening…"`);
+    await page.evaluate('__utter(8000)');
+    await page.until(`${box} === "heard 16044 bytes"`, 5000);
+
+    await page.evaluate(`${read}.click()`); // Read on: it says so, and keeps speaking until __finish()
+    await page.until(`${pill} === "Paused while Vega speaks" && ${mic}.classList.contains("paused")`);
+    assert.equal(await page.evaluate(`${mic}.getAttribute("aria-pressed")`), 'true', 'the mic is still on');
+    await page.evaluate('__utter(4000)'); // what the speakers would feed back
+    await new Promise(r => setTimeout(r, 900));
+    assert.equal(await page.evaluate(box), 'heard 16044 bytes', 'Vega\'s words never land in the box');
+
+    await page.evaluate('__finish()');
+    await page.until(`${pill} === "Listening…" && !${mic}.classList.contains("paused")`, 3000);
+    await new Promise(r => setTimeout(r, 700)); // past the echo's tail: a quarter second said now is all after it
+    await page.evaluate('__utter(4000)');
+    await page.until(`${box} === "heard 16044 bytes heard 8044 bytes"`, 5000);
+
+    // Barge-in: Read speaks again; the mic pressed over it stops the voice and listens at once, still on
+    await page.evaluate(`${read}.click()`); // off
+    await page.evaluate(`${read}.click()`); // on: speaks
+    await page.until(`${pill} === "Paused while Vega speaks"`);
+    const cancels = await page.evaluate('window.__cancels');
+    await page.evaluate(`${mic}.click()`);
+    await page.until(`${pill} === "Listening…"`, 1000);
+    assert.ok(await page.evaluate('window.__cancels') > cancels, 'the voice was stopped');
+    assert.equal(await page.evaluate(`${mic}.getAttribute("aria-pressed")`), 'true');
+    await new Promise(r => setTimeout(r, 400));
+    await page.evaluate('__utter(4000)');
+    await page.until(`${box} === "heard 16044 bytes heard 8044 bytes heard 8044 bytes"`, 5000);
+  } finally { await done(); }
+});
+
+test('voice.js: the transcript, and the mic only with whisper on the server', () => {
   assert.equal(appendTranscript('', 'hello'), 'hello');
   assert.equal(appendTranscript('hi', 'there'), 'hi there');
   assert.equal(appendTranscript('hi\n', 'there'), 'hi\nthere');
   assert.equal(appendTranscript('hi', ''), 'hi');
-  const r = (transcript, isFinal) => Object.assign([{ transcript }], { isFinal });
-  assert.deepEqual(collectResults([r('old', true), r(' a  b ', true), r('c', false), r(' d', false)], 1), { finals: ['a b'], interim: 'c d' });
-  assert.equal(onEndAction(SILENT_RESTART_LIMIT - 1, 0), 'restart');
-  assert.equal(onEndAction(SILENT_RESTART_LIMIT, 0), 'pause', 'about a minute of silence stops it');
-  assert.equal(onEndAction(0, SESSION_MAX_MS + 1), 'expire', 'five minutes stops it');
-  assert.equal(interimTail('x'.repeat(100)).length, 81);
-  assert.equal(recognitionErrorMessage('no-speech'), null);
-  assert.equal(recognitionErrorMessage('aborted'), null);
-  assert.match(recognitionErrorMessage('not-allowed'), /denied/);
+  assert.deepEqual(chooseEngine({ server: { stt: 'whisper' }, secure: true, media: true }), { engine: 'whisper', why: null });
+  assert.equal(chooseEngine({ server: { stt: null, missing: 'no whisper.cpp' }, secure: true, media: true }).engine, null, 'no whisper: no mic');
+  assert.equal(chooseEngine({ server: null, secure: true, media: true }).engine, null, 'the server not answering: no mic');
+  assert.deepEqual(chooseEngine({ server: { stt: 'whisper' }, secure: false, media: true }), { engine: null, why: 'insecure' });
+  assert.match(mediaErrorMessage('NotAllowedError'), /denied/);
+  assert.equal(mediaErrorMessage('NotFoundError'), 'No microphone found');
 });

@@ -32,6 +32,23 @@ test('the charter: First run ends by asking for a go-ahead, and cycles only read
   assert.doesNotMatch(charter, /owner/i);
 });
 
+// Value: protects=the user's first-run asks (11/28): intro order, the Daily routine, no-GitHub, what Vega can use, the Bulletin; fails_when=any of them leaves First run; seam=templates/billion/charter.md; no_claim=Claude following it
+test('the charter: First run introduces what Vega helps with first, posts the Daily routine, checks GitHub, says what it can use', () => {
+  const first = section('First run');
+  const step1 = first.match(/^1\. ([^]*?)^2\. /m)[1];
+  const at = w => step1.search(w);
+  assert.ok(at(/your work, your life/) > 0 && at(/your work, your life/) < at(/quests for worker agents/) && at(/quests for worker agents/) < at(/review every\s+result/), 'what, then how, then the review promise');
+  assert.match(step1, /keep that order/);
+  assert.match(step1, /name\s+question \(step 2\) in the same message/);
+  assert.match(first, /`gh auth status`[^]*remote[^]*no\s+GitHub at all[^]*skip\s+this question[^]*merged on this\s+machine/);
+  const routine = first.match(/Post the Daily routine[^]*?\n- /)[0];
+  assert.ok(first.indexOf('Post the Daily routine') > first.indexOf('Ask\n  for a go-ahead'), 'after the go-ahead question');
+  for (const w of [/title "Daily\s+routine"/, /`0 8,15,20 \* \* \*`/, /`requires_pr: false`/, /`list_bulletin`/, /`drop_item`/, /`rank_questions`/, /`release_bulletin` with a brief/, /Quests page/, /`close_job` the schedule/])
+    assert.match(routine, w);
+  assert.match(first, /Gmail, Calendar, Drive\)[^]*gh is signed\s+in[^]*voice is set up[^]*`star-quest\s+setup`/);
+  assert.match(first, /one sentence on the Bulletin/);
+});
+
 // Value: protects=the backstop's rules; fails_when=a pending go-ahead lets a PR quest through, "only look" lets an editing quest through or blocks a reading one, or an existing install (no line) is held; why_new=new hold; seam=goAheadHold
 test('goAheadHold: holds every quest while waiting or not yet, only PR quests after "only look", nothing without the line or after a yes', t => {
   const OLD = '# State\n\nStatus: introduction done\n\nPlan: review the open PRs in example-app.\n';
@@ -54,6 +71,18 @@ test('goAheadHold: holds every quest while waiting or not yet, only PR quests af
   assert.deepEqual(goAheadHold(look, { schedule: '@daily' }), { readOnly: true }, 'a schedule ends in a summary by default');
   assert.match(goAheadHold(look).error, /only look/);
   assert.match(goAheadHold(look, { requiresPr: true, schedule: '@daily' }).error, /requires_pr: false/);
+});
+
+// Value: protects=First run's Daily routine, posted right after the go-ahead question; fails_when=the hold refuses it while waiting, prefixes it read-only, or lets a PR quest through by its title; why_new=the routine is now posted before the yes; seam=goAheadHold
+test('goAheadHold: Vega\'s Daily routine schedule is never held; a PR quest or a one-off by that name still is', t => {
+  for (const line of ['waiting', 'not yet', 'only look']) {
+    const d = desk(t, `Status: introduction done\nGo-ahead: ${line}\n`);
+    assert.equal(goAheadHold(d, { title: 'Daily routine', schedule: '0 8,15,20 * * *', requiresPr: false }), null, line);
+    assert.equal(goAheadHold(d, { title: 'Daily routine', schedule: '0 8,15,20 * * *' }), null, `${line}, requires_pr left out`);
+    assert.ok(goAheadHold(d, { title: 'Daily routine', schedule: '@daily', requiresPr: true })?.error, `${line}: a PR is held`);
+    if (line !== 'only look') assert.ok(goAheadHold(d, { title: 'Daily routine' })?.error, `${line}: not a schedule`);
+    if (line !== 'only look') assert.ok(goAheadHold(d, { title: 'Daily routine dependency check', schedule: '@daily' })?.error, `${line}: only the exact title`);
+  }
 });
 
 // Value: protects=post_job's wiring; fails_when=a held post still reaches the quest log; seam=handleMcpMessage with a recording quest log

@@ -13,6 +13,8 @@ export const CONTINUE_DELAYS_MS = [30_000, 2 * 60_000, 5 * 60_000]; // the 1st, 
 export const MAX_CONTINUES_PER_HOUR = 3;
 export const LIMIT_FALLBACK_MS = 30 * 60_000; // a limit whose reset time can't be read: look again then
 const HOUR = 3600_000;
+// A clock time this little gone by is the reset that just happened (the notice was read late), not tomorrow's
+const JUST_PAST_MS = 2 * 60_000;
 
 // The CLI's own error line, not prose about one: at the start of a line, past the transcript's own marks.
 // Claude Code: "⎿  API Error: 529 {…overloaded_error…}", "API Error: Connection error.", "API Error: Repeated 529 Overloaded errors".
@@ -61,8 +63,8 @@ function dateIn(zone, now) {
 const validZone = z => { try { new Intl.DateTimeFormat('en-US', { timeZone: z }); return true; } catch { return false; } };
 
 // When a usage limit resets, from its notice: "resets 3pm", "resets 3:30pm (Europe/London)", "reset at 9am",
-// "resets Nov 20, 9am", "resets in 2h 5m", an ISO time. A time already gone by today is tomorrow's. Null when
-// it says none.
+// "resets Nov 20, 9am", "resets in 2h 5m", an ISO time. A clock time already gone by is the next day's, unless it
+// has only just passed. Null when it says none.
 export function resetAt(text, now = Date.now()) {
   const s = String(text ?? '');
   const rel = /resets?\s+in\s+(?:(\d+)\s*d(?:ays?)?)?\s*(?:(\d+)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*m(?:in(?:utes?)?)?)?/i.exec(s);
@@ -81,9 +83,11 @@ export function resetAt(text, now = Date.now()) {
     if (when < now - 86_400_000) when = wallTime(zone, y + 1, month, +at[2], hour, minute); // no year: a date well past is next year's
     return when;
   }
-  let when = wallTime(zone, y, m, d, hour, minute);
-  if (when <= now) when = wallTime(zone, y, m, d + 1, hour, minute);
-  return when;
+  const today = wallTime(zone, y, m, d, hour, minute);
+  // The latest such time gone by: today's, or yesterday's when today's is still to come (11:59pm read after midnight)
+  const gone = today <= now ? today : wallTime(zone, y, m, d - 1, hour, minute);
+  if (now - gone <= JUST_PAST_MS) return gone;
+  return today > now ? today : wallTime(zone, y, m, d + 1, hour, minute);
 }
 
 // { kind: 'limit', line, until } | { kind: 'auth', line } | { kind: 'transient', line } | { kind: null }
@@ -121,14 +125,14 @@ export function createWatcher({ now = Date.now, onChange = () => {}, log = line 
   let paused = null;            // { until, line, keys: Set } while a usage limit holds
   let signedOut = null;         // { line, keys: [...] } while a screen says to log in again
   const resumedPast = new Map(); // key -> the limit line it was resumed past, ignored while it stays on its screen
-  const look = a => {
+  const look = (a, t) => {
     const lines = a.screen?.viewport?.() ?? null;
-    return lines ? classify(sinceContinue(lines.slice(-TAIL_LINES).join('\n')), now()) : { kind: null };
+    return lines ? classify(sinceContinue(lines.slice(-TAIL_LINES).join('\n')), t) : { kind: null };
   };
   const typeContinue = a => { try { return !!a.type('continue'); } catch { return false; } };
 
   function tick(agents) {
-    const t = now(), hits = agents.map(a => [a, look(a)]);
+    const t = now(), hits = agents.map(a => [a, look(a, t)]); // one clock reading: a reset can't fall between two
     // A limit notice left on a screen after its reset (the continue couldn't be typed) is not a new limit
     for (const [a, h] of hits) {
       if (resumedPast.has(a.key) && (h.kind !== 'limit' || h.line !== resumedPast.get(a.key))) resumedPast.delete(a.key);

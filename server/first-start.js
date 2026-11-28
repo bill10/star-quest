@@ -77,7 +77,7 @@ export const ITEMS = [
     },
   },
   {
-    key: 'voice', name: 'Voice in', why: 'talk to Vega from Home\'s mic; whisper.cpp and ffmpeg transcribe on this computer',
+    key: 'voice', name: 'Voice in', why: 'talk to Vega from Home\'s mic; whisper.cpp and ffmpeg transcribe on this computer (without them, no mic)',
     ready: async ctx => ctx.voiceReady(),
     async setup(ctx) {
       const missing = ctx.voiceTools();
@@ -87,7 +87,7 @@ export const ITEMS = [
     },
   },
   {
-    key: 'read', name: 'Read aloud', why: 'Vega\'s lines spoken on this computer by the Kokoro voice model; nothing to install',
+    key: 'read', name: 'Read aloud', why: 'Vega\'s lines spoken on this computer by the Kokoro voice model (without it, no Read); nothing to install',
     ready: async ctx => ctx.readReady(),
     setup: async ctx => { await ctx.setupRead(); },
   },

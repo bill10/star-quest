@@ -1,6 +1,6 @@
 // Typing in the input while Vega's long reply still has pages, in a real page: headless Chrome (test/chrome.js), real key
 // presses (Input.dispatchKeyEvent), the real server and the scripted Vega ("long" gets ~260 words, paged on a desktop).
-// No Claude usage, no sound.
+// No Claude usage, no sound (Read aloud's Kokoro faked in the page).
 // protects: while pages remain, typing never turns Vega's page (11/27: "I am typing and I don't type enter but some other
 //   character, it is still moved to the next paragraph"): letters and a Space typed first stay in the input and page 1 stays;
 //   Enter on an empty input turns the page; Enter with words sends them
@@ -15,28 +15,18 @@ import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const LINE = 'document.querySelector(".line").textContent';
 const TYPING = 'document.body.classList.contains("typing")';
 const HINT = '(b => b.hidden ? "" : b.querySelector(".pg").textContent)(document.querySelector(".next"))';
 const INPUT = 'document.querySelector("#say").value';
-// Read aloud on, with a speech stub whose words end only once the test lets them (window.__go())
-const SPEECH = `(() => {
-  localStorage.setItem('sq.read', '1');
-  let q = [], timer = null, go = false;
-  const run = () => { if (!go || timer || !q.length) return; q[0].onstart?.({}); timer = setTimeout(() => { timer = null; q.shift()?.onend?.({}); run(); }, 5); };
-  window.__go = () => { go = true; run(); };
-  const synth = {
-    speak(u) { q.push(u); if (!go) u.onstart?.({}); run(); },
-    cancel() { clearTimeout(timer); timer = null; const was = q; q = []; was.forEach(u => u.onerror?.({ error: 'interrupted' })); },
-    resume() {}, pause() {},
-    getVoices: () => [{ name: 'Test Voice', lang: 'en-US', voiceURI: 'test', default: true }],
-    get speaking() { return q.length > 0; },
-    get pending() { return q.length > 1; },
-  };
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
-})();`;
+// Read aloud on, with Kokoro faked in the page (test/kokoro-page.js), its words held until the test lets them end (window.__go())
+const SPEECH = `localStorage.setItem('sq.read', '1');
+${KOKORO_PAGE}
+window.__ttsMs = 1e9;
+window.__go = () => { window.__ttsMs = 5; window.__finish(); };`;
 const SEND = t => `(() => { const i = document.querySelector("#say"); i.value = ${JSON.stringify(t)}; i.closest("form").requestSubmit(); })()`;
 
 async function onPageOne(fn, { aloud = false } = {}) {

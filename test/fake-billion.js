@@ -29,7 +29,7 @@
 // with tell_user after its first step, "(ask: <words>)" put them as a question (Yes / Not yet) with notify_user, and
 // "(hold: <ms>)" go on that long after its steps before its Stop: a background turn's message, as a review's or a cycle's.
 // A user's turn starting "limit" puts Claude Code's usage-limit notice on its screen ("You've hit your session limit ·
-// resets 11:30pm"), prints nothing for stepMs*2 so the server's watcher reads it, then answers as usual: Vega still
+// resets 11:30pm"; "limit 12am …" names another time), prints nothing for stepMs*2 so the server's watcher reads it, then answers as usual: Vega still
 // answering while a limit holds (11/26: Vega switched to another model).
 import { readFileSync } from 'fs';
 import { execFile } from 'child_process';
@@ -173,7 +173,7 @@ async function turn(text, prompt) {
     if (/^sent\b/i.test(text)) { await sleep(stepMs / 2); return (closing = SENT); }
     if (/^token\b/i.test(text)) { await sleep(stepMs / 2); return (closing = TOKEN); }
     if (/^code\b/i.test(text)) { await sleep(stepMs / 2); return (closing = CODE); }
-    if (/^limit\b/i.test(text)) { printing = false; process.stdout.write('\r\n⎿  You\'ve hit your session limit · resets 11:30pm\r\n'); await sleep(stepMs * 2); printing = true; return (closing = 'Still here on the other model: the answer is 42.'); }
+    if (/^limit\b/i.test(text)) { printing = false; process.stdout.write(`\r\n⎿  You've hit your session limit · resets ${/^limit (\d\S*[ap]m)\b/i.exec(text)?.[1] ?? '11:30pm'}\r\n`); await sleep(stepMs * 2); printing = true; return (closing = 'Still here on the other model: the answer is 42.'); }
     if (/^noreply\b/i.test(text)) { await sleep(stepMs / 2); return (closing = null); }
     if (/^pic\b/i.test(text)) { await sleep(stepMs / 2); const path = text.split(/\s+/)[1]; return (closing = `Here it is:\n\n![the chart](${path})\n\nAnd as a [file](${path}).`); }
     if (/^tell\b/i.test(text)) { await sleep(stepMs / 2); closing = 'Said twice, shown once.'; await call('tell_user', { text: closing }); if (tailMs) await sleep(tailMs); return closing; }
