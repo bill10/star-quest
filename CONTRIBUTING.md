@@ -19,7 +19,7 @@ npm run demo           # look at your change with made-up data
 
 Star Quest is published to npm as [`star-quest`](https://www.npmjs.com/package/star-quest) by GitHub Actions. Nobody bumps a version or runs `npm publish` by hand.
 
-**In your PR**, if the change should ship, add one file `changelog.d/<branch-name>.md` (see [changelog.d/README.md](changelog.d/README.md)):
+**In your PR**, if the change should ship, add one file `changelog.d/<slug>.md`, a short name with no slash such as the end of your branch name (see [changelog.d/README.md](changelog.d/README.md)):
 
 ```markdown
 ---
@@ -39,7 +39,7 @@ bump: patch
 3. Tags the commit `vX` and creates a GitHub Release whose notes are that CHANGELOG section.
 4. Publishes `X` to npm with `npm publish --provenance --access public`, through npm trusted publishing: npm trusts this repository's `release.yml` over OIDC, so there is no npm token anywhere. A version already on npm is skipped, so re-running the workflow (Actions, Release, Run workflow) is safe.
 
-Merges that land close together queue and go out as one release. While `package.json` says `"private": true`, fragments wait in `changelog.d/` and nothing is released.
+Merges that land close together go out as one release: one run goes at a time, a newer pending run replaces an older one (which shows as cancelled), and each run releases every fragment on main. A fragment that `scripts/release.js` can't read fails the run and holds back every release until it is fixed on main, so `npm run test:fast` checks the fragments in `changelog.d/` before you open the PR. While `package.json` says `"private": true`, fragments wait in `changelog.d/` and nothing is released.
 
 To try the version step without touching your checkout, copy `VERSION`, `CHANGELOG.md`, `changelog.d/`, `package.json`, `package-lock.json` and `scripts/` to a throwaway folder and run `node scripts/release.js <folder>` there.
 

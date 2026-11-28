@@ -43,15 +43,44 @@ export function nextVersion(version, bumps) {
   return parts.map(Number).map((n, j) => (j < i ? n : j === i ? n + 1 : 0)).join('.');
 }
 
+// Fragments that share a "### Heading" are merged under one copy of it, in the
+// order the headings first appear; text before any heading comes first.
+export function mergeBodies(bodies) {
+  const groups = new Map();
+  for (const body of bodies) {
+    let heading = '';
+    for (const line of body.split('\n')) {
+      if (/^### /.test(line)) { heading = line.trim(); continue; }
+      if (!groups.has(heading)) groups.set(heading, []);
+      groups.get(heading).push(line);
+    }
+    groups.get(heading)?.push('');
+  }
+  const loose = groups.get('');
+  groups.delete('');
+  const parts = loose ? [loose.join('\n').trim()] : [];
+  for (const [heading, lines] of groups) {
+    parts.push(`${heading}\n\n${lines.join('\n').trim().replace(/\n{3,}/g, '\n\n')}`);
+  }
+  return parts.filter(Boolean).join('\n\n');
+}
+
 export function changelogWith(changelog, version, date, bodies) {
-  const section = `## [${version}] - ${date}\n\n${bodies.join('\n\n')}\n\n`;
+  const section = `## [${version}] - ${date}\n\n${mergeBodies(bodies)}\n\n`;
   const at = changelog.search(/^## \[/m);
   return at === -1 ? `${changelog.trimEnd()}\n\n${section}` : changelog.slice(0, at) + section + changelog.slice(at);
 }
 
 export function release(root, date = new Date().toISOString().slice(0, 10)) {
   const dir = join(root, 'changelog.d');
-  const names = existsSync(dir) ? readdirSync(dir).filter((n) => n.endsWith('.md') && n !== 'README.md').sort() : [];
+  const entries = existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : [];
+  // A fragment in a subfolder (a branch name with a slash) or without .md
+  // would be skipped silently and never ship: refuse it instead.
+  const stray = entries.filter((e) => !e.name.startsWith('.')).filter((e) => !e.isFile() || !e.name.endsWith('.md')).map((e) => e.name);
+  if (stray.length) {
+    throw new Error(`changelog.d/ holds only <slug>.md fragments with no slash in the slug; move or rename: ${stray.join(', ')}`);
+  }
+  const names = entries.map((e) => e.name).filter((n) => !n.startsWith('.') && n !== 'README.md').sort();
   if (!names.length) return null;
   const fragments = names.map((n) => parseFragment(readFileSync(join(dir, n), 'utf8'), `changelog.d/${n}`));
 

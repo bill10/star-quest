@@ -1,7 +1,8 @@
 # changelog.d
 
 Each PR that should ship a release adds one file here,
-`changelog.d/<branch-name>.md`, and never edits `VERSION`, `package.json`'s
+`changelog.d/<slug>.md` (a short name with no slash, e.g. the end of
+the branch name), and never edits `VERSION`, `package.json`'s
 version or `CHANGELOG.md`:
 
 ```markdown
