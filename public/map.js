@@ -1,3 +1,4 @@
+// HIDDEN for now (no clear use yet), so unused: see "Map" in docs/ARCHITECTURE.md.
 // Map: the repos on the board as places, live on Star Quest's server (billion.js map(),
 // server/map.js). The markup is the mock's (docs/mocks/map.html): a paper chart with a
 // building and a tag per place, roads between them, and a card per place with its remote,

@@ -4,7 +4,7 @@ addEventListener('keydown', e => {
   if (document.body.classList.contains('typing') || document.querySelector('dialog[open]')) return; // not from behind a terminal
   [...document.querySelectorAll('.choice')].filter(c => c.checkVisibility())[e.key - 1]?.click();
 });
-// The game menu: a key for each destination (B, Q, K, I, P, M, and S for Settings), and Esc or H back to Home. Never while typing, and Esc closes the open menu, the Log or a terminal first.
+// The game menu: a key for each destination (the letter in its aria-keyshortcuts: B, Q, K, I, P, and S for Settings), and Esc or H back to Home. Never while typing, and Esc closes the open menu, the Log or a terminal first.
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.target.closest('input, textarea, [contenteditable]')) return;
   const esc = e.key === 'Escape';

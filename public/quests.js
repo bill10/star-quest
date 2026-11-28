@@ -53,10 +53,10 @@ function meta(q) {
   const open = [...q.todo, ...q.doing, ...q.review];
   if (!open.length) return 'Nothing open.';
   const places = new Set(open.map(c => c.repo)).size;
-  return `${open.length} open across ${places} ${places === 1 ? 'place' : 'places'}: ${q.todo.length} to do, ${q.doing.length} in progress, ${q.review.length} in review.`;
+  return `${open.length} open${only ? '' : ` across ${places} ${places === 1 ? 'project' : 'projects'}`}: ${q.todo.length} to do, ${q.doing.length} in progress, ${q.review.length} in review.`;
 }
 
-const top = (c, right) => `<p class="q-top"><span class="ptag">${esc(place(c.repo))}</span>${right}</p><h3>${esc(c.title)}</h3>`;
+const top = (c, right) => `<p class="q-top"><a class="ptag" href="quests.html?place=${esc(encodeURIComponent(c.repo))}" title="Show only ${esc(Place(c.repo))}'s quests">${esc(place(c.repo))}</a>${right}</p><h3>${esc(c.title)}</h3>`;
 // The brief Vega wrote for the worker, folded under a quiet Details: it is written for the worker
 // (greps, finish_job, PR rules), so the card shows only what the user reads. The whole of it, kept
 // as written, when opened; which cards are open survives the redraws (opened).
@@ -168,7 +168,7 @@ function column(id, cards, draw, empty) {
   hint.hidden = !!cards.length;
 }
 
-// quests.html?place=<repo>, from a place on the Map: only that repo's quests
+// quests.html?place=<repo>, from a card's project tag: only that repo's quests
 const only = new URLSearchParams(location.search).get('place');
 function narrow(q) {
   if (!only) return q;
@@ -188,7 +188,7 @@ function render(state) {
   if (key === drawn) return;
   drawn = key;
   $('.words').textContent = say(q);
-  $('.meta').innerHTML = `${esc(meta(q))}${only ? ` In ${esc(Place(only))} only. <a href="quests.html">Every place</a>` : ''}`;
+  $('.meta').innerHTML = `${esc(meta(q))}${only ? ` In ${esc(Place(only))} only. <a href="quests.html">All projects</a>` : ''}`;
   const rows = schedules(q);
   $('.schedules').hidden = !rows.length;
   $('#sched span').textContent = `${rows.length} recurring`;
