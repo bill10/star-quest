@@ -32,7 +32,7 @@ export async function chrome() {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value;
   };
-  const KEYS = { Enter: 13, Escape: 27, ']': 221, ' ': 32, Delete: 46, ArrowLeft: 37, ArrowRight: 39 };
+  const KEYS = { Enter: 13, Escape: 27, ']': 221, ' ': 32, Delete: 46, ArrowLeft: 37, ArrowRight: 39, ArrowUp: 38, ArrowDown: 40, Home: 36, End: 35, Tab: 9 };
   return {
     send, evaluate,
     until: (expression, ms) => until(() => evaluate(expression), ms),

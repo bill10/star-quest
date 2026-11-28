@@ -16,7 +16,7 @@
 // source, gstack's own folder, a plugin's name), and an unmapped source names
 // its own family ("coreyhaines31/marketingskills" is marketing). Anything else
 // is Other.
-import { copyFileSync, existsSync, readFileSync, readdirSync, realpathSync } from 'fs';
+import { copyFileSync, existsSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { basename, join, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
@@ -81,6 +81,8 @@ const LATER_REGIONS = ['money']; // regions the default gained after copies were
 const EARLIER_REGION_NAMES = { money: ['Home and money'], write: ['Writing and docs'] };
 // The same for a package's name, where a copy keeps one (the Finance package is Finnamon now; its region is Finance)
 const EARLIER_PACKAGE_NAMES = { finance: ['Finance'] };
+// Other's line as the default map used to say it, before a skill could be moved from the page: a copy still saying it takes the new one
+const EARLIER_OTHER_ABOUT = ['Skills no family takes yet. Name one under "skills" in skill-families.json to file it.'];
 const same = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
 // A copy's regions, with those the default gained since (LATER_REGIONS) added at the end, the unmoved ones moved along
 // and the unrenamed ones renamed
@@ -177,7 +179,7 @@ export function scanSkills({ configDir, home = homedir(), claudeDir, repos = [] 
       id,
       name: typeof f.name === 'string' ? f.name : id === OTHER ? 'Other' : id.replace(/^./, c => c.toUpperCase()),
       sigil: typeof f.sigil === 'string' && /^[a-z]+$/.test(f.sigil) ? f.sigil : 'scroll',
-      about: typeof f.about === 'string' ? f.about : id === OTHER ? 'Skills no family takes yet. File one under "skills" in skill-families.json.' : '',
+      about: typeof f.about === 'string' && !(id === OTHER && EARLIER_OTHER_ABOUT.includes(f.about)) ? f.about : id === OTHER ? 'Skills no family takes yet. Move one into a family from its plate on the Skills page.' : '',
       lead: Array.isArray(f.lead) ? f.lead.filter(n => typeof n === 'string') : [],
       skills: skills.sort((a, b) => a.name.localeCompare(b.name)),
     };
@@ -221,3 +223,60 @@ export function skillsSection(card, families) {
 
 // The book as the page gets it: a repo by its folder name, never a path
 export const forPage = families => families.map(f => ({ ...f, skills: f.skills.map(({ repoPath, ...s }) => s) }));
+
+// The families a skill can be moved to, as the page lists them: { id, name, sigil }, the map's families in its order,
+// then those the skills name without a map entry (a source's own family), Other last.
+export const SIGIL = /^[a-z]+$/;
+export function familyChoices(map, usedIds = []) {
+  const ids = [...new Set([...Object.keys(map.families), ...usedIds])].filter(id => FAMILY_NAME.test(id) && id !== OTHER);
+  return [...ids, OTHER].map(id => {
+    const f = Object.hasOwn(map.families, id) && map.families[id] && typeof map.families[id] === 'object' ? map.families[id] : {};
+    return { id, name: typeof f.name === 'string' && f.name.trim() ? f.name : id === OTHER ? 'Other' : id.replace(/^./, c => c.toUpperCase()), sigil: typeof f.sigil === 'string' && SIGIL.test(f.sigil) ? f.sigil : 'scroll' };
+  });
+}
+
+// A new family's id from its name: lower-case letters, digits and dashes ("Home & garden" → "home-garden")
+export const familyId = name => String(name ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64).replace(/-+$/, '');
+export const MAX_FAMILY_NAME = 40;
+export const NEW_SIGIL = 'scroll';
+
+// Move a skill into a family from the Skills page: skills[<skill>] = <family> in the config dir's skill-families.json,
+// written atomically (a temp file, then rename) with everything else in it as the user had it. A family entry is only
+// ever added (a new one: { name, sigil, about: '' }), never changed or deleted.
+// book: scanSkills' families (the skill must be in it). { skill, family } or { skill, newName }.
+// → { family: id, created } or { error }
+export function moveSkill({ configDir, book, skill, family, newName }) {
+  if (typeof skill !== 'string' || !book.some(f => f.skills.some(s => s.name === skill))) return { error: 'That skill isn’t installed, so I can’t move it.' };
+  const file = join(configDir, 'skill-families.json');
+  if (!existsSync(file)) try { copyFileSync(DEFAULT_MAP_FILE, file); } catch {}
+  let raw;
+  try { raw = JSON.parse(readFileSync(file, 'utf8')); } catch { raw = null; }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'skill-families.json in Star Quest’s folder can’t be read, so I changed nothing. Fix it by hand, or delete it to start from the default.' };
+  const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+  const families = obj(raw.families) ?? {};
+  let id, created = false;
+  if (newName != null) {
+    const name = String(newName).replace(/\s+/g, ' ').trim();
+    if (!name) return { error: 'Give the new family a name.' };
+    if (name.length > MAX_FAMILY_NAME) return { error: `A family’s name can be up to ${MAX_FAMILY_NAME} characters.` };
+    id = familyId(name);
+    if (!FAMILY_NAME.test(id)) return { error: 'A family’s name needs a letter a–z or a digit in it, for its id.' };
+    if (!Object.hasOwn(families, id) && id !== OTHER) { families[id] = { name, sigil: NEW_SIGIL, about: '' }; created = true; }
+  } else {
+    id = family;
+    const known = id === OTHER || Object.hasOwn(families, id) || book.some(f => f.id === id);
+    if (typeof id !== 'string' || !FAMILY_NAME.test(id) || !known) return { error: 'There’s no family by that id. Pick one from the list, or make a new one.' };
+  }
+  // Already there (by name, or by where it came from) and no family made: nothing written, so a source's family stays the source's
+  if (!created && book.find(f => f.skills.some(s => s.name === skill))?.id === id) return { family: id, created: false };
+  raw.skills = { ...(obj(raw.skills) ?? {}), [skill]: id };
+  if (created) raw.families = families;
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  try { writeFileSync(tmp, `${JSON.stringify(raw, null, 2)}\n`); renameSync(tmp, file); } catch (err) {
+    try { rmSync(tmp, { force: true }); } catch {}
+    console.error('Could not write skill-families.json:', err?.code ?? err?.name);
+    return { error: 'I couldn’t save the move. The server’s log says why.' };
+  }
+  return { family: id, created };
+}
