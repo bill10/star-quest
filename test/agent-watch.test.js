@@ -55,6 +55,40 @@ test('sinceContinue: what came before our own continue is answered', () => {
   assert.equal(classify(sinceContinue([after, '  ⎿  API Error: 529 overloaded'].join('\n'))).kind, 'transient');
 });
 
+test('resetAt around midnight: a time gone by is the next day\'s, across a month and a year', () => {
+  const at = (...a) => new Date(...a).getTime();
+  assert.equal(resetAt('resets 11:30pm', at(2026, 10, 15, 23, 29)), at(2026, 10, 15, 23, 30));
+  assert.equal(resetAt('resets 11:30pm', at(2026, 10, 15, 23, 45)), at(2026, 10, 16, 23, 30));
+  assert.equal(resetAt('resets 12am', at(2026, 10, 15, 23, 59)), at(2026, 10, 16, 0, 0));
+  assert.equal(resetAt('resets 12:30am', at(2026, 10, 16, 0, 10)), at(2026, 10, 16, 0, 30));
+  assert.equal(resetAt('resets 12am', at(2026, 10, 30, 23, 59)), at(2026, 11, 1, 0, 0));
+  assert.equal(resetAt('resets 1am', at(2026, 11, 31, 23, 59)), at(2027, 0, 1, 1, 0));
+  assert.equal(resetAt('resets 12am (Europe/London)', Date.UTC(2026, 10, 15, 23, 59)), Date.UTC(2026, 10, 16, 0, 0));
+});
+
+test('resetAt: a clock time only just gone by is that reset, not the next day\'s', () => {
+  const at = (...a) => new Date(...a).getTime();
+  assert.equal(resetAt('resets 3pm', at(2026, 10, 15, 15, 0, 3)), at(2026, 10, 15, 15, 0));
+  assert.equal(resetAt('resets 11:59pm', at(2026, 10, 16, 0, 0, 30)), at(2026, 10, 15, 23, 59));
+  assert.equal(resetAt('resets 3pm', at(2026, 10, 15, 15, 3)), at(2026, 10, 16, 15, 0));
+});
+
+test('a reset passing during a tick does not push the pause to the next day', () => {
+  const reset = new Date(2026, 10, 15, 15, 0).getTime();
+  let t = reset - 10 * 60_000, step = 0;
+  const typed = [];
+  const w = createWatcher({ now: () => { const at = t; t += step; return at; }, log: () => {} });
+  const agent = { key: 'a', name: 'A', screen: { viewport: () => ["  ⎿  You've hit your session limit · resets 3pm"] }, quietMs: 0, type: x => (typed.push(x), true) };
+  w.tick([agent]);
+  t = reset - 1; step = 5 * 60_000; // any second reading of the clock is well past the reset
+  w.tick([agent]);
+  assert.equal(w.state().pausedUntil, reset);
+  t = reset; step = 0;
+  w.tick([agent]);
+  assert.equal(w.state().pausedUntil, null);
+  assert.deepEqual(typed, ['continue']);
+});
+
 test('resetAt: clock times (local or in a named zone, tomorrow once past), dates, relative and ISO times', () => {
   const now = new Date(2026, 10, 15, 10, 0).getTime(); // 10:00 here
   assert.equal(resetAt('resets 3pm', now), new Date(2026, 10, 15, 15, 0).getTime());

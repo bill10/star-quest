@@ -219,18 +219,40 @@ test('a reload mid background turn, with background messages unread: the last of
   assert.equal(await page.evaluate(HINT), '', 'read before the page opened: nothing waits');
 }));
 
-test('(iv) a usage-limit pause: Vega\'s reply still shows in the box; the pause is a row on What I\'m doing, worded for what is held', { skip: !CHROME && 'no Chrome to drive' }, () => withHome({}, async ({ app, page, send }) => {
-  await send('limit test');
+// Home words the reset against today ("11:30 pm", or "Sat 11:30 pm" for another day), and a reset gone by today is
+// tomorrow's: so these run in a zone where it is now between noon and 1 pm, whatever the hour and zone of the machine.
+// The server, the fake Vega and Chrome all take it from TZ. (An Etc zone's sign is reversed: Etc/GMT-2 is UTC+2.)
+async function atNoon(fn) {
+  const saved = process.env.TZ, ahead = 12 - new Date().getUTCHours();
+  process.env.TZ = `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`;
+  try { await fn(); } finally { if (saved === undefined) delete process.env.TZ; else process.env.TZ = saved; }
+}
+// Send a message that puts the limit notice on Vega's screen, and wait for its row on the paper
+async function hitLimit({ app, page, send }, text) {
+  await send(text);
   const end = Date.now() + 15000;
   while (!app.chat.status().account?.pausedUntil) { if (Date.now() > end) throw new Error('the limit was never read'); app.watchAgents(); await sleep(100); }
   await page.until('!document.querySelector(".ledger .hold").hidden', 5000);
-  assert.equal(await page.evaluate('document.querySelector(".ledger .hold b").textContent'), 'Paused until 11:30 pm');
+}
+const HOLD_HEAD = 'document.querySelector(".ledger .hold b").textContent';
+
+test('(iv) a usage-limit pause: Vega\'s reply still shows in the box; the pause is a row on What I\'m doing, worded for what is held', { skip: !CHROME && 'no Chrome to drive' }, () => atNoon(() => withHome({}, async (home) => {
+  const { page } = home;
+  await hitLimit(home, 'limit test');
+  assert.equal(await page.evaluate(HOLD_HEAD), 'Paused until 11:30 pm');
   assert.equal(await page.evaluate('document.querySelector(".ledger .hold small").textContent'), 'Usage limit: scheduled work and new workers wait.');
   assert.match(await page.evaluate('document.querySelector(".ledger .hold").title'), /session limit/);
   assert.doesNotMatch(await page.evaluate(LINE), /Paused|usage limit/, 'not in the box');
   await page.until(`${LINE}.includes("Still here on the other model") && !${STATUS}`, 20000);
   assert.doesNotMatch(await page.evaluate('document.body.innerText'), /carry on by ourselves/);
-}));
+})));
+
+test('(iv) a usage-limit pause that resets at midnight: the row names the day, tomorrow', { skip: !CHROME && 'no Chrome to drive' }, () => atNoon(() => withHome({}, async (home) => {
+  await hitLimit(home, 'limit 12am test');
+  const now = new Date(), midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  assert.equal(home.app.chat.status().account.pausedUntil, midnight.getTime());
+  assert.equal(await home.page.evaluate(HOLD_HEAD), `Paused until ${midnight.toLocaleDateString('en-US', { weekday: 'short' })} 12:00 am`);
+})));
 
 // Read aloud on, its Kokoro faked in the page (test/kokoro-page.js, as test/home-read-queue.test.js): each piece "speaks" for window.__ttsMs
 const READ_STUB = `localStorage.setItem('sq.read', '1');
