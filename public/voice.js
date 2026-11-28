@@ -119,7 +119,9 @@ export function mediaErrorMessage(name) {
 
 export const TITLE_ON = 'Dictate a message (Esc stops). Nothing is sent until you press Send. Chrome sends the audio to Google\'s speech service; Safari uses Apple\'s';
 export const TITLE_WHISPER = 'Dictate a message (Esc stops). Nothing is sent until you press Send. Transcribed on the computer running Star Quest; the audio goes nowhere else';
-export const TITLE_UNSUPPORTED = 'Dictation isn\'t available: this browser has none (try Chrome, Edge or Safari), and transcription on the computer running Star Quest isn\'t set up (npm start -- voice)';
+// command: the server's setup command for this install (GET /api/voice's command: star-quest voice, or npm start -- voice in a clone)
+export const titleUnsupported = (command = 'npm start -- voice') => `Dictation isn't available: this browser has none (try Chrome, Edge or Safari), and transcription on the computer running Star Quest isn't set up (${command})`;
+export const TITLE_UNSUPPORTED = titleUnsupported();
 export const TITLE_INSECURE = 'Dictation needs a secure address: localhost, or the tailnet\'s https one';
 
 // What the server's mic can use (GET /api/voice: { stt: 'whisper' | null, missing, command }), or null when it can't be asked
@@ -132,7 +134,7 @@ export function chooseEngine({ server, browser, secure, media }) {
   if (!secure) return { engine: null, title: TITLE_INSECURE };
   if (server?.stt === 'whisper' && media) return { engine: 'whisper', title: TITLE_WHISPER };
   if (browser) return { engine: 'browser', title: TITLE_ON };
-  return { engine: null, title: TITLE_UNSUPPORTED };
+  return { engine: null, title: titleUnsupported(server?.command || undefined) };
 }
 
 // The voice detector's samples (Float32, -1..1, 16 kHz mono) as a 16-bit PCM WAV file, as Agent 007's encodeWav

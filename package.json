@@ -40,11 +40,7 @@
     "scripts/theme-image.swift",
     "docs/mocks/*.css",
     "docs/mocks/*.js",
-    "THIRD_PARTY.md",
-    "docs/mocks/billion.svg",
-    "docs/mocks/hall.svg",
-    "docs/mocks/ship.svg",
-    "docs/mocks/vega.svg"
+    "THIRD_PARTY.md"
   ],
   "engines": {
     "node": ">=22.13"

@@ -19,6 +19,8 @@ Star Quest runs Vega, an always-on [Claude Code](https://claude.com/claude-code)
 - **Recommended: the GitHub CLI (`gh`), signed in** ([cli.github.com](https://cli.github.com)), for quests that end in a pull request.
 - **Optional:** Google Chrome, for the page tests and for Vega to use your browser through Claude in Chrome.
 
+`npx star-quest doctor` checks all of these, one line each with the fix, and changes nothing.
+
 ## Quick start
 
 ```sh
@@ -31,12 +33,22 @@ To keep it installed (and to update it from Settings), install it once and run i
 
 ```sh
 npm install -g star-quest
-star-quest         # star-quest --help lists the rest: install (start at login), status, voice, remote
+star-quest         # runs in this terminal, as npx does; Ctrl-C stops it
 ```
+
+`npm install -g` only installs: nothing starts until you run `star-quest`. To keep it running in the background instead:
+
+```sh
+star-quest start   # runs it now, at every login, and again if it stops
+star-quest status  # running or not, and the link to open
+star-quest stop    # stops it and takes it off login
+```
+
+`star-quest start` checks what Star Quest needs first and starts nothing if something required is missing. It runs the installed package (a LaunchAgent on macOS, a systemd user unit on Linux), so updates carry over, and it replaces a background Star Quest a clone set up. `restart`, `logs` and `update` are there too (`star-quest --help`, [docs/install-service.md](docs/install-service.md)).
 
 Everything Star Quest keeps is in `~/.star-quest`, whichever way you start it, so switching from `npx` to an install (or to a clone) keeps your Vega, quests and settings. npm 11 may list packages whose install scripts it skipped (node-pty, sharp, onnxruntime-node, protobufjs): Star Quest doesn't need them, since node-pty ships ready-built for macOS and Linux.
 
-**Updating.** Settings > Update says what it will run and then runs it: `npm install -g star-quest@<latest>` for an install, `git pull` for a clone. Started with `npx`, nothing needs installing: `npx star-quest@latest` runs the newest.
+**Updating.** Settings > Update (or `star-quest update` in a terminal) says what it will run and then runs it: `npm install -g star-quest@<latest>` for an install, `git pull` for a clone, then restarts Star Quest. Started with `npx`, nothing needs installing: `npx star-quest@latest` runs the newest.
 
 ### From source
 

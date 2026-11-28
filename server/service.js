@@ -253,7 +253,7 @@ export async function liveServer(ctx) {
   const ps = await ctx.run('ps', ['-o', 'etime=', '-o', 'command=', '-p', String(pid)], { timeout: 10_000 });
   const m = /^\s*(\S+)\s+(.*)$/.exec(ps.stdout.trim()) || [];
   const command = (m[2] || '').trim();
-  return { pid, command, uptime: parseEtime(m[1]), starQuest: /\bnode\b.*(\bstart\.js\b|\bbin\/star-quest\b)/.test(command) };
+  return { pid, command, uptime: parseEtime(m[1]), starQuest: /\bnode\b.*(\bstart\.js\b|\bbin\/star-quest(\s|$))/.test(command) };
 }
 
 // The link a service-started server printed last (start.js's "Star Quest: <url>"): its token is per start
@@ -292,6 +292,11 @@ async function install(ctx, { dryRun = false } = {}) {
     ctx.err(`Running Star Quest as a service isn't supported on ${ctx.platform}. Run it in a terminal instead: ${cliCommand()}`);
     return 1;
   }
+  if (ctx.install === 'npx') {
+    // npx runs from a cache it prunes and replaces: a service there would break, or change version, under launchd
+    ctx.err(`npx runs Star Quest from a temporary cache, so a service there would stop working when npx clears it. Install it first, then start the service from the install:\n  npm install -g star-quest\n  star-quest start`);
+    return 1;
+  }
   const file = serviceFilePath(kind, ctx.home, ctx.label);
   if (!dryRun) {
     const live = await liveServer(ctx);
@@ -325,6 +330,11 @@ async function install(ctx, { dryRun = false } = {}) {
       : `Then: systemctl --user daemon-reload; systemctl --user enable ${unit}; systemctl --user restart ${unit}; loginctl enable-linger ${ctx.user}`);
     return 0;
   }
+  // The same label from another copy (a clone's service, now installed from npm, or the reverse): one service, this copy's.
+  // managerInstall takes the old one out (bootout, or systemd's restart) before it starts the new
+  let before = null;
+  try { before = parseServiceFile(readFileSync(file, 'utf8')).args?.[1] ?? null; } catch {}
+  if (before && before !== ctx.startJs) ctx.log(`Replacing the service that ran ${tilde(before, ctx.home)} with this copy's.`);
   mkdirSync(dirname(file), { recursive: true });
   mkdirSync(dirname(def.log), { recursive: true });
   writeFileSync(file, text);
@@ -338,7 +348,7 @@ async function install(ctx, { dryRun = false } = {}) {
   const up = await waitForServer(ctx, null, 20_000);
   const link = up && lastLink(ctx.configDir);
   ctx.log(up ? `Running on port ${ctx.port} (pid ${up.pid}).${link ? ` Open: ${link}` : ''}` : `Not answering yet; see ${ctx.cmd('logs')}.`);
-  ctx.log(`Log: ${tilde(def.log, ctx.home)}\nCheck on it with ${ctx.cmd('status')}; remove it with ${ctx.cmd('uninstall')}.`);
+  ctx.log(`Log: ${tilde(def.log, ctx.home)}\nCheck on it with ${ctx.cmd('status')}; stop it and take it off login with ${ctx.cmd('uninstall')}.`);
   return 0;
 }
 
@@ -380,7 +390,7 @@ async function status(ctx) {
   if (installed) {
     const runs = parseServiceFile(readFileSync(file, 'utf8')).args[1];
     lines.push(`  service: installed (${tilde(file, ctx.home)})${runs ? `, runs ${tilde(runs, ctx.home)}` : ''}`);
-  } else lines.push(kind ? `  service: not installed (${ctx.cmd('install')} runs it at login)` : '  service: not supported on this platform');
+  } else lines.push(kind ? `  service: not installed (${ctx.cmd('install')} runs it in the background and at login)` : '  service: not supported on this platform');
   lines.push(installed ? `  log: ${tilde(logPath(ctx.configDir), ctx.home)}` : '  log: the terminal it runs in');
   ctx.log(lines.join('\n'));
   return live?.starQuest ? 0 : 3;
@@ -393,8 +403,8 @@ async function restart(ctx) {
   const live = await liveServer(ctx);
   if (!file || !existsSync(file)) {
     ctx.err(live?.starQuest
-      ? `Star Quest runs in a terminal (pid ${live.pid}), not as a service. Restart it there (Ctrl-C, then ${cliCommand()}), or install the service with ${ctx.cmd('install')}.`
-      : `Star Quest isn't installed as a service; start it with ${cliCommand()}, or install it with ${ctx.cmd('install')}.`);
+      ? `Star Quest runs in a terminal (pid ${live.pid}), not as a service. Restart it there (Ctrl-C, then ${cliCommand()}), or run it in the background with ${ctx.cmd('install')}.`
+      : `Star Quest isn't installed as a service; start it with ${cliCommand()}, or in the background with ${ctx.cmd('install')}.`);
     return 1;
   }
   const old = live?.starQuest ? live.pid : null;
@@ -403,6 +413,18 @@ async function restart(ctx) {
   const up = await waitForServer(ctx, old, 60_000);
   if (!up) { ctx.err(`Star Quest hasn't come back yet; see ${ctx.cmd('logs')}.`); return 1; }
   ctx.log(old ? `Restarted: pid ${old} → ${up.pid}.` : `Started: pid ${up.pid}.`);
+  return 0;
+}
+
+// After `update`: the service restarted on the new code, or what to do when Star Quest runs in a terminal (or not at all)
+export async function restartAfterUpdate(ctx, version) {
+  const kind = serviceKind(ctx.platform);
+  const file = serviceFilePath(kind, ctx.home, ctx.label);
+  if (file && existsSync(file)) return restart(ctx);
+  const live = await liveServer(ctx);
+  ctx.log(live?.starQuest
+    ? `Star Quest is running in a terminal (pid ${live.pid}) on the old version: restart it there (Ctrl-C, then ${cliCommand()}) to use ${version}.`
+    : `Start it with ${cliCommand()}, or in the background with ${ctx.cmd('install')}.`);
   return 0;
 }
 
@@ -433,7 +455,9 @@ async function logs(ctx, { follow = false, lines = 50 } = {}) {
   }
 }
 
-const COMMANDS = { install, uninstall, status, restart, logs };
+// start and stop are the names people see (start: the login service, started now; stop: stopped and off login);
+// install and uninstall, Agent 007's names and the first ones here, are the same commands
+const COMMANDS = { start: install, stop: uninstall, install, uninstall, status, restart, logs };
 export const SERVICE_COMMANDS = Object.keys(COMMANDS);
 
 // argv after the command: --dry-run, -f/--follow, -n/--lines <n>
@@ -460,6 +484,9 @@ function run(cmd, args, { timeout, cwd, env } = {}) {
   });
 }
 
+// What a person types for a service command, by its public name: install is start, uninstall is stop
+export const serviceCommand = (sub, kind) => cliCommand(sub.replace(/^install\b/, 'start').replace(/^uninstall\b/, 'stop'), kind);
+
 export function defaultCtx({ configDir, port, env = process.env }) {
   return {
     run, platform: process.platform, home: homedir(), uid: process.getuid?.() ?? 0, user: env.USER || userInfo().username,
@@ -468,13 +495,13 @@ export function defaultCtx({ configDir, port, env = process.env }) {
     alive: pid => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } },
     sleep: ms => new Promise(r => setTimeout(r, ms)), now: Date.now,
     log: s => console.log(s), err: s => console.error(s), write: s => process.stdout.write(s),
-    cmd: sub => cliCommand(sub),
+    cmd: sub => serviceCommand(sub),
   };
 }
 
 export async function main(name, argv, ctx) {
   const opts = parseOptions(argv);
-  if (opts.error) { ctx.err(`${opts.error}\nUsage: ${cliCommand('install')} [--dry-run] | uninstall | status | restart | logs [-f] [-n <lines>]`); return 2; }
+  if (opts.error) { ctx.err(`${opts.error}\nUsage: ${ctx.cmd('start')} [--dry-run] | stop | status | restart | logs [-f] [-n <lines>]`); return 2; }
   return COMMANDS[name](ctx, opts);
 }
 

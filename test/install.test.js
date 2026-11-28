@@ -57,7 +57,7 @@ test('install kind: .git (a folder or a worktree\'s file) is a checkout, npx\'s 
   } finally { s.cleanup(); }
   const none = () => false;
   assert.equal(installKind({ root: '/home/sam/.npm/_npx/3f2a/node_modules/star-quest', env: {}, exists: none }), 'npx');
-  assert.equal(installKind({ root: '/usr/local/lib/node_modules/star-quest', env: { npm_command: 'exec' }, exists: none }), 'npx');
+  assert.equal(installKind({ root: '/home/sam/tools/node_modules/star-quest', env: { npm_command: 'exec' }, exists: none }), 'npm', 'npx in a project that installed it runs that pinned copy: not npx\'s newest');
   assert.equal(installKind({ root: '/usr/local/lib/node_modules/star-quest', env: { npm_command: 'start' }, exists: none }), 'npm');
   assert.equal(installKind(), 'checkout', 'this repo, as the tests run it');
 
@@ -71,6 +71,8 @@ test('install kind: .git (a folder or a worktree\'s file) is a checkout, npx\'s 
   assert.equal(newer('0.10.0', '0.9.0'), true, 'numbers, not strings');
   assert.equal(newer('0.1.0', '0.1.0'), false);
   assert.equal(newer('0.3.0-beta.1', '0.1.0'), false, 'prereleases are never offered');
+  assert.equal(newer('1.3.0', '1.3.0-beta.1'), true, 'a running prerelease is offered its release');
+  assert.equal(newer('1.2.9', '1.3.0-beta.1'), false);
   assert.deepEqual(npmInstallArgs('0.2.0'), ['install', '-g', 'star-quest@0.2.0', '--prefer-online']);
   assert.match(packageVersion(), /^\d+\.\d+\.\d+$/);
 });
@@ -147,6 +149,11 @@ test('npm install: up to date, the registry down, a copy outside npm\'s global f
     assert.equal(underGlobal('/u/0f1e2d3c-aaaa-bbbb-cccc-0123456789ab/lib/node_modules/star-quest', '/u/***/lib/node_modules'), true);
     assert.equal(underGlobal('/u/a/b/lib/node_modules/star-quest', '/u/***/lib/node_modules'), false, 'one segment only');
     assert.equal(underGlobal('/u/lib/node_modules-old/star-quest', '/u/lib/node_modules'), false);
+    const sudo = await at({ version: '0.1.0', writable: () => false }).info();
+    assert.match(sudo.blocked, /isn't writable by you .* sudo npm install -g star-quest@0\.2\.0/, 'npm would fail with EACCES: say so instead');
+    const unreadable = await at({ version: null }).info();
+    assert.equal(unreadable.command, 'npm install -g star-quest@latest --prefer-online', 'never the clone\'s git command');
+    assert.equal(unreadable.kind, 'npm');
     const noNpm = await at({ version: '0.1.0', npmRoot: async () => null }).info();
     assert.match(noNpm.blocked, /npm root -g/);
 
@@ -267,12 +274,16 @@ test('the CLI: --version, a one-screen --help, a bad --port refused; the service
   const h = await run('--help');
   assert.equal(h.code, 0);
   assert.match(h.out, /^Usage: npm start -- \[--port <n>\]/, 'a clone says npm start');
-  assert.match(h.out, /install \[--dry-run\]/);
+
   assert.ok(h.out.trim().split('\n').length <= 30, 'one screen');
   const bad = await run('--port', 'nope');
   assert.equal(bad.code, 2);
   assert.match(bad.err, /--port needs a port number/);
   assert.equal((await run('--frobnicate')).code, 2);
+  const typo = await run('stauts');
+  assert.equal(typo.code, 2, 'a mistyped command never starts a server');
+  assert.match(typo.err, /^Unknown command stauts\./);
+  assert.match(h.out, /start \[--dry-run\][\s\S]*stop[\s\S]*update \[--dry-run\][\s\S]*doctor/);
 
   const { serviceDefinition, liveServer } = await import('../server/service.js');
   const def = o => serviceDefinition({ kind: 'launchd', execPath: '/opt/node/bin/node', startJs: '/opt/sq/lib/node_modules/star-quest/start.js', root: '/opt/sq/lib/node_modules/star-quest', path: '/usr/bin', home: '/Users/sam', configDir: '/Users/sam/sq-config', ...o });
@@ -283,4 +294,104 @@ test('the CLI: --version, a one-screen --help, a bad --port refused; the service
   assert.equal((await liveServer(ps('node /home/sam/.npm/_npx/3f2a/node_modules/.bin/star-quest --port 7177'))).starQuest, true);
   assert.equal((await liveServer(ps('node /src/star-quest/start.js'))).starQuest, true);
   assert.equal((await liveServer(ps('node /src/other/server.js'))).starQuest, false);
+});
+
+// Value: protects=Settings' Update for an npm install running under the login service: npm installs, the server stops and
+// launchd/systemd starts the new one (never a second of update-run's own), the open pages keep their cookie through the
+// handoff; fails_when=the job lacks the service, update-run starts a server itself, or the handoff is missing; why_new=npm
+// installs under the service are new; seam=a stand-in npm, server and restart that must never run; no_claim=launchd itself
+test('npm install under the service: the job carries it, the command restarts it; the child installs, leaves the handoff, stops the server and starts nothing', async () => {
+  const s = scratchInstall('0.1.0');
+  const spawnFake = fakeSpawn();
+  const u = createUpdater({ dir: s.dir, configDir: s.config, git: noGit, spawn: spawnFake, pid: 999999, service: 'launchd', token: 'T'.repeat(43),
+    restart: { execPath: process.execPath, args: ['/opt/sq/bin/star-quest'], cwd: s.config }, packument: async () => REG, npmRoot: async () => s.globalRoot });
+  const marks = join(s.root, 'never');
+  try {
+    const st = await u.info();
+    assert.equal(st.command, 'npm install -g star-quest@0.2.0 --prefer-online && star-quest restart', 'in a terminal, the same then the service\'s restart');
+    assert.deepEqual(await u.start({}), { ok: true });
+    const job = JSON.parse(spawnFake.calls[0].args[1]);
+    assert.equal(job.service, 'launchd');
+    assert.equal(job.configDir, s.config);
+
+    const srv = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e9)'], { stdio: 'ignore' });
+    const install = [process.execPath, '-e', `require("fs").writeFileSync(${JSON.stringify(join(s.dir, 'package.json'))}, JSON.stringify({ name: "star-quest", version: "0.2.0" }))`];
+    const r = await new Promise(ok => {
+      let out = '';
+      const c = spawn(process.execPath, [RUN, JSON.stringify({ ...job, pid: srv.pid, install, restart: { execPath: process.execPath, args: ['-e', `require("fs").writeFileSync(${JSON.stringify(marks)}, "x")`], cwd: s.config } })],
+        { cwd: s.config, env: { ...process.env, STAR_QUEST_TOKEN: 'T'.repeat(43), STAR_QUEST_UPDATED_FROM: '0.1.0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+      c.stdout.on('data', d => { out += d; }); c.stderr.on('data', d => { out += d; });
+      c.on('exit', code => ok({ code, out }));
+    });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /Installed star-quest 0\.2\.0/);
+    assert.match(r.out, /Stopping Star Quest: launchd starts it again/);
+    await until(() => srv.exitCode !== null || srv.signalCode !== null);
+    assert.equal(srv.signalCode, 'SIGTERM');
+    await new Promise(ok => setTimeout(ok, 300));
+    assert.equal(existsSync(marks), false, 'launchd starts the new one, not update-run');
+    const handoff = JSON.parse(readFileSync(join(s.config, 'restart-handoff.json'), 'utf8'));
+    assert.deepEqual([handoff.token, handoff.updatedFrom], ['T'.repeat(43), '0.1.0']);
+  } finally { s.cleanup(); }
+});
+
+// Value: protects=`star-quest update` and `star-quest doctor`, and the guards around them; fails_when=update runs npm when
+// up to date or blocked, runs it in the package folder, skips the service restart, a checkout's update pulls when it has
+// nothing to pull, doctor passes without git or Claude Code, the dictation tooltip names the clone's command, or a
+// look-alike bin counts as Star Quest; why_new=new; seam=a stand-in updater, exec, restart and probes; no_claim=real npm, git
+test('update from the terminal, doctor, the tooltip\'s command and the bin match', async () => {
+  const { main: update } = await import('../server/update-cli.js');
+  const s = scratchInstall('0.1.0');
+  try {
+    const ran = [], out = [];
+    const ctx = (over = {}) => ({ dir: s.dir, configDir: s.config, kind: 'npm', log: x => out.push(x), err: x => out.push(`ERR ${x}`),
+      updater: createUpdater({ dir: s.dir, configDir: s.config, git: noGit, spawn: fakeSpawn(), packument: async () => REG, npmRoot: async () => s.globalRoot }),
+      exec: (argv, opts) => { ran.push({ argv, cwd: opts.cwd }); writeFileSync(join(s.dir, 'package.json'), JSON.stringify({ version: '0.2.0' })); return 0; },
+      restart: async v => { ran.push({ restart: v }); return 0; }, ...over });
+    assert.equal(await update(['--dry-run'], ctx()), 0);
+    assert.deepEqual(ran, [], 'a dry run runs nothing');
+    assert.match(out.join('\n'), /Updating Star Quest 0\.1\.0 to 0\.2\.0: npm install -g star-quest@0\.2\.0 --prefer-online/);
+    assert.equal(await update([], ctx()), 0);
+    assert.deepEqual(ran, [{ argv: ['npm', 'install', '-g', 'star-quest@0.2.0', '--prefer-online'], cwd: s.config }, { restart: '0.2.0' }], 'from the config dir, then the service restarted');
+    assert.equal(await update([], ctx({ updater: createUpdater({ dir: s.dir, configDir: s.config, git: noGit, version: '0.2.0', packument: async () => REG, npmRoot: async () => s.globalRoot }) })), 0);
+    assert.match(out.at(-1), /0\.2\.0 is up to date/);
+    ran.length = 0;
+    assert.equal(await update([], ctx({ updater: createUpdater({ dir: s.dir, configDir: s.config, git: noGit, version: '0.1.0', packument: async () => REG, npmRoot: async () => '/elsewhere' }) })), 1);
+    assert.deepEqual(ran, [], 'blocked: nothing runs');
+    assert.equal(await update([], ctx({ kind: 'npx' })), 0);
+    assert.match(out.at(-1), /npx star-quest@latest/);
+    assert.equal(await update(['--now'], ctx()), 2);
+  } finally { s.cleanup(); }
+
+  const { checks, format, requiredFailed, main: doctor } = await import('../server/doctor.js');
+  const good = { node: '22.13.0', has: () => true, claude: async () => null, ghAuth: async () => true, tailscale: async () => false, chrome: () => false, port: 7177, live: async () => null, serviceInstalled: () => false };
+  const list = await checks(good);
+  assert.equal(requiredFailed(list), false, 'optional ones missing are fine');
+  assert.match(format(list), /✓ git is installed[\s\S]*· Tailscale isn't installed[\s\S]*Port 7177 is free/);
+  const noGitList = await checks({ ...good, has: c => c !== 'git' }, { requiredOnly: true });
+  assert.equal(requiredFailed(noGitList), true);
+  assert.match(format(noGitList), /✗ git isn't on the PATH/);
+  assert.equal(noGitList.length, 3, 'requiredOnly: Node, git, Claude Code');
+  assert.match(format(await checks({ ...good, node: '22.12.0', claude: async () => 'signed-out' })), /✗ Node\.js 22\.12\.0 is too old[\s\S]*✗ Claude Code isn't signed in/);
+  const lines = [];
+  assert.equal(await doctor([], { probes: { ...good, claude: async () => 'missing' }, log: x => lines.push(x), err: x => lines.push(x) }), 1);
+  assert.match(lines.join('\n'), /✗ Claude Code \(claude\) isn't on the PATH/);
+
+  const { chooseEngine } = await import('../public/voice.js');
+  assert.match(chooseEngine({ server: { stt: null, command: 'star-quest voice' }, browser: false, secure: true }).title, /\(star-quest voice\)$/);
+  assert.match(chooseEngine({ server: null, browser: false, secure: true }).title, /\(npm start -- voice\)$/);
+
+  const { liveServer } = await import('../server/service.js');
+  const ps = command => ({ port: 7177, run: async bin => (bin === 'lsof' ? { code: 0, stdout: '4321\n' } : { code: 0, stdout: `  01:02 ${command}\n` }) });
+  assert.equal((await liveServer(ps('node /usr/local/bin/star-quest-proxy'))).starQuest, false, 'a look-alike is another program');
+});
+
+// Value: protects=no login service out of npx's cache; fails_when=`npx star-quest start` writes a plist into a cache npx
+// prunes; why_new=new; seam=a ctx whose run must never be called; no_claim=launchd
+test('the service refuses npx: install it first', async () => {
+  const { main } = await import('../server/service.js');
+  const out = [];
+  const ctx = { install: 'npx', platform: 'darwin', home: '/nowhere', label: 'com.star-quest.test', run: async () => { throw new Error('nothing runs'); }, log: x => out.push(x), err: x => out.push(x), cmd: s => s };
+  assert.equal(await main('start', [], ctx), 1);
+  assert.match(out.join('\n'), /temporary cache[\s\S]*npm install -g star-quest\n  star-quest start/);
 });

@@ -18,7 +18,7 @@
 // it runs. Started with npx, nothing is installed: npx runs the newest on its next start, and Settings says so.
 
 import { execFile, execFileSync, spawn as nodeSpawn } from 'child_process';
-import { closeSync, mkdirSync, openSync, readFileSync, realpathSync } from 'fs';
+import { accessSync, closeSync, constants, mkdirSync, openSync, readFileSync, realpathSync } from 'fs';
 import { homedir } from 'os';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
@@ -61,11 +61,20 @@ export function underGlobal(dir, g) {
   const re = new RegExp(`^${g.split('***').map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')}/`);
   return re.test(dir) || re.test(dir.replace(/^\/private\//, '/'));
 }
+// The registry npm itself uses (the user's .npmrc, a mirror), asked once: the one `npm install -g` will install from.
+// npm sets npm_config_registry only for what it starts, so a server started from the bin or by launchd has to ask
+let npmRegistry = null;
+const defaultPackument = async () => {
+  npmRegistry ??= runOut('npm', ['config', 'get', 'registry']).then(r => (/^https?:\/\//.test(r || '') ? r : null));
+  const registry = (await npmRegistry) || undefined;
+  return fetchPackument(registry ? { registry } : {});
+};
+const canWrite = p => { try { accessSync(p, constants.W_OK); return true; } catch { return false; } };
 export const headOf = dir => { try { return execFileSync('git', [...GIT, 'rev-parse', 'HEAD'], { cwd: dir, env: GIT_ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 }).trim() || null; } catch { return null; } };
 export function createUpdater({ dir, configDir, running = () => 0, broadcast = () => {}, git = gitIn(dir), spawn = nodeSpawn, now = Date.now,
   pid = process.pid, restart = { execPath: process.execPath, args: [...process.execArgv, ...process.argv.slice(1)], cwd: process.cwd() },
   env = process.env, token = null, updatedFrom = null, service = null, script = RUN_SCRIPT, npm = null, kind = installKind({ root: dir, env }),
-  packument = fetchPackument, npmRoot = () => runOut('npm', ['root', '-g']), version = packageVersion(dir),
+  packument = defaultPackument, npmRoot = () => runOut('npm', ['root', '-g']), version = packageVersion(dir), writable = canWrite,
   boot = kind === 'checkout' ? headOf(dir) : null } = {}) {
   const logFile = join(configDir, 'logs', 'update.log');
   const bootAt = now();
@@ -160,10 +169,13 @@ export function createUpdater({ dir, configDir, running = () => 0, broadcast = (
     const g = await globalRoot;
     if (!g) { globalRoot = null; return 'Couldn\'t ask npm where its global packages are (npm root -g), so Update can\'t tell whether npm install -g would replace this copy.'; }
     if (!underGlobal(real(dir), g)) return `This copy is in ${tilde(dir)}, not npm's global folder (${tilde(g)}), so npm install -g wouldn't replace it. Update it where it was installed: npm install ${PKG_NAME}@latest there.`;
+    // A global folder only root can write (a system Node, or an install done with sudo): npm would fail with EACCES
+    if (!writable(join(dir, '..')) || !writable(dir)) return `npm's global folder isn't writable by you (it was installed with sudo, or by a system Node), so Update can't run npm install -g. Run it in a terminal: sudo npm ${npmInstallArgs(reg?.latest || 'latest').join(' ')}`;
     return null;
   }
   async function npmInfo(out, { fresh, cached }) {
     out.kind = kind;
+    out.command = kind === 'npx' ? `npx ${PKG_NAME}@latest` : `npm ${npmInstallArgs(reg?.latest || 'latest').join(' ')}${service ? ` && ${cliCommand('restart', kind)}` : ''}`;
     out.checkFailed = cached ? regError : await askRegistry(fresh);
     out.version = version ? { sha: version, date: reg?.time?.[version] ?? null } : null;
     if (!version) return { ...out, blocked: 'Couldn\'t read Star Quest\'s version from its package.json.' };

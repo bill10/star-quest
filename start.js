@@ -27,13 +27,17 @@ Starts Star Quest at http://localhost:7077 (or --port, or PORT) and prints its
 link. Vega and everything Star Quest keeps live in ~/.star-quest (STAR_QUEST_DIR
 moves it). Vega needs Claude Code (claude) on the PATH.
 
+Without a command it runs in this terminal; Ctrl-C stops it.
+
 Commands:
-  install [--dry-run]   Start Star Quest at login and bring it back if it stops
-                        (a LaunchAgent on macOS, a systemd --user unit on Linux)
-  uninstall             Stop and remove that service; ~/.star-quest is kept
+  start [--dry-run]     Run it in the background now, at login, and again if it
+                        stops (a LaunchAgent on macOS, a systemd --user unit)
+  stop                  Stop it and take it off login; ~/.star-quest is kept
   status                Running or not, how, pid, port and its link
-  restart               Restart the service
-  logs [-f] [-n <n>]    The service's log; -f follows
+  restart               Restart the background one
+  logs [-f] [-n <n>]    The background one's log; -f follows
+  update [--dry-run]    Update to the newest version, then restart it
+  doctor                Check what Star Quest needs and say how to fix it
   voice [--mic|--read]  Set up voice on this computer: dictation and Read aloud
   remote [--off]        Open Star Quest from your other devices over Tailscale
 
@@ -76,8 +80,35 @@ if (process.argv[2] === 'voice') {
   process.exit(await main(process.argv.slice(3), { configDir }));
 }
 const service = await import('./server/service.js');
+const doctor = await import('./server/doctor.js');
+const serviceCtx = service.defaultCtx({ configDir, port });
+const probes = () => doctor.defaultProbes({ env, port, serviceCtx, service });
+if (process.argv[2] === 'doctor') process.exit(await doctor.main(process.argv.slice(3), { probes: probes() }));
+if (process.argv[2] === 'update') {
+  const cli = await import('./server/update-cli.js');
+  const { ROOT } = await import('./server/install.js');
+  process.exit(await cli.main(process.argv.slice(3), cli.defaultCtx({ dir: ROOT, configDir, serviceCtx, restartAfterUpdate: service.restartAfterUpdate })));
+}
 if (service.SERVICE_COMMANDS.includes(process.argv[2])) {
-  process.exit(await service.main(process.argv[2], process.argv.slice(3), service.defaultCtx({ configDir, port })));
+  // start (install): the required checks first, so no service is installed that can't work
+  if (['start', 'install'].includes(process.argv[2]) && !process.argv.includes('--dry-run')) {
+    const list = await doctor.checks(probes(), { requiredOnly: true });
+    if (doctor.requiredFailed(list)) {
+      console.error(`${doctor.format(list.filter(c => !c.ok))}\n\nThe service wasn't installed: fix the ✗ lines, then run ${service.serviceCommand('start')} again (${cliCommand('doctor')} checks everything).`);
+      process.exit(1);
+    }
+  }
+  process.exit(await service.main(process.argv[2], process.argv.slice(3), serviceCtx));
+}
+if (process.argv[2]) {
+  console.error(`Unknown command ${process.argv[2]}.\n\n${HELP}`);
+  process.exit(2);
+}
+// A bare run: Node and git checked here (the server can't do its job without git); Home says what else is missing
+{
+  const p = probes();
+  const missing = (await doctor.checks({ ...p, claude: async () => null }, { requiredOnly: true })).filter(c => !c.ok);
+  if (missing.length) console.error(`${doctor.format(missing)}\n(Starting anyway; ${cliCommand('doctor')} checks everything.)`);
 }
 
 const { startServer } = await import('./server/index.js');

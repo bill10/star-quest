@@ -345,6 +345,10 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     try { svg = characterSvg(join(BUILTIN_DIR, theme, file), ownAccent(req.query.accent)); } catch { return next(); }
     res.set('Cache-Control', 'no-cache').type('image/svg+xml').send(svg);
   });
+  // And the backdrops mock.css falls back to (url(ship.svg)): docs/mocks has them only as symlinks, which npm leaves out of the package
+  for (const [file, theme] of [['ship.svg', 'space'], ['hall.svg', 'library']]) app.get(`/${file}`, (req, res, next) => {
+    res.set('Cache-Control', 'no-cache').type('image/svg+xml').sendFile(join(BUILTIN_DIR, theme, file), err => { if (err && !res.headersSent) next(); });
+  });
   app.get('/favicon.ico', (req, res) => res.status(204).end()); // none yet: not a 404 in every page's console
   for (const [route, file, names] of VENDOR) {
     let dir;
