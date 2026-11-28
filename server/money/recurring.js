@@ -86,15 +86,15 @@ const NOISE = new Set(['com', 'www', 'net', 'org', 'inc', 'llc', 'ltd', 'corp', 
 // "NETFLIX.COM 866-555-0100 CA", "Netflix.com #4821" and "Netflix" are one merchant; "Acme Gym" and "Acme Gym Kids"
 // are two, and so are "BP #1234 SPRINGFIELD" and "QT 55 SPRINGFIELD". Nothing left (a name in another script, or only
 // digits): the whole name, spaces collapsed, so it never shares an empty key with another.
-// A Zelle line is the payee's: "Zelle payment to Pat Lee Conf# A1B2C3; rent" and "ZELLE TO PAT LEE MEMO: RENT" are
-// one merchant, "zelle pat lee", every word of the name kept (so "Al Wu" and "Bo Li" never share a key), the Conf#,
-// reference and memo left out.
+// A Zelle line is the payee's: "Zelle payment to Pat Lee Conf# A1B2C3; rent", "ZELLE TO PAT LEE MEMO: RENT" and
+// "Zelle payment to: Pat Lee for October rent" are one merchant, "zelle pat lee", every word of the name kept (so "Al
+// Wu" and "Bo Li" never share a key), the Conf#, reference, date and memo left out. No payee to read: null.
 const ZELLE = /\bzelle\b/i;
 export function zellePayee(s) {
   const m = String(s ?? '').toLowerCase().match(/\bzelle\b(.*)$/);
   if (!m) return null;
-  const rest = m[1].replace(/^[^a-z]*(?:(?:payment|transfer|pmt|instant|sent|send|debit)\b[^a-z]*)*(?:(?:to|from)\b)?/, '')
-    .split(/\b(?:conf|confirmation|ref|reference|memo|id|on\s+\d)\b|[#;:\d]/)[0];
+  const rest = m[1].replace(/^[^a-z]*(?:(?:payment|transfer|pmt|instant|sent|send|debit)\b[^a-z]*)*(?:(?:to|from)\b[^a-z]*)?/, '')
+    .split(/\b(?:conf|confirmation|ref|reference|memo|id|for|jpm)\b|\bon\s+\d|[#;:\d]/)[0];
   const words = rest.replace(/[^a-z]+/g, ' ').trim();
   return words || null;
 }
@@ -165,8 +165,8 @@ export function streamOf(charges, asOfDay) {
 // --- detect ------------------------------------------------------------------------------------------
 // A row's merchant name, as its group reads it: the alias; else, for a Zelle line, its payee (the raw name holds it,
 // and merchant_name, when the bank fills one, is often just "Zelle"); else merchant_name, else the raw name
-const nameKey = r => merchantKey(r.alias_canonical ?? (ZELLE.test(r.name ?? '') ? r.name : (r.merchant_name ?? r.name)));
 const isZelle = r => !r.alias_canonical && ZELLE.test(r.name ?? '') && zellePayee(r.name) !== null;
+const nameKey = r => merchantKey(r.alias_canonical ?? (isZelle(r) ? r.name : (r.merchant_name ?? r.name)));
 
 // A bill that moved to another account or card: the stream on the old account is overdue (no charge by its predicted
 // date and the tolerance), and the same merchant (the same entity, or the same normalised name: for Zelle, the same
@@ -174,22 +174,29 @@ const isZelle = r => !r.alias_canonical && ZELLE.test(r.name ?? '') && zellePaye
 // old stream's last charge and before it would read as ended. Then it is one stream that moved, not a skip: the
 // charges on the new account carry it on, and it sits on the new account (once). A real skip has no such charge. Not a
 // move when the other account already had a stream of its own at that merchant before the old one stopped (two bills).
-function movedTo(g, s, groups, asOfDay, consumed) {
+function movedTo(at, s, groups, asOfDay, consumed, chain) {
   const f = FREQUENCIES.find(x => x.name === s.frequency);
   const next = dayNum(s.predicted_next_date);
-  if (asOfDay <= next + f.tol) return null; // not overdue yet
+  if (asOfDay <= next + f.tol) return []; // not overdue yet
   const lastDay = s.last.day, end = (f.name === 'SEMI_MONTHLY' ? addMonths(lastDay, 1) : step(f, next)) + f.tol;
-  let best = null;
+  const since = (f.name === 'SEMI_MONTHLY' ? addMonths(lastDay, -1) : step(f, lastDay, -1)) - f.tol;
+  const out = [];
   for (const h of groups) {
-    if (h === g || consumed.has(h) || h.direction !== g.direction || g.accounts.includes(h.account_id)) continue;
-    if (h.key !== g.key && ![...h.names].some(n => g.names.has(n))) continue;
+    // an account the bill left earlier may take it back (A, then B, then A again): only the current one is passed over
+    if (h === at || h.account_id === at.account_id || (consumed.has(h) && !chain.has(h)) || h.direction !== at.direction) continue;
+    if (h.key !== at.key && ![...h.names].some(n => at.names.has(n))) continue;
     const c = [...h.days.values()].filter(x => x.day > lastDay && x.day <= end && fits(x.amount, s.last_amount)).sort((x, y) => x.day - y.day)[0];
-    if (!c || (best && best.c.day <= c.day)) continue;
-    const own = h.days.size >= MIN_COUNT ? streamOf([...h.days.values()].filter(x => x.day <= lastDay).sort((x, y) => x.day - y.day), asOfDay) : null;
-    if (own) continue; // the other account had this bill already: two bills, and the old one stopped
-    best = { h, c };
+    if (!c) continue;
+    if (!chain.has(h)) {
+      // a bill of its own there already: a stream before the old one stopped, or a charge of the bill's size in its last
+      // interval (a second policy started just before the first was cancelled) is two bills, and the old one stopped
+      const before = [...h.days.values()].filter(x => x.day <= lastDay).sort((x, y) => x.day - y.day);
+      if (before.some(x => x.day >= since && fits(x.amount, s.last_amount))) continue;
+      if (before.length >= MIN_COUNT && streamOf(before, asOfDay)) continue;
+    }
+    out.push({ h, c });
   }
-  return best;
+  return out.sort((x, y) => x.c.day - y.c.day); // the earliest first; the next is tried when one does not carry the bill on
 }
 
 export function detect(db, asOf = nowLocal()) {
@@ -237,29 +244,40 @@ export function detect(db, asOf = nowLocal()) {
     let s = own.get(g);
     consumed.add(g);
     // follow the bill from account to account (it may have moved more than once)
+    // (each step's last charge is later than the one before, so the walk ends)
     let at = g;
-    const days = new Map(g.days);
-    for (let m; (m = movedTo(at, s, groups, asOfDay, consumed));) {
-      const add = [...m.h.days.values()].filter(c => c.day >= m.c.day);
-      const merged = new Map(days);
-      for (const c of add) if (!merged.has(c.day) || Math.abs(c.amount) > Math.abs(merged.get(c.day).amount)) merged.set(c.day, c);
-      const moved = streamOf([...merged.values()].sort((a, b) => a.day - b.day), asOfDay);
-      if (!moved || moved.last.day < m.c.day) break; // the charges do not carry the stream on: leave it where it was
+    const days = new Map(g.days), chain = new Set([g]);
+    for (;;) {
+      let step = null;
+      for (const m of movedTo(at, s, groups, asOfDay, consumed, chain)) {
+        const merged = new Map(days);
+        for (const c of m.h.days.values()) if (c.day >= m.c.day && (!merged.has(c.day) || Math.abs(c.amount) > Math.abs(merged.get(c.day).amount))) merged.set(c.day, c);
+        const moved = streamOf([...merged.values()].sort((a, b) => a.day - b.day), asOfDay);
+        if (moved && moved.last.day >= m.c.day) { step = { m, merged, moved }; break; } // else: does not carry the bill on
+      }
+      if (!step) break;
+      const { m, merged, moved } = step;
       consumed.add(m.h);
+      chain.add(m.h);
       for (const [d, c] of merged) days.set(d, c);
       s = moved;
-      at = { ...m.h, accounts: [...at.accounts, m.h.account_id], names: new Set([...at.names, ...m.h.names]) };
+      // the stream sits where its latest charge was (a bill back on an account it left is there again)
+      const here = [...chain].find(x => x.account_id === s.last.row.account_id) ?? m.h;
+      at = { ...here, accounts: [...new Set([...at.accounts, m.h.account_id])], names: new Set([...at.names, ...m.h.names]) };
     }
     found.push({ g, at, s });
   }
   const out = [];
   for (const { g, at, s } of found) {
     const last = s.last.row;
-    const merchant = [...s.run].reverse().map(c => c.row.merchant_name).find(m => m && m.trim()) ?? null;
+    let merchant = [...s.run].reverse().map(c => c.row.merchant_name).find(m => m && m.trim()) ?? null;
+    // a payee's Zelle stream whose charges only say "Zelle": no merchant_name, so the readers name it by its description
+    // (with the payee) and budgets.RECURRING does not take every Zelle of about its size for this bill
+    if (merchant && g.key.startsWith('n:zelle ') && merchantKey(merchant) === 'zelle') merchant = null;
     out.push({
       // the id is the first account's, so a stream that moved keeps its id (and first_seen_at, and any "I cancelled it")
       stream_id: streamId(g.account_id, g.direction, g.key, s.frequency), account_id: at.account_id, direction: g.direction,
-      merchant_entity_id: at.entity ?? g.entity ?? null,
+      merchant_entity_id: at.entity ?? null, // the account it sits on now: its charges are what the readers match
       // the charges' own merchant_name, as Plaid's streams held: the readers match a charge on it (budgets.RECURRING,
       // recurring_price), and an alias would match none. The raw name is the description.
       merchant_name: merchant,
@@ -283,8 +301,9 @@ const UPSERT = 'INSERT INTO recurring (stream_id, account_id, direction, merchan
   + 'status=excluded.status, is_active=excluded.is_active'; // first_seen_at never updated: that is what makes new_recurring reproducible
 
 // A stored stream's merchant, as a group key reads it; and a new stream's, with its own group key
+// ("n:zelle", a name that is only "Zelle", is every payee's: it ties no two streams together)
 const rowKeys = p => [p.merchant_entity_id ? `e:${p.merchant_entity_id}` : null, `n:${merchantKey(p.merchant_name ?? p.description)}`,
-  p.description ? `n:${merchantKey(p.description)}` : null].filter(Boolean);
+  p.description ? `n:${merchantKey(p.description)}` : null].filter(k => k && k !== 'n:zelle');
 const streamKeys = s => new Set([s.merchant_key, ...rowKeys(s)]);
 const canonicalOf = r => r.merchant_entity_id ?? r.merchant_name ?? r.description; // recurring_changed's sup.canonical
 
@@ -300,6 +319,10 @@ export function refresh(db, asOf = nowLocal()) {
     // frequency changed: an alias added, Plaid filling in an entity id, a re-fit), on the same account and direction
     const old = [...plaid, ...locals.filter(r => !keep.has(r.stream_id))];
     const heirs = new Map(); // old stream_id → the new streams that took its place
+    const wasOn = new Map(locals.map(r => [r.stream_id, r.account_id]));
+    // a stream that moved to another account keeps its id; the suppressions naming it and its old account move with it,
+    // since recurring_changed and recurring_price match a suppression's account_id to the stream's
+    const follow = db.prepare('UPDATE suppressions SET account_id=? WHERE stream_id=? AND account_id=?');
     const up = db.prepare(UPSERT);
     let carried = 0;
     for (const s of streams) {
@@ -313,22 +336,24 @@ export function refresh(db, asOf = nowLocal()) {
           carried += 1;
         } else if (firstRun) seen = `${s.first_date} 00:00:00`; // the switch-over is not news
       }
+      if (wasOn.has(s.stream_id) && wasOn.get(s.stream_id) !== s.account_id) follow.run(s.account_id, s.stream_id, wasOn.get(s.stream_id));
       up.run(s.stream_id, s.account_id, s.direction, s.merchant_entity_id, s.merchant_name, s.description, s.frequency,
         s.avg_amount, s.last_amount, s.first_date, s.last_date, s.predicted_next_date, s.status, s.is_active, seen);
     }
     // an "I cancelled it" (a suppression naming a stream) follows its stream: to the first heir, copied to any other;
     // a canonical that named the old stream's merchant names the heir's, since recurring_changed checks both
     const sups = db.prepare('SELECT * FROM suppressions WHERE stream_id=?');
-    const move = db.prepare('UPDATE suppressions SET stream_id=?, canonical=? WHERE id=?');
+    const move = db.prepare('UPDATE suppressions SET stream_id=?, canonical=?, account_id=? WHERE id=?');
     const copy = db.prepare('INSERT INTO suppressions (kind, canonical, account_id, max_amount, note, created_at, stream_id) VALUES (?,?,?,?,?,?,?)');
     const byId = new Map(old.map(p => [p.stream_id, p]));
     for (const [id, to] of heirs) {
-      const was = canonicalOf(byId.get(id));
+      const was = canonicalOf(byId.get(id)), wasAccount = byId.get(id).account_id;
       for (const x of sups.all(id)) {
         to.forEach((h, i) => {
           const canonical = x.canonical !== null && x.canonical === was ? canonicalOf(h) : x.canonical;
-          if (i === 0) move.run(h.stream_id, canonical, x.id);
-          else copy.run(x.kind, canonical, x.account_id, x.max_amount, x.note, x.created_at, h.stream_id);
+          const account = x.account_id !== null && x.account_id === wasAccount ? h.account_id : x.account_id; // a moved heir's account
+          if (i === 0) move.run(h.stream_id, canonical, account, x.id);
+          else copy.run(x.kind, canonical, account, x.max_amount, x.note, x.created_at, h.stream_id);
         });
       }
     }

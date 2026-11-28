@@ -240,15 +240,15 @@ function moves(db) {
   const on = (from, k) => iso(months(-k, new Date(`${days(from)}T00:00:00Z`)));
   // a monthly Zelle from …1111 for eight months, then from …2222 (eleven days ago); a new Conf# and memo every time
   for (let k = 8; k >= 1; k--) txn(db, 'chk', on(-11, k), 221.02, `Zelle payment to Pat Lee Conf# Q${k}X7${k}K; rent ${k}`);
-  txn(db, 'chk2', days(-11), 221.02, 'ZELLE PAYMENT TO PAT LEE CONF# M4N8P2');
+  txn(db, 'chk2', days(-11), 221.02, 'ZELLE PAYMENT TO PAT LEE CONF# M4N8P2', 'Zelle'); // the bank names the merchant just "Zelle"
   // an insurer on card …3333 for six months, then on card …4444 (nine days ago)
   for (let k = 6; k >= 1; k--) txn(db, 'cc3', on(-9, k), 227.31, 'HARBORLINE INSURANCE 800-555-0199', 'Harborline Insurance');
   txn(db, 'cc4', days(-9), 227.31, 'HARBORLINE INS #5521', 'Harborline Insurance');
   // a real skip: internet on …1111, nothing this month, anywhere
   for (let k = 6; k >= 1; k--) txn(db, 'chk', on(-10, k), 60, 'BRIGHTWAVE INTERNET');
   // a near-match that is not one: a Zelle of the same amount to someone else, from …2222, the day it was due
-  for (let k = 6; k >= 1; k--) txn(db, 'chk', on(-12, k), 150, `Zelle payment to Jordan Kim Conf# J${k}Z; lessons`);
-  txn(db, 'chk2', days(-12), 150, 'Zelle payment to Casey Park Conf# C9Z; lessons');
+  for (let k = 6; k >= 1; k--) txn(db, 'chk', on(-12, k), 150, `Zelle payment to Jordan Kim Conf# J${k}Z; lessons`, 'Zelle');
+  txn(db, 'chk2', days(-12), 150, 'Zelle payment to Casey Park Conf# C9Z; lessons', 'Zelle');
 }
 
 // Value: protects=recurring_changed's "skipped"; fails_when=a bill paid from another account or card reads as skipped, shows twice, loses first_seen_at, a real skip goes quiet, or another payee of the same amount counts as the bill; why_new=the household's own moves were flagged; seam=refresh on a real store, then the copied recurring_changed and new_recurring detectors and money_recurring; no_claim=Plaid's streams
@@ -264,12 +264,17 @@ test('a bill that moved to another account or card is not skipped; a real skip, 
     assert.ok(zelle && ins, 'both streams found before the move');
     assert.equal(ins.account_id, 'cc3');
 
+    // an "I cancelled it" made from an alert on the old account
+    db.prepare("INSERT INTO suppressions (kind, canonical, account_id, stream_id, created_at) VALUES ('anomaly:recurring_changed', NULL, 'cc3', ?, ?)").run(ins.stream_id, AS_OF);
+
     recurring.refresh(db, AS_OF);
     const all = streams(db);
+    assert.equal(db.prepare('SELECT account_id FROM suppressions WHERE stream_id=?').get(ins.stream_id).account_id, 'cc4', 'the suppression moves with its stream');
     const pat = all.filter(r => /pat lee/i.test(r.description));
     assert.equal(pat.length, 1, 'the Zelle is one stream');
     assert.deepEqual([pat[0].stream_id, pat[0].account_id, pat[0].is_active, pat[0].last_date, pat[0].frequency, pat[0].first_seen_at],
       [zelle.stream_id, 'chk2', 1, days(-11), 'MONTHLY', zelle.first_seen_at], 'on the new account, the same stream, still seen since its start');
+    assert.equal(pat[0].merchant_name, null, 'a bank\'s bare "Zelle" is no merchant: the description names the payee');
     assert.equal(pat[0].predicted_next_date, iso(months(1, new Date(`${days(-11)}T00:00:00Z`))));
     const hl = all.filter(r => r.merchant_name === 'Harborline Insurance');
     assert.deepEqual(hl.map(r => [r.stream_id, r.account_id, r.is_active, r.last_date, r.first_seen_at]), [[ins.stream_id, 'cc4', 1, days(-9), ins.first_seen_at]]);
@@ -307,4 +312,37 @@ test('a Zelle line is its payee: the Conf# and memo left out, short names kept',
   assert.notEqual(k('Zelle payment to Al Wu Conf# 1'), k('Zelle payment to Bo Li Conf# 2'));
   assert.notEqual(k('Zelle payment to Pat Lee Conf# 1'), k('Zelle payment to Pat Leeds Conf# 1'));
   assert.equal(k('Zelle'), 'zelle', 'no payee: the name as before');
+  assert.equal(k('Zelle payment to: Al Wu'), 'zelle al wu');
+  assert.notEqual(k('Zelle payment to: Al Wu'), k('Zelle payment to: Bo Li'));
+  assert.equal(k('Zelle payment to Pat Lee for October rent'), 'zelle pat lee');
+  assert.equal(k('ZELLE TO LEE PAT ON 10/12 REF # PP0A1B'), 'zelle lee pat');
+});
+
+// Value: protects=moves telling real stops apart; fails_when=a cancelled policy hides behind a second one just started on another card, or a bill moving back to its first card reads as skipped; why_new=movedTo; seam=refresh and recurring_changed on a real store; no_claim=none
+test('not a move: a second policy started before the first stopped; a move back to the first card is one', () => {
+  const { db, cleanup } = setup();
+  try {
+    db.exec("INSERT INTO accounts (account_id, item_id, name, type, subtype, mask, owner) VALUES ('cc3','item1','Harbor Rewards','credit','credit card','3333','sam')");
+    db.exec("INSERT INTO accounts (account_id, item_id, name, type, subtype, mask, owner) VALUES ('cc4','item1','Harbor Travel','credit','credit card','4444','sam')");
+    const on = (from, k) => iso(months(-k, new Date(`${days(from)}T00:00:00Z`)));
+    // policy one on …3333, cancelled after last month; policy two on …4444, started three weeks before that
+    for (let k = 6; k >= 1; k--) txn(db, 'cc3', on(-9, k), 227.31, 'HARBORLINE INSURANCE', 'Harborline Insurance');
+    txn(db, 'cc4', days(-60), 231.5, 'HARBORLINE INSURANCE', 'Harborline Insurance');
+    txn(db, 'cc4', days(-30), 231.5, 'HARBORLINE INSURANCE', 'Harborline Insurance');
+    txn(db, 'cc4', days(-1), 231.5, 'HARBORLINE INSURANCE', 'Harborline Insurance');
+    // a streaming plan: …3333, then …4444, then back to …3333 this month
+    for (let k = 8; k >= 5; k--) txn(db, 'cc3', on(-8, k), 15.49, 'STREAMLY.TV', 'Streamly');
+    for (let k = 4; k >= 1; k--) txn(db, 'cc4', on(-8, k), 15.49, 'STREAMLY.TV', 'Streamly');
+    txn(db, 'cc3', days(-8), 15.49, 'STREAMLY.TV', 'Streamly');
+    recurring.refresh(db, AS_OF);
+    const rows = streams(db);
+    const hl = rows.filter(r => r.merchant_name === 'Harborline Insurance').map(r => [r.account_id, r.last_amount]).sort();
+    assert.deepEqual(hl, [['cc3', 227.31], ['cc4', 231.5]], 'two policies, not one that moved');
+    const st = rows.filter(r => r.merchant_name === 'Streamly');
+    assert.deepEqual(st.map(r => [r.account_id, r.is_active, r.last_date]), [['cc3', 1, days(-8)]], 'one stream, back on …3333');
+    const rule = detect.detectors().find(f => f.endsWith('/recurring_changed.sql'));
+    detect.runOne(db, rule, AS_OF);
+    const skipped = db.prepare("SELECT payload_json FROM alerts WHERE kind='anomaly:recurring_changed'").all().map(r => JSON.parse(r.payload_json));
+    assert.deepEqual(skipped.map(a => [a.merchant, a.mask]), [['Harborline Insurance', '3333']], 'the cancelled policy is a real skip; Streamly is not');
+  } finally { cleanup(); }
 });
