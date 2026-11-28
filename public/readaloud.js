@@ -220,19 +220,22 @@ function speakServer(item, voice = chosenServerVoice()) {
     } catch (e) { resolve(e?.name === 'NotAllowedError' ? 'blocked' : 'error'); }
   });
   (async () => {
-    let next = fetchChunk(0), failed = 0;
+    let next = fetchChunk(0), failed = 0, played = 0, serverFailed = false;
     // A piece lost: skipped with one line, or, the second in a row, the end of this line
-    const lost = why => {
+    const lost = (why, fromServer) => {
       console.warn('[read aloud] skipped a piece:', why?.message || why);
+      if (fromServer) serverFailed = true;
       return ++failed >= 2;
     };
+    // Why the line was given up: the server, if it failed at all this line, else this browser's playback
+    const reason = () => (serverFailed ? 'The voice on the computer running Star Quest didn\'t answer' : 'This browser couldn\'t play the voice');
     for (let i = 0; i < chunks.length; i++) {
       let url = null, err = null;
       try { url = await next; } catch (e) { err = e; }
       if (gen !== mine) return;
       if (err) {
         if (err.noTts) { useServer(null); return finish(false, 'Kokoro isn\'t set up any more'); }
-        if (lost(err)) return finish(false, 'The voice on the computer running Star Quest didn\'t answer');
+        if (lost(err, true)) return finish(false, reason());
       }
       next = i + 1 < chunks.length ? fetchChunk(i + 1) : null; // the next made while this one plays
       if (err) continue;
@@ -250,12 +253,15 @@ function speakServer(item, voice = chosenServerVoice()) {
         return;
       }
       if (how !== 'ended') {
-        if (lost(new Error('the audio wouldn\'t play'))) return finish(false, 'This browser couldn\'t play the voice');
+        if (lost(new Error('the audio wouldn\'t play'), false)) return finish(false, reason());
         continue;
       }
       failed = 0;
+      played++;
       if (problem) { problem = null; changed(); }
     }
+    // Nothing of it played (a one-piece line, or every piece lost one at a time): given up, with the reason, not read
+    if (!played) return finish(false, reason());
     finish(true);
   })();
   changed();

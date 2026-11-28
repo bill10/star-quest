@@ -308,30 +308,32 @@ function renderServerVoices() {
   if (!voiceSel.options.length) voiceSel.innerHTML = [...new Set(list.map(v => v.accent))].map(group).join('');
   voiceSel.value = chosen;
   voiceSel.disabled = !list.length;
-  const missing = $('.voice .missing'), saved = savedServerVoice(), gone = !!saved && !list.some(v => v.id === saved);
+  const missing = $('.voice-set .missing'), saved = savedServerVoice(), gone = !!saved && !list.some(v => v.id === saved);
   missing.hidden = !gone;
   missing.textContent = gone ? 'The saved voice is gone; Heart reads instead.' : '';
 }
 // One part's line: a tick and what runs it, or the command that sets it up (and, set up but unusable here, why)
 const tick = what => `<span class="ok"><i class="i i-tick"></i>${esc(what)}</span>`;
-const setupCmd = cmd => `<span class="off">Not set up</span><code class="cmd">${esc(cmd)}</code>`;
+// why: the server's reason (missing / ttsMissing), on the label's tooltip, the command it names taken off
+const setupCmd = (cmd, why) => `<span class="off"${why ? ` title="${esc(String(why).replace(/[:;] run .*$/, ''))}"` : ''}>Not set up</span><code class="cmd">${esc(cmd)}</code>`;
 function partHtml(part, server) {
   if (!server) return '<span class="dim">Couldn\'t ask Star Quest</span>';
   if (part === 'mic') {
-    if (server.stt !== 'whisper') return setupCmd(server.command || 'star-quest voice');
+    if (server.stt !== 'whisper') return setupCmd(server.command || 'star-quest voice', server.missing);
     if (!window.isSecureContext) return `${tick('whisper.cpp')}<span class="dim">Needs the https address on this device</span>`;
+    if (!navigator.mediaDevices?.getUserMedia) return `${tick('whisper.cpp')}<span class="dim">No microphone in this browser</span>`;
     return tick(server.model ? `whisper.cpp · ${server.model.replace(/^ggml-|\.bin$/g, '')}` : 'whisper.cpp');
   }
-  return server.tts === 'kokoro' ? tick('Kokoro') : setupCmd(`${server.command || 'star-quest voice'} --read`);
+  return server.tts === 'kokoro' ? tick('Kokoro') : setupCmd(`${server.command || 'star-quest voice'} --read`, server.ttsMissing);
 }
 function renderVoice(server) {
   for (const part of ['mic', 'read']) $(`.part[data-part=${part}] dd`).innerHTML = partHtml(part, server);
   const unset = !!server && (server.stt !== 'whisper' || server.tts !== 'kokoro');
-  $('.voice .where').hidden = !(unset && server.dir);
-  $('.voice .where').innerHTML = unset && server.dir ? `Run in <code>${esc(server.dir)}</code>` : '';
-  $('.voice').removeAttribute('aria-busy');
+  $('.voice-set .where').hidden = !(unset && server.dir);
+  $('.voice-set .where').innerHTML = unset && server.dir ? `Run in <code>${esc(server.dir)}</code>` : '';
+  $('.voice-set').removeAttribute('aria-busy');
   const can = readAloudSupported();
-  $('.voice .read').hidden = !can;
+  $('.voice-set .read').hidden = !can;
   if (can) renderServerVoices();
 }
 voiceSel.addEventListener('change', () => {

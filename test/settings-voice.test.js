@@ -34,7 +34,7 @@ async function settings({ whisper = false, kokoro = false } = {}, fn) {
   try {
     if (kokoro) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: KOKORO_PAGE });
     await page.open(`http://127.0.0.1:${app.port}/settings.html`, { cookie: app.cookie, height: 1300 });
-    await page.until('!document.querySelector(".voice").hasAttribute("aria-busy")');
+    await page.until('!document.querySelector(".voice-set").hasAttribute("aria-busy")');
     await fn(page);
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 }
@@ -44,9 +44,9 @@ test('Settings > Voice with nothing set up: each part says Not set up with the c
   assert.equal(await page.evaluate('document.querySelector("#voice-h").textContent'), 'Voice');
   assert.deepEqual(await part(page, 'mic'), { text: 'Not set upnpm start -- voice', cmd: 'npm start -- voice', tick: false });
   assert.deepEqual(await part(page, 'read'), { text: 'Not set upnpm start -- voice --read', cmd: 'npm start -- voice --read', tick: false });
-  assert.match(await page.evaluate('document.querySelector(".voice .where").textContent'), /^Run in \//, 'a checkout: the folder to run it in');
-  assert.equal(await page.evaluate('document.querySelector(".voice .read").hidden'), true, 'no voice picker or speed');
-  assert.doesNotMatch(await page.evaluate('document.querySelector(".voice").textContent'), /browser's|Google|Apple|System Settings|system voice/i, 'nothing about the browser\'s own voice or dictation');
+  assert.match(await page.evaluate('document.querySelector(".voice-set .where").textContent'), /^Run in \//, 'a checkout: the folder to run it in');
+  assert.equal(await page.evaluate('document.querySelector(".voice-set .read").hidden'), true, 'no voice picker or speed');
+  assert.doesNotMatch(await page.evaluate('document.querySelector(".voice-set").textContent'), /browser's|Google|Apple|System Settings|system voice/i, 'nothing about the browser\'s own voice or dictation');
   // Labels, not sentences: the parts' lines are short
   for (const p of ['mic', 'read']) assert.ok((await part(page, p)).text.length < 40);
 }));
@@ -54,8 +54,8 @@ test('Settings > Voice with nothing set up: each part says Not set up with the c
 test('Settings > Voice with both set up: ticks, whisper\'s model named, no commands; the Kokoro picker and speed', { skip: !CHROME && 'no Chrome to drive' }, () => settings({ whisper: true, kokoro: true }, async page => {
   assert.deepEqual(await part(page, 'mic'), { text: 'whisper.cpp · base.en', cmd: null, tick: true });
   assert.deepEqual(await part(page, 'read'), { text: 'Kokoro', cmd: null, tick: true });
-  assert.equal(await page.evaluate('document.querySelector(".voice .where").hidden'), true);
-  assert.equal(await page.evaluate('document.querySelector(".voice .read").hidden'), false);
+  assert.equal(await page.evaluate('document.querySelector(".voice-set .where").hidden'), true);
+  assert.equal(await page.evaluate('document.querySelector(".voice-set .read").hidden'), false);
   assert.deepEqual(JSON.parse(await page.evaluate('JSON.stringify([...document.querySelectorAll("#voice option")].map(o => o.value))')), ['af_heart', 'am_michael', 'bf_emma']);
 }));
 

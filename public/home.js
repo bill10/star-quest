@@ -177,8 +177,15 @@ hint.addEventListener('click', e => { e.stopPropagation(); forth(); });
 // Without it set up there the mic isn't in the row at all (Settings > Voice says what to run). Speech lands after what
 // you typed; nothing is sent until you do.
 // Click or tap toggles it, Esc stops it; Vega's terminal opening stops it too (the box is the only place it types)
-// The server's voice setup, asked once: whether the mic and Read are there (whisper.cpp and Kokoro on it)
-const voiceSetup = readVoiceSetup();
+// The server's voice setup: whether the mic and Read are there (whisper.cpp and Kokoro on it). Asked again a few times
+// while it can't be had (the server busy or restarting after an Update), so one failed ask doesn't take them away
+const voiceSetup = (async () => {
+  for (let wait = 2000; ; wait = Math.min(wait * 2, 30_000)) {
+    const s = await readVoiceSetup();
+    if (s) return s;
+    await new Promise(r => setTimeout(r, wait));
+  }
+})();
 voiceSetup.then(aloud.useServer);
 // echo: deaf while Read aloud speaks, so Vega's own voice from the speakers isn't typed into the box; pressing the mic
 // over it stops the voice (as a send does) and listens at once

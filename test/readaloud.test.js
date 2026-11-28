@@ -261,6 +261,23 @@ describe('the speaker (Kokoro on the server)', () => {
     } finally { restore(); }
   });
 
+  test('a one-piece line that fails is not read: false, with the reason, never counted as read', async () => {
+    try {
+      await on();
+      answer = () => ({ ok: false, status: 500, json: async () => ({ error: 'Couldn\'t say that.' }) });
+      assert.equal(await say('Short line.'), false);
+      assert.match(trouble(), /didn't answer/);
+      assert.deepEqual(spoken, []);
+      // A play that fails, the server fine: the reason points at the browser
+      answer = () => ({ ok: true, blob: async () => new Blob(['RIFF']) });
+      const p = say('Another short line.');
+      await settle();
+      el().onerror();
+      assert.equal(await p, false);
+      assert.match(trouble(), /This browser couldn't play/);
+    } finally { restore(); }
+  });
+
   test('the server saying Kokoro isn\'t set up any more ends Read here', async () => {
     try {
       await on();

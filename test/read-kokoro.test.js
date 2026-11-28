@@ -44,7 +44,7 @@ test('Settings > Voice with Kokoro: a tick, its voices, Heart first, choosing sa
   try {
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: STUB });
     await page.open(`http://127.0.0.1:${app.port}/settings.html`, { cookie: app.cookie, height: 1300 });
-    await page.until('!document.querySelector(".voice .read").hidden');
+    await page.until('!document.querySelector(".voice-set .read").hidden');
     assert.equal(await page.evaluate('document.querySelector(".part[data-part=read] dd").textContent'), 'Kokoro');
     assert.ok(await page.evaluate('!!document.querySelector(".part[data-part=read] .ok .i-tick")'), 'a tick');
     const opts = JSON.parse(await page.evaluate('JSON.stringify([...document.querySelectorAll("#voice option")].map(o => [o.parentNode.label, o.value, o.textContent]))'));
@@ -78,7 +78,7 @@ test('Settings > Voice without Kokoro: the command that sets it up, and no picke
     await page.until('!!document.querySelector(".part[data-part=read] .cmd")');
     assert.equal(await page.evaluate('document.querySelector(".part[data-part=read] .cmd").textContent'), 'npm start -- voice --read');
     assert.equal(await page.evaluate('document.querySelector(".part[data-part=read] .off").textContent'), 'Not set up');
-    assert.equal(await page.evaluate('document.querySelector(".voice .read").hidden'), true, 'no picker, no speed');
+    assert.equal(await page.evaluate('document.querySelector(".voice-set .read").hidden'), true, 'no picker, no speed');
     assert.equal(await page.evaluate('document.querySelectorAll("#voice option").length'), 0, 'no browser voices listed');
     assert.equal(await page.evaluate('!!document.querySelector(".hint.mac")'), false, 'no Mac system-voice tip');
   } finally { await page.close(); await app.close(); rmSync(s.dir, { recursive: true, force: true }); }

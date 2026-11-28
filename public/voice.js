@@ -284,7 +284,11 @@ export function dictation({ button, input, pill, status, refocus = () => {}, set
       pending--;
       const words = normalizeTranscript(r.text ?? '');
       if (words) { deliver(words); if (listening) armSilence(); }
-      if (r.noWhisper) { server = null; stop(); choose(); error(r.error); } // set up no longer: the mic goes
+      if (r.noWhisper) { // set up no longer: the mic goes, and the focus it may have had goes back to the box
+        const had = document.activeElement === button;
+        server = null; stop(); choose(); error(r.error);
+        if (had) input.focus({ preventScroll: true });
+      }
       else if (r.error) error(r.error);
       else settle();
     });

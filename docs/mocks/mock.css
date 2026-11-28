@@ -1946,39 +1946,39 @@ dialog.inspect .facts .note { grid-column: 1 / -1; color: var(--ink-2); font-siz
 .accent-pick:has(:checked) .tn .i { visibility: visible; }
 /* Settings > Voice: two parts, each a label and a tick or the command that sets it up; with Kokoro, its voice, sample and
    speed under them, on the same label column */
-.voice { --lab: 7.5rem; display: grid; gap: 1rem; }
-.voice [hidden] { display: none !important; }
-.voice .parts { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); align-items: center; gap: .25rem 1rem; margin: 0; }
-.voice .part { display: contents; }
-.voice dt, .voice label { font: 800 .9rem/1 var(--display); font-stretch: 112%; text-transform: uppercase; letter-spacing: .04em; }
-.voice dd { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; min-height: 2.75rem; margin: 0; line-height: 1.4; }
-.voice .ok { display: inline-flex; align-items: center; gap: .4rem; }
-.voice .ok .i { width: 1.05rem; height: 1.05rem; color: var(--c); }
-.voice .off { color: var(--ink-2); }
-.voice .cmd { padding: .3rem .55rem; background: var(--ground); border: 1px solid var(--line); border-radius: 4px; font: 400 .88rem/1.4 var(--mono); user-select: all; overflow-wrap: anywhere; }
-.voice .dim { color: var(--ink-2); }
-.voice .where { margin: -.4rem 0 0 calc(var(--lab) + 1rem); font-size: .92rem; line-height: 1.45; text-wrap: pretty; }
-.voice .where code { font: 400 .86rem var(--mono); overflow-wrap: anywhere; }
-.voice .read { display: grid; gap: .75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-.voice .voicerow, .voice .speedrow { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr) auto; align-items: center; gap: .5rem 1rem; }
-.voice .speedrow { grid-template-columns: var(--lab) auto; justify-content: start; }
-.voice select { min-width: 0; min-height: 2.75rem; padding: 0 .75rem; background: var(--ground); color: var(--ink); border: 1px solid var(--line-2); border-radius: 4px; font: inherit; }
-.voice select:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
-.voice select:disabled { opacity: .55; }
-.voice .speed { display: flex; align-items: center; gap: .5rem; }
-.voice .speed output { min-width: 3.5rem; text-align: center; font: 700 1rem var(--mono); font-variant-numeric: tabular-nums; }
-.voice .speed .btn:disabled { opacity: .45; cursor: default; }
-.voice .btn .i { width: 1rem; height: 1rem; }
-.voice .plain { text-decoration: underline var(--c) 2px; text-underline-offset: 3px; }
-.voice .missing, .voice .hint { margin: 0 0 0 calc(var(--lab) + 1rem); font-size: .92rem; line-height: 1.45; }
+.voice-set { --lab: 7.5rem; display: grid; gap: 1rem; }
+.voice-set [hidden] { display: none !important; }
+.voice-set .parts { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); align-items: center; gap: .25rem 1rem; margin: 0; }
+.voice-set .part { display: contents; }
+.voice-set dt, .voice-set label { font: 800 .9rem/1 var(--display); font-stretch: 112%; text-transform: uppercase; letter-spacing: .04em; }
+.voice-set dd { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; min-height: 2.75rem; margin: 0; line-height: 1.4; }
+.voice-set .ok { display: inline-flex; align-items: center; gap: .4rem; }
+.voice-set .ok .i { width: 1.05rem; height: 1.05rem; color: var(--c); }
+.voice-set .off { color: var(--ink-2); }
+.voice-set .cmd { padding: .3rem .55rem; background: var(--ground); border: 1px solid var(--line); border-radius: 4px; font: 400 .88rem/1.4 var(--mono); user-select: all; overflow-wrap: anywhere; }
+.voice-set .dim { color: var(--ink-2); }
+.voice-set .where { margin: -.4rem 0 0 calc(var(--lab) + 1rem); font-size: .92rem; line-height: 1.45; text-wrap: pretty; }
+.voice-set .where code { font: 400 .86rem var(--mono); overflow-wrap: anywhere; }
+.voice-set .read { display: grid; gap: .75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.voice-set .voicerow, .voice-set .speedrow { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr) auto; align-items: center; gap: .5rem 1rem; }
+.voice-set .speedrow { grid-template-columns: var(--lab) auto; justify-content: start; }
+.voice-set select { min-width: 0; min-height: 2.75rem; padding: 0 .75rem; background: var(--ground); color: var(--ink); border: 1px solid var(--line-2); border-radius: 4px; font: inherit; }
+.voice-set select:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.voice-set select:disabled { opacity: .55; }
+.voice-set .speed { display: flex; align-items: center; gap: .5rem; }
+.voice-set .speed output { min-width: 3.5rem; text-align: center; font: 700 1rem var(--mono); font-variant-numeric: tabular-nums; }
+.voice-set .speed .btn:disabled { opacity: .45; cursor: default; }
+.voice-set .btn .i { width: 1rem; height: 1rem; }
+.voice-set .plain { text-decoration: underline var(--c) 2px; text-underline-offset: 3px; }
+.voice-set .missing, .voice-set .hint { margin: 0 0 0 calc(var(--lab) + 1rem); font-size: .92rem; line-height: 1.45; }
 @media (max-width: 560px) {
-  .voice .parts, .voice .voicerow, .voice .speedrow { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
-  .voice .parts { row-gap: .35rem; }
-  .voice .part + .part dt { margin-top: .6rem; }
-  .voice dd { min-height: 0; }
-  .voice .voicerow .btn { justify-self: start; }
-  .voice .where, .voice .missing, .voice .hint { margin-left: 0; }
-  .voice .where { margin-top: 0; }
+  .voice-set .parts, .voice-set .voicerow, .voice-set .speedrow { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+  .voice-set .parts { row-gap: .35rem; }
+  .voice-set .part + .part dt { margin-top: .6rem; }
+  .voice-set dd { min-height: 0; }
+  .voice-set .voicerow .btn { justify-self: start; }
+  .voice-set .where, .voice-set .missing, .voice-set .hint { margin-left: 0; }
+  .voice-set .where { margin-top: 0; }
 }
 .ver .acts .send:disabled { opacity: .45; cursor: not-allowed; }
 .ver .acts .send:disabled:hover::before { filter: none; }
