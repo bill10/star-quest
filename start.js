@@ -8,6 +8,9 @@
 // `node start.js voice [--yes] [--mic | --read]` sets up voice on this computer: Home's mic (whisper.cpp, ffmpeg, a model) and Read aloud (Kokoro) (server/voice-setup.js).
 // `node start.js install [--dry-run] | uninstall | status | restart | logs [-f]` runs it as a login service
 // (server/service.js): a LaunchAgent on macOS, a systemd --user unit on Linux.
+// `start` and a bare run check what's required first (Claude Code signed in, git, Node) and stop when one is missing;
+// then, the first time in a terminal, they ask about the recommended setup, and `node start.js setup` asks again
+// (server/first-start.js).
 import { homedir } from 'os';
 import { join } from 'path';
 
@@ -38,6 +41,8 @@ Commands:
   logs [-f] [-n <n>]    The background one's log; -f follows
   update [--dry-run]    Update to the newest version, then restart it
   doctor                Check what Star Quest needs and say how to fix it
+  setup                 Ask again about the recommended setup: gh, Voice in,
+                        Read aloud, agent-browser, Google and remote access
   voice [--mic|--read]  Set up voice on this computer: dictation and Read aloud
   remote [--off]        Open Star Quest from your other devices over Tailscale
 
@@ -83,6 +88,25 @@ const service = await import('./server/service.js');
 const doctor = await import('./server/doctor.js');
 const serviceCtx = service.defaultCtx({ configDir, port });
 const probes = () => doctor.defaultProbes({ env, port, serviceCtx, service });
+// The recommended setup (server/first-start.js): asked once, the first time in a terminal; `setup` asks again.
+// Under the service it never asks; STAR_QUEST_SERVICE is read now, before the bare run takes it out of the environment.
+const first = await import('./server/first-start.js');
+const isService = first.underService(env);
+const interactive = !!(process.stdin.isTTY && process.stdout.isTTY) && !isService;
+const recommended = opts => first.recommended({ ...first.defaultCtx({ configDir, port, env }), service: isService }, opts);
+// The required checks (Node, git, Claude Code): the ✗ lines, or null when they pass
+const requiredMissing = async (p = probes()) => {
+  const missing = (await doctor.checks(p, { requiredOnly: true })).filter(c => !c.ok);
+  return missing.length ? doctor.format(missing) : null;
+};
+if (process.argv[2] === 'setup') {
+  if (process.argv[3]) { console.error(`Unknown option ${process.argv[3]}.\nUsage: ${cliCommand('setup')}`); process.exit(2); }
+  const missing = await requiredMissing();
+  if (missing) { console.error(`${missing}\n\nFix the ✗ lines first, then run ${cliCommand('setup')} again (${cliCommand('doctor')} checks everything).`); process.exit(1); }
+  const r = await recommended({ again: true });
+  if (r === 'listed') { console.error(`\nNothing was set up: run ${cliCommand('setup')} in a terminal to be asked.`); process.exit(1); }
+  process.exit(r === 'quit' ? 130 : 0);
+}
 if (process.argv[2] === 'doctor') process.exit(await doctor.main(process.argv.slice(3), { probes: probes() }));
 if (process.argv[2] === 'update') {
   const cli = await import('./server/update-cli.js');
@@ -92,10 +116,16 @@ if (process.argv[2] === 'update') {
 if (service.SERVICE_COMMANDS.includes(process.argv[2])) {
   // start (install): the required checks first, so no service is installed that can't work
   if (['start', 'install'].includes(process.argv[2]) && !process.argv.includes('--dry-run')) {
-    const list = await doctor.checks(probes(), { requiredOnly: true });
-    if (doctor.requiredFailed(list)) {
-      console.error(`${doctor.format(list.filter(c => !c.ok))}\n\nThe service wasn't installed: fix the ✗ lines, then run ${service.serviceCommand('start')} again (${cliCommand('doctor')} checks everything).`);
+    const missing = await requiredMissing();
+    if (missing) {
+      console.error(`${missing}\n\nThe service wasn't installed: fix the ✗ lines, then run ${service.serviceCommand('start')} again (${cliCommand('doctor')} checks everything).`);
       process.exit(1);
+    }
+    // Asked only when the service can be installed: not under npx, on a platform with no service, or with another
+    // program on the port, where service.main refuses (and a later start would otherwise ask nothing)
+    const live = interactive && serviceCtx.install !== 'npx' && service.serviceKind(serviceCtx.platform) ? await service.liveServer(serviceCtx) : null;
+    if (interactive && serviceCtx.install !== 'npx' && service.serviceKind(serviceCtx.platform) && !(live && !live.starQuest)) {
+      if (await recommended() === 'quit') process.exit(130);
     }
   }
   process.exit(await service.main(process.argv[2], process.argv.slice(3), serviceCtx));
@@ -104,18 +134,27 @@ if (process.argv[2]) {
   console.error(`Unknown command ${process.argv[2]}.\n\n${HELP}`);
   process.exit(2);
 }
-// A bare run: Node and git checked here (the server can't do its job without git); Home says what else is missing
+// A bare run: the required checks first, and it stops when one fails. Under the service it starts anyway (launchd or
+// systemd would only start it again, over and over; `start` checked before installing it) without waiting on Claude
+// Code's sign-in check, as before, and Home says what's missing. In a terminal the recommended setup is asked before the
+// server starts, unless the port is taken (it would only fail after); otherwise it's listed once the server listens.
 {
-  const p = probes();
-  const missing = (await doctor.checks({ ...p, claude: async () => null }, { requiredOnly: true })).filter(c => !c.ok);
-  if (missing.length) console.error(`${doctor.format(missing)}\n(Starting anyway; ${cliCommand('doctor')} checks everything.)`);
+  const missing = await requiredMissing(isService ? { ...probes(), claude: async () => null } : probes());
+  if (missing && !isService) {
+    console.error(`${missing}\n\nStar Quest didn't start: fix the ✗ lines, then run ${sq} again (${cliCommand('doctor')} checks everything).`);
+    process.exit(1);
+  }
+  if (missing) console.error(`${missing}\n(Starting anyway under the service; ${cliCommand('doctor')} checks everything.)`);
+  if (interactive && !(await service.liveServer(serviceCtx))) {
+    if (await recommended() === 'quit') process.exit(130);
+  }
 }
 
 const { startServer } = await import('./server/index.js');
 const off = /^(0|false|off|no)$/i.test(env.BILLION ?? '');
 // Set in the service's definition (server/service.js): launchd or systemd starts this server again when it stops,
 // so Settings' Update only stops it (server/update-run.js). Taken out, so no agent's own server inherits it.
-const underService = /^(launchd|systemd)$/.test(env.STAR_QUEST_SERVICE ?? '') ? env.STAR_QUEST_SERVICE : null;
+const underService = isService ? env.STAR_QUEST_SERVICE : null;
 delete env.STAR_QUEST_SERVICE;
 // Set by Settings' Update (server/update-run.js) when it restarts Star Quest: the same token, so the open pages
 // keep their cookie, and the commit it came from. Taken out of the environment, so no agent inherits the token.
@@ -151,6 +190,8 @@ try {
 }
 console.log(`Star Quest: ${app.url}${off ? ' (Vega off)' : ''}`);
 if (app.remote) console.log(`Remote (Tailscale): ${app.remote}/`);
+// No terminal, or the service: what isn't set up yet, listed once, without holding up the server
+if (!interactive) recommended().catch(() => {});
 const stop = () => app.close().then(() => process.exit(0));
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

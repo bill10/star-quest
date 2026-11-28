@@ -108,8 +108,10 @@ test('start.js: an older Node and a taken port each end in one plain sentence', 
   const dir = mkdtempSync(join(tmpdir(), 'star-quest-start-'));
   const held = createServer().listen(0, '127.0.0.1');
   await new Promise(r => held.once('listening', r));
+  // A signed-in claude of its own: the bare run's required checks pass on any machine, and only the port is tested
+  const claude = fakeClaude({ loggedIn: true, authMethod: 'claude.ai' });
   try {
-    const env = { ...process.env, STAR_QUEST_DIR: dir, BILLION: '0', PORT: String(held.address().port) };
+    const env = { ...process.env, STAR_QUEST_DIR: dir, BILLION: '0', PORT: String(held.address().port), PATH: `${claude}:${process.env.PATH}` };
     const old = spawnSync(process.execPath, ['--import', 'data:text/javascript,Object.defineProperty(process.versions,"node",{value:"22.12.0"})', START], { env, encoding: 'utf8', timeout: 20_000 });
     assert.equal(old.status, 1);
     assert.match(old.stderr.trim(), /^Star Quest needs Node\.js 22\.13 or later, and this is v[\d.]+\. Install a newer Node \(https:\/\/nodejs\.org\), then start Star Quest again\.$/);
@@ -118,7 +120,7 @@ test('start.js: an older Node and a taken port each end in one plain sentence', 
     const lines = taken.stderr.trim().split('\n');
     assert.equal(lines.length, 1, taken.stderr);
     assert.match(lines[0], new RegExp(`^Port ${held.address().port} is already in use: Star Quest may already be running`));
-  } finally { held.close(); rmSync(dir, { recursive: true, force: true }); }
+  } finally { held.close(); rmSync(dir, { recursive: true, force: true }); rmSync(claude, { recursive: true, force: true }); }
 });
 
 // Value: protects=the Backpack saying how to get Claude Code and gh, not "Renew with Vega" for a missing claude; fails_when=a missing claude or gh reads only "Missing" or "gh has no account"; why_new=new wording; seam=readKeys with a scripted run; no_claim=the page's rendering
