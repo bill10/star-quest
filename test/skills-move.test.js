@@ -51,6 +51,12 @@ test('a move: written by name, everything else kept; a bad id and an unknown ski
     assert.ok(!moveSkill({ configDir: dir, book: book(), skill: 'release-notes', family: 'other' }).error);
     assert.equal(familyIn(book(), 'release-notes'), 'other');
 
+    // Already in that family: nothing written (a family from its source stays the source's)
+    const kept = readFileSync(file, 'utf8');
+    assert.deepEqual(moveSkill({ configDir: dir, book: book(), skill: 'copywriting', family: 'marketing' }), { family: 'marketing', created: false });
+    assert.equal(readFileSync(file, 'utf8'), kept, 'no write for a skill already there');
+    assert.ok(!('copywriting' in JSON.parse(kept).skills));
+
     const before = readFileSync(file, 'utf8');
     for (const family of ['Writing', '../etc', 'no such family', '', null, 7, 'nope-not-here'])
       assert.match(moveSkill({ configDir: dir, book: book(), skill: 'proofread', family }).error ?? '', /no family by that id/, `refused: ${family}`);
@@ -69,7 +75,8 @@ test('a move: written by name, everything else kept; a bad id and an unknown ski
     // A name that comes to an existing id joins that family and never rewrites it
     assert.deepEqual(moveSkill({ configDir: dir, book: book(), skill: 'release-notes', newName: 'GARDEN' }), { family: 'garden', created: false });
     assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).families.garden, USERS_MAP.families.garden);
-    assert.match(moveSkill({ configDir: dir, book: book(), skill: 'proofread', newName: '!!!' }).error, /letter or a digit/);
+    assert.match(moveSkill({ configDir: dir, book: book(), skill: 'proofread', newName: '!!!' }).error, /letter a–z or a digit/);
+    assert.match(moveSkill({ configDir: dir, book: book(), skill: 'proofread', newName: 'Финансы' }).error, /letter a–z or a digit/);
     assert.match(moveSkill({ configDir: dir, book: book(), skill: 'proofread', newName: '   ' }).error, /name/);
     assert.match(moveSkill({ configDir: dir, book: book(), skill: 'proofread', newName: 'x'.repeat(41) }).error, /up to 40/);
 
@@ -103,6 +110,10 @@ test('seeding never undoes a move: a skill the default files elsewhere stays whe
     }
     assert.equal(JSON.parse(readFileSync(file, 'utf8')).skills['release-notes'], 'engineering', 'reading never writes the file back');
     assert.ok(!('regions' in JSON.parse(readFileSync(file, 'utf8'))));
+    // Other's old line, as the default used to seed it, reads as the new one; one the user wrote stays
+    const other = about => { const m = JSON.parse(readFileSync(file, 'utf8')); m.families.other.about = about; writeFileSync(file, JSON.stringify(m)); moveSkill({ configDir: dir, book: book(), skill: 'proofread', family: 'other' }); return book().find(f => f.id === 'other')?.about; };
+    assert.match(other('Skills no family takes yet. Name one under "skills" in skill-families.json to file it.'), /from its plate on the Skills page/);
+    assert.equal(other('My strays.'), 'My strays.');
   } finally { h.cleanup(); rmSync(dir, { recursive: true, force: true }); }
 });
 

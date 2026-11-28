@@ -81,6 +81,8 @@ const LATER_REGIONS = ['money']; // regions the default gained after copies were
 const EARLIER_REGION_NAMES = { money: ['Home and money'], write: ['Writing and docs'] };
 // The same for a package's name, where a copy keeps one (the Finance package is Finnamon now; its region is Finance)
 const EARLIER_PACKAGE_NAMES = { finance: ['Finance'] };
+// Other's line as the default map used to say it, before a skill could be moved from the page: a copy still saying it takes the new one
+const EARLIER_OTHER_ABOUT = ['Skills no family takes yet. Name one under "skills" in skill-families.json to file it.'];
 const same = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
 // A copy's regions, with those the default gained since (LATER_REGIONS) added at the end, the unmoved ones moved along
 // and the unrenamed ones renamed
@@ -177,7 +179,7 @@ export function scanSkills({ configDir, home = homedir(), claudeDir, repos = [] 
       id,
       name: typeof f.name === 'string' ? f.name : id === OTHER ? 'Other' : id.replace(/^./, c => c.toUpperCase()),
       sigil: typeof f.sigil === 'string' && /^[a-z]+$/.test(f.sigil) ? f.sigil : 'scroll',
-      about: typeof f.about === 'string' ? f.about : id === OTHER ? 'Skills no family takes yet. Move one into a family from its plate on the Skills page.' : '',
+      about: typeof f.about === 'string' && !(id === OTHER && EARLIER_OTHER_ABOUT.includes(f.about)) ? f.about : id === OTHER ? 'Skills no family takes yet. Move one into a family from its plate on the Skills page.' : '',
       lead: Array.isArray(f.lead) ? f.lead.filter(n => typeof n === 'string') : [],
       skills: skills.sort((a, b) => a.name.localeCompare(b.name)),
     };
@@ -259,13 +261,15 @@ export function moveSkill({ configDir, book, skill, family, newName }) {
     if (!name) return { error: 'Give the new family a name.' };
     if (name.length > MAX_FAMILY_NAME) return { error: `A family’s name can be up to ${MAX_FAMILY_NAME} characters.` };
     id = familyId(name);
-    if (!FAMILY_NAME.test(id)) return { error: 'A family’s name needs a letter or a digit in it.' };
+    if (!FAMILY_NAME.test(id)) return { error: 'A family’s name needs a letter a–z or a digit in it, for its id.' };
     if (!Object.hasOwn(families, id) && id !== OTHER) { families[id] = { name, sigil: NEW_SIGIL, about: '' }; created = true; }
   } else {
     id = family;
     const known = id === OTHER || Object.hasOwn(families, id) || book.some(f => f.id === id);
     if (typeof id !== 'string' || !FAMILY_NAME.test(id) || !known) return { error: 'There’s no family by that id. Pick one from the list, or make a new one.' };
   }
+  // Already there (by name, or by where it came from) and no family made: nothing written, so a source's family stays the source's
+  if (!created && book.find(f => f.skills.some(s => s.name === skill))?.id === id) return { family: id, created: false };
   raw.skills = { ...(obj(raw.skills) ?? {}), [skill]: id };
   if (created) raw.families = families;
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;

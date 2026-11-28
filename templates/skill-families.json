@@ -124,7 +124,7 @@
     "other": {
       "name": "Other",
       "sigil": "box",
-      "about": "Skills no family takes yet. Name one under \"skills\" in skill-families.json to file it."
+      "about": "Skills no family takes yet. Move one into a family from its plate on the Skills page."
     }
   },
   "regions": [

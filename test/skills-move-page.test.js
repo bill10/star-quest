@@ -53,6 +53,16 @@ test('Move to…: a skill out of Other by keyboard, a new family, Esc closing on
     assert.equal(await focused(), 'btn plain move');
     assert.equal(await page.evaluate('location.pathname'), '/skills.html');
 
+    // A second click on Move to… closes the list (a real mouse: the list's light dismiss runs first)
+    const at = await page.evaluate('(() => { const b = document.querySelector(".btn.move").getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()');
+    const mouse = async () => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x: at[0], y: at[1], button: 'left', clickCount: 1 }); };
+    await mouse();
+    await page.until('document.getElementById("move-list").matches(":popover-open")');
+    await mouse();
+    await new Promise(r => setTimeout(r, 150));
+    assert.equal(await listOpen(), false, 'the second click closes it');
+    await $('.btn.move', '.focus()');
+
     // Into Writing by the arrows and Enter
     await page.key('Enter');
     await page.until('document.getElementById("move-list").matches(":popover-open")');
@@ -79,6 +89,14 @@ test('Move to…: a skill out of Other by keyboard, a new family, Esc closing on
     await page.key('Escape');
     assert.equal(await listOpen(), false);
     assert.equal(await $('#plate', '.matches(":popover-open")'), true);
+    // Tab out of the New family form closes the list
+    await page.key('Enter'); await page.until('document.getElementById("move-list").matches(":popover-open")');
+    await page.key('End'); await page.key('Enter');
+    await page.until('document.activeElement?.id === "move-name"');
+    for (let i = 0; i < 3; i++) await page.key('Tab');
+    await new Promise(r => setTimeout(r, 50));
+    assert.equal(await listOpen(), false, 'Tab out of the form closes the list');
+    await $('.btn.move', '.focus()');
     await page.key('Enter'); await page.until('document.getElementById("move-list").matches(":popover-open")');
     await page.key('End'); await page.key('Enter');
     await page.until('document.activeElement?.id === "move-name"');

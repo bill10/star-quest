@@ -13,16 +13,23 @@ const POLL_MS = 600;
 const engine = connect();
 engine.on(badges); // the menu's counts
 // Another page moved a skill (skills-state): read the chart again, unless something here is mid-way
-let seenBook = null;
-engine.on(st => {
-  if (st.skills === seenBook) return;
-  seenBook = st.skills;
-  if (!st.skills || !document.body.hasAttribute('data-ready') || busy() || confirming || moveOpen()) return;
+// (or the list or a confirm is open: then once it closes, and a reply that lands while one is open waits too)
+let seenBook = null, stale = false;
+const midway = () => !document.body.hasAttribute('data-ready') || busy() || confirming || moveOpen();
+function refresh() {
+  if (!stale || midway()) return;
+  stale = false;
   api('/api/skills').then(data => {
+    if (midway()) { stale = true; return; }
     const shown = plateFor?.pkg ? plateFor.family : undefined;
     apply(data);
     if (plateFor?.pkg && plateFor.family !== shown) fill(); // the skill on the plate was moved there
-  }, () => {});
+  }, () => { stale = true; });
+}
+engine.on(st => {
+  if (st.skills === seenBook) return;
+  seenBook = st.skills;
+  if (st.skills) { stale = true; refresh(); }
 });
 
 // ---------- state ----------
@@ -474,7 +481,10 @@ function familyFact(t) {
   const b = el('button', 'btn plain move', 'Move to…');
   b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-controls', 'move-list'); b.setAttribute('aria-expanded', 'false');
   b.setAttribute('aria-label', `Move ${short(t.name)} to another family`);
-  b.addEventListener('click', () => (moveOpen() ? closeMove(true) : openMove(b)));
+  // A click on the button while the list is open closes it: the list's light dismiss has already shut it by the click, so ask on pointerdown
+  let wasOpen = false;
+  b.addEventListener('pointerdown', () => { wasOpen = moveOpen(); });
+  b.addEventListener('click', () => { const open = wasOpen || moveOpen(); wasOpen = false; if (open) closeMove(true); else openMove(b); });
   v.append(name, b);
   d.append(el('dt', null, 'Family'), v);
   return d;
@@ -511,22 +521,30 @@ function closeMove(refocus) {
   moveBtn = null;
   b?.setAttribute('aria-expanded', 'false');
   if (refocus && b?.isConnected) b.focus({ preventScroll: true });
+  setTimeout(refresh); // a move another page made while the list was open
 }
-moveList.addEventListener('toggle', e => { if (e.newState === 'closed' && moveBtn) { moveBtn.setAttribute('aria-expanded', 'false'); moveBtn = null; } }); // a click outside
+moveList.addEventListener('toggle', e => { if (e.newState === 'closed') { if (moveBtn) { moveBtn.setAttribute('aria-expanded', 'false'); moveBtn = null; } setTimeout(refresh); } }); // a click outside
+moveList.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (moveOpen() && a && a !== document.body && !moveList.contains(a)) closeMove(false); })); // Tab out of New family (a click outside is light dismiss's)
 addEventListener('resize', placeMove);
 async function move(body) {
   const t = plateFor;
   if (!t?.family) return;
-  const was = t.family;
+  const was = t.family, key = t.key;
   closeMove(false);
+  if (body.family === was) { fill(`Already in ${famOf(was).name}.`); facts.querySelector('.move')?.focus({ preventScroll: true }); return; } // nothing to write
+  let line;
   try {
     apply(await api('/api/skills/move', { skill: t.name, ...body }));
     const s = plateFor;
-    if (!s?.pkg) return;
+    if (s?.key !== key) return; // the plate moved on while it saved: the star itself shows where it went
     const f = famOf(s.family);
-    fill(s.family === was ? `Already in ${f.name}.` : `Moved to ${f.name}.`);
+    line = s.family === was ? `Already in ${f.name}.` : `Moved to ${f.name}.`;
     s.el.classList.remove('just'); void s.el.offsetWidth; s.el.classList.add('just');
-  } catch (err) { fill(err.message); }
+  } catch (err) {
+    if (plateFor?.key !== key) return; // closed or on another skill: say nothing there
+    line = err.message;
+  }
+  fill(line);
   facts.querySelector('.move')?.focus({ preventScroll: true });
 }
 picks.addEventListener('click', e => {
@@ -604,6 +622,7 @@ async function api(path, body) {
 }
 // A fresh chart in: rebuild, keeping what's open and what the plate shows (by id), and the focus
 function apply(data) {
+  stale = false; // a fresh chart: nothing waiting
   const openId = openPkg?.id, plateKey = plateFor ? (plateFor.pkg ? plateFor.key : plateFor.id) : null;
   const focused = document.activeElement?.closest?.('.star');
   const focusKey = focused?.dataset.skill ?? focused?.dataset.pkg;
@@ -733,7 +752,7 @@ function keepChoice() {
   q('[data-yes]').textContent = keepData() ? `Uninstall ${p.name}` : disconnectPlaid() ? 'Disconnect, uninstall and delete' : 'Uninstall and delete the data';
 }
 q('.keep-data').addEventListener('change', keepChoice);
-q('[data-no]').addEventListener('click', () => { fill(); place(); alt.focus({ preventScroll: true }); });
+q('[data-no]').addEventListener('click', () => { fill(); place(); alt.focus({ preventScroll: true }); refresh(); });
 q('[data-yes]').addEventListener('click', async () => {
   const p = plateFor;
   if (!p || busy()) return;
