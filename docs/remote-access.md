@@ -1,9 +1,9 @@
 # Remote access over Tailscale
 
-Open Star Quest from your phone or another computer over [Tailscale](https://tailscale.com/download): your tailnet only, never the internet. With Tailscale installed and logged in on the computer running Star Quest and on the other device (same tailnet), run this in Star Quest's folder:
+Open Star Quest from your phone or another computer over [Tailscale](https://tailscale.com/download): your tailnet only, never the internet. With Tailscale installed and logged in on the computer running Star Quest and on the other device (same tailnet), run:
 
 ```sh
-npm start -- remote          # or: node start.js remote
+star-quest remote            # in a clone: npm start -- remote
 ```
 
 It:
@@ -16,7 +16,7 @@ It:
 
 The sign-in link stays good across restarts and Updates, so a phone signs in once (its cookie lasts 400 days). Keep it to yourself: anyone on your tailnet with it gets in. **Settings → Remote access** shows the address, and on the computer running Star Quest the sign-in link with a Copy button; when it is off, the command to turn it on.
 
-`npm start -- remote --off` stops serving Star Quest's port, removes `allowedOrigins` and deletes the token, which signs every remote device out.
+`star-quest remote --off` stops serving Star Quest's port, removes `allowedOrigins` and deletes the token, which signs every remote device out.
 
 ## Security model
 

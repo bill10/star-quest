@@ -4,7 +4,7 @@ Star Quest is a standalone app with its own backend. It has no dependency on Age
 
 ## One process
 
-`npm start` runs `start.js`, which starts `server/index.js`: an Express app and a WebSocket server on one HTTP server, with Vega running under it in a pty.
+`star-quest` (the npm package's `bin`) and `npm start` (in a clone) both run `start.js`, which answers `--version` and `--help`, takes `--port`, and starts `server/index.js`: an Express app and a WebSocket server on one HTTP server, with Vega running under it in a pty.
 
 | Piece | File | What it does |
 | --- | --- | --- |
@@ -280,7 +280,11 @@ The page asks again whenever `quests-state` changes (a quest posted, moved or cl
 
 `public/settings.html` and `settings.js`: the gear at the right end of the game menu (S). One plate per section, the Version section first; the page leaves room for more. `version(state)` in `public/billion.js` shapes it.
 
-**The version.** Star Quest runs from a git checkout (e.g. `~/star-quest`, `npm start`), not an npm package, so `server/update.js` reads the checkout `server/` sits in (`root`), local git with hooks and fsmonitor off, as `server/quests.js` does:
+**Which install.** `server/install.js` (`installKind`, as Agent 007's) says how this copy was installed, and Update follows it: a **checkout** (a `.git` folder or a worktree's `.git` file at the root, run with `npm start`) pulls with git, as below; an **npm** install (`npm i -g star-quest`, run as `star-quest`, the package's `bin` pointing at `start.js`) updates with npm; **npx** (`npx star-quest`, from npm's `_npx` cache) has nothing to install, since npx runs the newest on its next start. The same kind picks the commands Star Quest prints (`cliCommand`: `npm start -- voice`, `star-quest voice`, `npx star-quest voice`).
+
+**An npm install's version.** package.json's version, and the registry's document for `star-quest` (`fetchPackument`: `dist-tags.latest`, the versions and their dates; npm's `npm_config_registry` wins, since that's where `npm install -g` looks too), asked as often as `origin/main` is fetched. *N updates available* counts the releases between the two (prereleases never), What's new lists them, and Settings says, before Update, the command it runs: `npm install -g star-quest@<latest> --prefer-online`. Blocked: started with npx (it says to run `npx star-quest@latest`), or a copy outside `npm root -g` (a local install that `-g` wouldn't replace; npm prints a UUID-shaped path segment as `***`, which counts as any one segment). The child (`update-run.js`, job `kind: 'npm'`) runs that command from the config dir, since npm replaces the package's own folder, checks the new package.json says the version it asked for, then stops and restarts the server as steps 3 and 4 below; a failure before that leaves the server up, as a failed pull does. "Updated from 0.1.0." follows. Under the login service, the service's `WorkingDirectory` is the config dir for the same reason.
+
+**The version.** In a checkout (e.g. `~/star-quest`, `npm start`), `server/update.js` reads the checkout `server/` sits in (`root`), local git with hooks and fsmonitor off, as `server/quests.js` does:
 
 - **Running:** `HEAD`'s short sha and commit date: "Star Quest 66bc559 · 15 Nov 2026".
 - **Latest:** `origin/main`, after `git fetch origin main`. The fetch is cached 10 minutes; Check for updates (`update-read` with `fresh`) fetches again, at most every 10 s. A failed fetch keeps the last `origin/main` and says why ("Could not check origin: …").

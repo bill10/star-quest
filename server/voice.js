@@ -10,8 +10,9 @@ import { accessSync, constants, existsSync, statSync } from 'fs';
 import { mkdtemp, writeFile, rm } from 'fs/promises';
 import { tmpdir } from 'os';
 import { delimiter, join, resolve } from 'path';
+import { cliCommand } from './install.js';
 
-export const SETUP_COMMAND = 'npm start -- voice';
+export const SETUP_COMMAND = cliCommand('voice');
 export const WHISPER_NAMES = ['whisper-cli', 'whisper-cpp'];
 // The models `npm start -- voice` offers, the first the default; the first one present in models/ is used
 export const MODELS = [

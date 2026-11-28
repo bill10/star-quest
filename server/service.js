@@ -21,6 +21,7 @@ import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync,
 import { homedir, userInfo } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { cliCommand, installKind } from './install.js';
 
 export const LABEL = 'com.star-quest.server';
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, '');
@@ -68,11 +69,13 @@ export function stableNode(execPath, path, real = p => { try { return realpathSy
 
 // { args, env, cwd, log, label, background }: what either file says
 // background: launchd's per-user Background session (user/<uid>) instead of the login one (gui/<uid>); see launchdDomain
-export function serviceDefinition({ kind, execPath, startJs = START_JS, root = ROOT, path, home, configDir, launchEnv = {}, label = LABEL, background = false }) {
+// install: how this copy was installed (server/install.js), 'checkout' or 'npm'
+export function serviceDefinition({ kind, execPath, startJs = START_JS, root = ROOT, path, home, configDir, launchEnv = {}, label = LABEL, background = false, install = 'checkout' }) {
   const log = logPath(configDir);
   const env = { PATH: path, HOME: home, STAR_QUEST_SERVICE: kind };
   for (const key of CARRIED) if (launchEnv[key]) env[key] = launchEnv[key];
-  return { args: [execPath, startJs], env, cwd: root, log, label, background };
+  // A clone runs in its folder; an npm install in the config dir, since npm replaces the package's folder on an update
+  return { args: [execPath, startJs], env, cwd: install === 'checkout' ? root : configDir, log, label, background };
 }
 
 // gui/<uid>, the login session, by default: it shares the login keychain, where Claude Code and gh keep their sign-ins.
@@ -250,7 +253,7 @@ export async function liveServer(ctx) {
   const ps = await ctx.run('ps', ['-o', 'etime=', '-o', 'command=', '-p', String(pid)], { timeout: 10_000 });
   const m = /^\s*(\S+)\s+(.*)$/.exec(ps.stdout.trim()) || [];
   const command = (m[2] || '').trim();
-  return { pid, command, uptime: parseEtime(m[1]), starQuest: /\bnode\b.*\bstart\.js\b/.test(command) };
+  return { pid, command, uptime: parseEtime(m[1]), starQuest: /\bnode\b.*(\bstart\.js\b|\bbin\/star-quest\b)/.test(command) };
 }
 
 // The link a service-started server printed last (start.js's "Star Quest: <url>"): its token is per start
@@ -286,7 +289,7 @@ async function waitForServer(ctx, notPid = null, timeoutMs = 30_000) {
 async function install(ctx, { dryRun = false } = {}) {
   const kind = serviceKind(ctx.platform);
   if (!kind) {
-    ctx.err(`Running Star Quest as a service isn't supported on ${ctx.platform}. Run it in a terminal instead: npm start`);
+    ctx.err(`Running Star Quest as a service isn't supported on ${ctx.platform}. Run it in a terminal instead: ${cliCommand()}`);
     return 1;
   }
   const file = serviceFilePath(kind, ctx.home, ctx.label);
@@ -310,7 +313,7 @@ async function install(ctx, { dryRun = false } = {}) {
   if (!loginPath) ctx.err(`! Couldn't read your login shell's PATH (${ctx.env.SHELL || '/bin/sh'}); using this terminal's.`);
   const node = stableNode(ctx.execPath, loginPath || ctx.env.PATH, ctx.realpath);
   const def = serviceDefinition({
-    kind, execPath: node, startJs: ctx.startJs, root: ctx.root, path: mergePath(node, loginPath || ctx.env.PATH),
+    kind, install: ctx.install, execPath: node, startJs: ctx.startJs, root: ctx.root, path: mergePath(node, loginPath || ctx.env.PATH),
     home: ctx.home, configDir: ctx.configDir, launchEnv: ctx.env, label: ctx.label, background: launchdDomainOf(ctx).startsWith('user/'),
   });
   const text = kind === 'launchd' ? plist(def) : systemdUnit(def);
@@ -390,8 +393,8 @@ async function restart(ctx) {
   const live = await liveServer(ctx);
   if (!file || !existsSync(file)) {
     ctx.err(live?.starQuest
-      ? `Star Quest runs in a terminal (pid ${live.pid}), not as a service. Restart it there (Ctrl-C, then npm start), or install the service with ${ctx.cmd('install')}.`
-      : `Star Quest isn't installed as a service; start it with npm start, or install it with ${ctx.cmd('install')}.`);
+      ? `Star Quest runs in a terminal (pid ${live.pid}), not as a service. Restart it there (Ctrl-C, then ${cliCommand()}), or install the service with ${ctx.cmd('install')}.`
+      : `Star Quest isn't installed as a service; start it with ${cliCommand()}, or install it with ${ctx.cmd('install')}.`);
     return 1;
   }
   const old = live?.starQuest ? live.pid : null;
@@ -460,18 +463,18 @@ function run(cmd, args, { timeout, cwd, env } = {}) {
 export function defaultCtx({ configDir, port, env = process.env }) {
   return {
     run, platform: process.platform, home: homedir(), uid: process.getuid?.() ?? 0, user: env.USER || userInfo().username,
-    env, execPath: process.execPath, root: ROOT, startJs: START_JS, configDir, port, label: env.STAR_QUEST_LABEL || LABEL,
+    env, execPath: process.execPath, root: ROOT, startJs: START_JS, install: installKind({ root: ROOT, env }), configDir, port, label: env.STAR_QUEST_LABEL || LABEL,
     kill: (pid, sig) => process.kill(pid, sig),
     alive: pid => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } },
     sleep: ms => new Promise(r => setTimeout(r, ms)), now: Date.now,
     log: s => console.log(s), err: s => console.error(s), write: s => process.stdout.write(s),
-    cmd: sub => `npm start -- ${sub}`,
+    cmd: sub => cliCommand(sub),
   };
 }
 
 export async function main(name, argv, ctx) {
   const opts = parseOptions(argv);
-  if (opts.error) { ctx.err(`${opts.error}\nUsage: npm start -- install [--dry-run] | uninstall | status | restart | logs [-f] [-n <lines>]`); return 2; }
+  if (opts.error) { ctx.err(`${opts.error}\nUsage: ${cliCommand('install')} [--dry-run] | uninstall | status | restart | logs [-f] [-n <lines>]`); return 2; }
   return COMMANDS[name](ctx, opts);
 }
 

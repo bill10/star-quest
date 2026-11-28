@@ -13,7 +13,7 @@ Star Quest runs Vega, an always-on [Claude Code](https://claude.com/claude-code)
 ## What you need
 
 - **macOS or Linux.** Windows isn't supported yet.
-- **Node.js 22.13 or later** (`node -v`; [nodejs.org](https://nodejs.org)). On an older Node, `npm install` and `npm start` stop and say so.
+- **Node.js 22.13 or later** (`node -v`; [nodejs.org](https://nodejs.org)). On an older Node, Star Quest stops and says so.
 - **Git.**
 - **Claude Code (`claude`) on your PATH and signed in**: install it from [claude.com/claude-code](https://claude.com/claude-code), run `claude` once and sign in. Without it Star Quest still starts, and Home tells you what's missing.
 - **Recommended: the GitHub CLI (`gh`), signed in** ([cli.github.com](https://cli.github.com)), for quests that end in a pull request.
@@ -22,14 +22,33 @@ Star Quest runs Vega, an always-on [Claude Code](https://claude.com/claude-code)
 ## Quick start
 
 ```sh
-git clone https://github.com/bill10/star-quest.git && cd star-quest
-npm install
-npm start          # prints the link to open: Star Quest: http://localhost:7077/?t=<token>
+npx star-quest     # prints the link to open: Star Quest: http://localhost:7077/?t=<token>
 ```
 
-Open the link it prints; Ctrl-C stops it. Vega introduces itself and sets up with you, one question at a time ([what it asks](docs/configuration.md#the-first-start)). Port taken? `PORT=7078 npm start`.
+Open the link it prints; Ctrl-C stops it. Vega introduces itself and sets up with you, one question at a time ([what it asks](docs/configuration.md#the-first-start)). Port taken? `npx star-quest --port 7078`.
 
-**Just looking?** `npm run demo` serves Star Quest with a scripted Vega and made-up quests, repos and keys. It uses no Claude at all.
+To keep it installed (and to update it from Settings), install it once and run it from any folder:
+
+```sh
+npm install -g star-quest
+star-quest         # star-quest --help lists the rest: install (start at login), status, voice, remote
+```
+
+Everything Star Quest keeps is in `~/.star-quest`, whichever way you start it, so switching from `npx` to an install (or to a clone) keeps your Vega, quests and settings. npm 11 may list packages whose install scripts it skipped (node-pty, sharp, onnxruntime-node, protobufjs): Star Quest doesn't need them, since node-pty ships ready-built for macOS and Linux.
+
+**Updating.** Settings > Update says what it will run and then runs it: `npm install -g star-quest@<latest>` for an install, `git pull` for a clone. Started with `npx`, nothing needs installing: `npx star-quest@latest` runs the newest.
+
+### From source
+
+```sh
+git clone https://github.com/bill10/star-quest.git && cd star-quest
+npm install
+npm start          # the same server; npm start -- --help for the commands
+```
+
+`PORT=7078 npm start` picks another port. A clone is what you want to change Star Quest itself ([contributing](CONTRIBUTING.md)) or to run its tests.
+
+**Just looking?** In a clone, `npm run demo` serves Star Quest with a scripted Vega and made-up quests, repos and keys. It uses no Claude at all.
 
 ## Safety: read this first
 
@@ -65,7 +84,7 @@ Open the link it prints; Ctrl-C stops it. Vega introduces itself and sets up wit
 
 ## How it works
 
-`npm start` runs one Node process: an Express and WebSocket server, the pages (plain HTML, CSS and ES modules, no build step), and Vega, a long-running Claude Code session in a pseudo-terminal. Vega gets its tools (post a quest, ask you a question, post a note, accept a finished quest) from Star Quest's own MCP server, and Claude Code hooks hand each of its turns back to the page. A heartbeat wakes it to check on its quests.
+`star-quest` (or `npm start` in a clone) runs one Node process: an Express and WebSocket server, the pages (plain HTML, CSS and ES modules, no build step), and Vega, a long-running Claude Code session in a pseudo-terminal. Vega gets its tools (post a quest, ask you a question, post a note, accept a finished quest) from Star Quest's own MCP server, and Claude Code hooks hand each of its turns back to the page. A heartbeat wakes it to check on its quests.
 
 Each quest a worker takes is a new Claude Code session in a fresh git worktree of the repo, with a worker-only MCP token that can report a step, hand over a file and finish with a pull request. Everything Star Quest keeps (the chat, the quest log, Vega's notes, worktrees) is in `~/.star-quest`. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the whole picture. Star Quest grew out of [Agent 007](https://github.com/bill10/agent-007).
 
@@ -73,7 +92,7 @@ Each quest a worker takes is a new Claude Code session in a fresh git worktree o
 
 **What does it cost?** Star Quest is free and MIT-licensed. Vega and the workers use your Claude Code plan's usage like any Claude Code session; an always-on Vega plus workers can use a lot of it. `BILLION_MODEL=haiku` makes Vega cheaper ([configuration](docs/configuration.md)).
 
-**Is my data private?** Star Quest has no account, server or telemetry of its own: everything it keeps stays in `~/.star-quest` on your computer. What leaves it is what you'd expect from the tools it drives: Claude Code sends what Vega and the workers read and write to Anthropic, as any Claude Code session does; `git` and `gh` talk to your Git host; the pages load their fonts from Google Fonts; and only if you use them: model downloads from Hugging Face, the browser's own dictation (Chrome sends audio to Google, Safari to Apple), Plaid or SimpleFIN for money, Tailscale for remote access, and `git pull` for Update.
+**Is my data private?** Star Quest has no account, server or telemetry of its own: everything it keeps stays in `~/.star-quest` on your computer. What leaves it is what you'd expect from the tools it drives: Claude Code sends what Vega and the workers read and write to Anthropic, as any Claude Code session does; `git` and `gh` talk to your Git host; the pages load their fonts from Google Fonts; and only if you use them: model downloads from Hugging Face, the browser's own dictation (Chrome sends audio to Google, Safari to Apple), Plaid or SimpleFIN for money, Tailscale for remote access, and the npm registry (or `git pull` in a clone) for Update.
 
 **Windows?** Not yet.
 

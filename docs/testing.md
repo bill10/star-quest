@@ -11,7 +11,7 @@ Every test runs Star Quest's real server against a scripted Vega (`test/fake-bil
 
 ## Install scripts and npm audit
 
-npm 11.20 and later skip a dependency's install scripts unless `package.json`'s `allowScripts` covers it. Star Quest's `allowScripts`:
+npm 11.20 and later skip a dependency's install scripts unless `package.json`'s `allowScripts` covers it. That field counts only in the project being installed, so it applies to a clone's `npm install`. For `npm install -g star-quest` or `npx star-quest`, npm skips all four packages' scripts and lists them in a warning. That's fine, since none is needed on macOS or Linux: node-pty loads its prebuilt binary (`prebuilds/<platform>-<arch>`, with `spawn-helper` already executable in the tarball) without its install script. This was checked with `npm pack`, a global install into a scratch prefix, Vega's terminal starting, and Settings' Update from 0.1.0 to 0.2.0 through a stand-in registry. Star Quest's `allowScripts`:
 
 | Package | Scripts | Why |
 | --- | --- | --- |
