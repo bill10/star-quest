@@ -55,6 +55,17 @@ test('sinceContinue: what came before our own continue is answered', () => {
   assert.equal(classify(sinceContinue([after, '  ⎿  API Error: 529 overloaded'].join('\n'))).kind, 'transient');
 });
 
+test('resetAt around midnight: a time gone by is the next day\'s, across a month and a year', () => {
+  const at = (...a) => new Date(...a).getTime();
+  assert.equal(resetAt('resets 11:30pm', at(2026, 10, 15, 23, 29)), at(2026, 10, 15, 23, 30));
+  assert.equal(resetAt('resets 11:30pm', at(2026, 10, 15, 23, 45)), at(2026, 10, 16, 23, 30));
+  assert.equal(resetAt('resets 12am', at(2026, 10, 15, 23, 59)), at(2026, 10, 16, 0, 0));
+  assert.equal(resetAt('resets 12:30am', at(2026, 10, 16, 0, 10)), at(2026, 10, 16, 0, 30));
+  assert.equal(resetAt('resets 12am', at(2026, 10, 30, 23, 59)), at(2026, 11, 1, 0, 0));
+  assert.equal(resetAt('resets 1am', at(2026, 11, 31, 23, 59)), at(2027, 0, 1, 1, 0));
+  assert.equal(resetAt('resets 12am (Europe/London)', Date.UTC(2026, 10, 15, 23, 59)), Date.UTC(2026, 10, 16, 0, 0));
+});
+
 test('resetAt: clock times (local or in a named zone, tomorrow once past), dates, relative and ISO times', () => {
   const now = new Date(2026, 10, 15, 10, 0).getTime(); // 10:00 here
   assert.equal(resetAt('resets 3pm', now), new Date(2026, 10, 15, 15, 0).getTime());
