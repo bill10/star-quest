@@ -8,7 +8,7 @@ import { randomUUID } from 'crypto';
 import { execFile, execFileSync } from 'child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
-import { join } from 'path';
+import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { COLS, ROWS, createScreen, detectDialog } from './screen.js';
 import { agentEnv, onPath, thirdPartyAuth } from './env.js';
@@ -18,6 +18,8 @@ import { vegaHookSettings } from './vega-hook.js';
 import { financeInstalled } from './money/import.js';
 import { syncFinanceSkill } from './money/skill.js';
 import { REASON_RESTART, REASON_SETUP } from './reasons.js';
+import { whisperSetup } from './voice.js';
+import { kokoroSetup } from './tts.js';
 
 const CHARTER = fileURLToPath(new URL('../templates/billion/charter.md', import.meta.url));
 const USER_RULES = fileURLToPath(new URL('../templates/billion/rules.md', import.meta.url));
@@ -159,13 +161,20 @@ function hasConversation(dir) {
 // tools and Claude in Chrome (--chrome: Vega alone uses the user's browser),
 // resuming its last conversation when there is one. A restart after it exited (restarted) is never
 // a new desk, so it resumes too; hasConversation still guards it, as --continue with no transcript exits at once.
-export function claudeCommand({ dir, mcpConfig, settings, created, model = process.env.BILLION_MODEL }) {
+// For First run's last setup message, which says once what Vega can use: voice is the one thing it can't see itself
+// (the Google connectors are among its tools, gh it checks with gh auth status). desk is in the config dir.
+export function voiceLine(configDir, env = process.env) {
+  const ok = f => { try { return !f().missing; } catch { return false; } };
+  const mic = ok(() => whisperSetup({ configDir, env })), read = ok(() => kokoroSetup({ configDir }));
+  return `Voice on this computer: Home's mic ${mic ? 'is' : 'is not'} set up, Read aloud ${read ? 'is' : 'is not'}.`;
+}
+export function claudeCommand({ dir, mcpConfig, settings, created, model = process.env.BILLION_MODEL, env = process.env }) {
   const resumed = !created && hasConversation(dir);
   // Setup is done when Vega's STATE.md says so (the charter's First run section), not when the desk was made
   let setupDone = false;
   try { setupDone = /^Status: introduction done/m.test(readFileSync(join(dir, 'STATE.md'), 'utf8')); } catch {}
   const prompt = !setupDone
-    ? 'This is your first run in Star Quest' + (resumed ? ', and the setup is not finished (you may already have greeted the user: do not greet again)' : '') + '. Read CHARTER.md and do what its "First run" section says: introduce yourself (unless you already have) and ask the first setup question with tell_user.'
+    ? 'This is your first run in Star Quest' + (resumed ? ', and the setup is not finished (you may already have greeted the user: do not greet again)' : '') + '. Read CHARTER.md and do what its "First run" section says: introduce yourself (unless you already have) and ask the first setup question with tell_user. ' + voiceLine(dirname(dir), env)
     : 'You were restarted. Read CHARTER.md, then run one operating cycle (its "Operating loop"); the server wakes you for the next.';
   return {
     file: 'claude',

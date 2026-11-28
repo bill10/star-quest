@@ -2,7 +2,7 @@
 
 **A colleague for your projects, not a dashboard of agents.**
 
-Star Quest runs Vega, an always-on [Claude Code](https://claude.com/claude-code) agent you talk to like a character in an RPG. Give Vega a mission and it turns it into quests on a quest log; workers (Claude Code, each in its own git worktree) take them and open pull requests; Vega reviews and merges them. Twice a day a Bulletin collects everything that needs you. Agent orchestrators show you the machinery. Star Quest shows you a colleague and keeps the machinery one click behind them.
+Star Quest runs Vega, an always-on [Claude Code](https://claude.com/claude-code) agent you talk to like a character in an RPG. Vega helps with your work, your life, or anything in between: give it a mission and it turns it into quests on a quest log for worker agents (Claude Code, each in its own git worktree). Vega reviews every result before it reaches you, merges the good ones, and brings you only the decisions that need you. Three times a day a Bulletin collects everything that needs you. Agent orchestrators show you the machinery. Star Quest shows you a colleague and keeps the machinery one click behind them.
 
 ![Home: Vega answers a mission in a dialog box under a starry ship's window](docs/readme/hero.png)
 
@@ -86,7 +86,7 @@ npm start          # the same server; npm start -- --help for the commands
 
 | | |
 | --- | --- |
-| ![Bulletin](docs/readme/bulletin.png) | **Bulletin** (B). Every open question and note from Vega, by project, with one-tap answers. Released twice a day. |
+| ![Bulletin](docs/readme/bulletin.png) | **Bulletin** (B). Every open question and note from Vega, by project, with one-tap answers. Released at each run of Vega's Daily routine (three a day by default). |
 | ![Quests](docs/readme/quests.png) | **Quests** (Q). The quest log: schedules, To do, In progress (the worker and its step), Review (PR, checks, Vega's verdict). |
 | ![Party](docs/readme/party.png) | **Party** (P). Vega and the running workers. Each plate opens that agent's live terminal, which you can type into. |
 | ![Backpack](docs/readme/backpack.png) | **Backpack** (I). Files you attach or Vega hands you; your keys by name and state, never the secret; optional [money](docs/money.md). |
@@ -98,7 +98,7 @@ npm start          # the same server; npm start -- --help for the commands
 - Talk to Vega on Home: a portrait, a dialog box, live steps while it works, messages queued while it's busy, rich replies on paper.
 - Missions become quests; workers open PRs in their own worktrees; Vega reviews, merges or sends them back.
 - Recurring quests on a schedule (a daily routine, a weekly dependency check).
-- The Bulletin, twice a day: everything that needs you, nothing buried in the chat.
+- The Bulletin, three times a day: everything that needs you, nothing buried in the chat.
 - Live terminals for every agent, one click away.
 - Themes (bring your own picture and character) and accent colours.
 - Voice in (whisper.cpp) and read aloud (Kokoro), both on your computer and offline: [docs/voice.md](docs/voice.md).
