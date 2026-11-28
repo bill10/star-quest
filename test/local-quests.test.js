@@ -8,7 +8,7 @@ import { createServer } from 'http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { createQuests, reviewMode, workerPrompt } from '../server/quests.js';
+import { createQuests, reviewMode, scheduleHold, workerPrompt } from '../server/quests.js';
 import { handleMcpMessage } from '../server/mcp.js';
 import { fakeWorker, fakeRepo, git as sh } from './demo.js';
 
@@ -101,8 +101,16 @@ test('finish_job on a local quest: refused with uncommitted changes, off its bra
     assert.match((await s.q.finish(c, { summary: 'Done.' })).error, /you are on elsewhere, not your quest's branch quest\/wait-here/);
     sh(c.worktree, 'checkout', '-q', 'quest/wait-here');
     sh(c.worktree, 'merge', '-q', '--ff-only', 'elsewhere');
-    writeFileSync(join(c.worktree, 'scratch.txt'), 'untracked: fine\n');
+    writeFileSync(join(c.worktree, 'newModule.js'), 'export {};\n');
+    assert.match((await s.q.finish(c, { summary: 'Done.' })).error, /new files that are not committed \(newModule\.js\), and only committed work is merged/);
+    writeFileSync(join(c.worktree, '.gitignore'), 'build/\n');
+    sh(c.worktree, 'add', 'newModule.js', '.gitignore');
+    sh(c.worktree, 'commit', '-q', '-m', 'Add the module');
+    mkdirSync(join(c.worktree, 'build'));
+    writeFileSync(join(c.worktree, 'build', 'out.js'), 'ignored: fine\n');
     assert.equal((await s.q.finish(c, { summary: 'Changed the readme.' })).card.state, 'review');
+    await s.q.finish(c, { prUrl: 'https://github.com/example/sample/pull/5' });
+    assert.equal(s.card(card.id).prUrl, undefined, 'a later PR URL never lands on a local quest');
   } finally { await s.cleanup(); }
 });
 
@@ -184,11 +192,33 @@ test('reviewMode: no remote, a remote off GitHub, or a GitHub remote with gh mis
     sh(dir, 'remote', 'set-url', 'origin', 'https://github.com/example/sample.git');
     assert.equal(await reviewMode(dir, { gh: NO_GH }), 'local', 'gh missing');
     assert.equal(await reviewMode(dir, { gh: async () => { throw new Error('You are not logged into any GitHub hosts.'); } }), 'local', 'gh signed out');
+    await assert.rejects(reviewMode(dir, { gh: async () => { throw Object.assign(new Error('Command failed'), { stderr: 'error connecting to api.github.com' }); } }), /Command failed/,
+      'offline: not a sign-out, so it throws and the quest stays a PR quest');
     assert.equal(await reviewMode(dir, { gh: signedIn }), 'pr');
     assert.deepEqual(calls, ['auth status --hostname github.com']);
     sh(dir, 'remote', 'set-url', 'origin', 'git@github.com:example/sample.git');
     assert.equal(await reviewMode(dir, { gh: signedIn }), 'pr', 'ssh to GitHub too');
+    sh(dir, 'remote', 'set-url', 'origin', 'git@github.com-work:example/sample.git');
+    const aliases = { 'github.com-work': 'github.com', 'git.example.com': 'git.example.com' };
+    assert.equal(await reviewMode(dir, { gh: signedIn, sshHost: async h => aliases[h] }), 'pr', 'an ssh alias for GitHub');
+    sh(dir, 'remote', 'set-url', 'origin', 'git@git.example.com:example/sample.git');
+    assert.equal(await reviewMode(dir, { gh: signedIn, sshHost: async h => aliases[h] }), 'local');
   } finally { cleanup(); }
+});
+
+test('a gh check that fails for another reason (offline) keeps the quest a PR quest', async () => {
+  const s = await setup({ review: async () => { throw new Error('error connecting to api.github.com'); } });
+  try {
+    const { card } = s.q.post({ title: 'Wait here', detail: 'FAKE:wait' });
+    await until(() => s.card(card.id).step);
+    assert.equal(s.card(card.id).review, 'pr');
+  } finally { await s.cleanup(); }
+});
+
+test('a schedule held by a local run in Review says so, not "pull request"', () => {
+  const s = { id: 's1' };
+  assert.equal(scheduleHold(s, [{ scheduleId: 's1', state: 'review', requiresPr: true, review: 'local' }]), 'the last run is in Review, waiting to be merged');
+  assert.equal(scheduleHold(s, [{ scheduleId: 's1', state: 'review', requiresPr: true, review: 'pr' }]), 'the last run\'s pull request is in review');
 });
 
 test('a repo with a GitHub remote and no gh dispatches a local quest, from its own main (no fetch, no push)', async () => {
@@ -237,6 +267,8 @@ test('add_repo create: a new local repo on main with a first commit, added; refu
     writeFileSync(join(busy, 'a.txt'), 'x');
     assert.match(await s.vega('add_repo', { path: busy, create: true }), /already has files and is not a git repository/);
     assert.match(await s.vega('add_repo', { path: join(root, 'no', 'such', 'place'), create: true }), /does not exist/);
+    assert.match(await s.vega('add_repo', { path: join(s.dir, 'stray'), create: true }), /inside Star Quest's own folder/);
+    assert.ok(!existsSync(join(s.dir, 'stray')), 'nothing made in Star Quest\'s folder');
     // Its first quest is local and merges
     const { card } = s.q.post({ title: 'Write the done file', repo: 'garden-planner' });
     await until(() => s.card(card.id).state === 'review');

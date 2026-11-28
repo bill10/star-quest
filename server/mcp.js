@@ -580,7 +580,7 @@ const BOARD = {
   merge_quest: async (a, q) => {
     const r = await q.merge(String(a.id ?? '').trim());
     if (r.error) return r;
-    return `Merged "${r.card.title}" into ${r.base} on this machine as ${r.commit} (${r.ahead} commit${r.ahead === 1 ? '' : 's'} squashed). The quest is finished and its worktree removed; its branch is kept.${r.card.lastError ? ` ${r.card.lastError}` : ''}`;
+    return `Merged "${r.card.title}" into ${r.base} on this machine as ${r.commit} (${r.ahead} commit${r.ahead === 1 ? '' : 's'} squashed). The quest is finished${r.card.worktree ? '' : ' and its worktree removed'}; its branch is kept.${r.card.lastError ? ` ${r.card.lastError}` : ''}`;
   },
   read_agent_screen: (a, q) => {
     const name = String(a.name ?? '').trim().toLowerCase();

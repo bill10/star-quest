@@ -147,20 +147,37 @@ export function unshipped(st) {
   return null;
 }
 const runGh = (args, { cwd } = {}) => new Promise((ok, fail) =>
-  execFile('gh', args, { cwd, timeout: 15_000, maxBuffer: 1 << 20 }, (err, stdout) => (err ? fail(err) : ok(stdout))));
+  execFile('gh', args, { cwd, timeout: 15_000, maxBuffer: 1 << 20 }, (err, stdout, stderr) => (err ? fail(Object.assign(err, { stdout, stderr })) : ok(stdout))));
+// An ssh host alias's real host (`ssh -G`: Host github.com-work / HostName github.com in ~/.ssh/config), or null
+const runSshHost = host => new Promise(ok => execFile('ssh', ['-G', '--', host], { timeout: 5000, maxBuffer: 1 << 20 }, (err, stdout) =>
+  ok(err ? null : String(stdout).match(/^hostname\s+(\S+)$/m)?.[1]?.toLowerCase() ?? null)));
+const GITHUB = new Set(['github.com', 'ssh.github.com']);
+// gh's word that it is signed out (or never was), as against a check that failed for another reason (offline, a
+// rate limit, a keychain prompt): only the first makes a GitHub repo's quest local
+const SIGNED_OUT = /not logged in|not logged into|no oauth token|gh auth login|token .*(invalid|expired)|authentication failed|bad credentials/i;
 
 // How a quest that changes code is reviewed, decided when it gets a worker: 'pr' (a pull request on GitHub, opened
 // with /ship and merged with gh) when its repo's remote (origin, else the first) is on github.com and gh is signed in
 // there; else 'local': no remote, a remote elsewhere, gh missing or signed out. A local quest commits on its branch,
 // reviews its own diff and finishes with a summary; Vega reads the branch and merges it here with merge_quest.
-export async function reviewMode(repo, { gh = runGh } = {}) {
+// An ssh alias for GitHub (git@github.com-work:…) counts as GitHub. A gh check that fails for another reason (offline)
+// throws, and the quest stays a PR quest (start()): a GitHub repo never turns local on a passing hiccup.
+export async function reviewMode(repo, { gh = runGh, sshHost = runSshHost } = {}) {
   let remotes = [];
   try { remotes = (await git(['-C', repo, 'remote'])).split('\n').map(r => r.trim()).filter(Boolean); } catch { return 'local'; }
   if (!remotes.length) return 'local';
   let url = '';
   try { url = (await git(['-C', repo, 'remote', 'get-url', remotes.includes('origin') ? 'origin' : remotes[0]])).trim(); } catch {}
-  if (remoteHost(url) !== 'github.com') return 'local';
-  try { await gh(['auth', 'status', '--hostname', 'github.com'], { cwd: repo }); return 'pr'; } catch { return 'local'; }
+  const host = remoteHost(url);
+  if (!host) return 'local';
+  if (!GITHUB.has(host)) {
+    const ssh = !/^[a-z][a-z0-9+.-]*:\/\//i.test(url) || /^ssh:/i.test(url);
+    if (!ssh || !GITHUB.has(await sshHost(host).catch(() => null))) return 'local';
+  }
+  try { await gh(['auth', 'status', '--hostname', 'github.com'], { cwd: repo }); return 'pr'; } catch (err) {
+    if (err?.code === 'ENOENT' || SIGNED_OUT.test(`${err?.message ?? ''}\n${err?.stderr ?? ''}\n${err?.stdout ?? ''}`)) return 'local';
+    throw err;
+  }
 }
 // A local quest's base: the repo's own default branch, never a remote's (nothing is fetched or pushed). origin's
 // default branch by name when there is a local branch of it, else main or master, else the branch checked out.
@@ -217,7 +234,7 @@ export function scheduleHold(schedule, cards) {
   const runs = cards.filter(c => c.scheduleId === schedule.id && open(c));
   if (runs.some(c => c.state === 'in-progress')) return 'the last run is still going';
   if (runs.some(c => c.state === 'todo')) return 'the last run has not started yet';
-  if (runs.some(c => c.state === 'review' && c.requiresPr)) return 'the last run\'s pull request is in review';
+  if (runs.some(c => c.state === 'review' && c.requiresPr)) return runs.some(c => c.state === 'review' && c.requiresPr && c.review !== 'local') ? 'the last run\'s pull request is in review' : 'the last run is in Review, waiting to be merged';
   return null;
 }
 
@@ -235,7 +252,7 @@ export function checksOf(rollup) {
 
 // The worker's prompt: the card, then its charter (templates/worker/charter.md) with how it finishes.
 // families: the skill book (server/skills.js), for the quest's skills section.
-const LOCAL_FINISH = base => `This quest ends in a local merge, not a pull request: its repo has no GitHub remote, or gh is not signed in on this machine. Nothing is pushed and no pull request is opened (no /ship, no ask_for_ship). Commit your work on your quest's branch as you go. When the work is done, review your own change before you finish: look at the whole diff (\`git diff ${base}...HEAD\`) as a reviewer would, with the \`code-review\` skill if you have it (the Skill tool), fix the real problems it finds, and commit the fixes with their tests. Then re-run the fast tests and call \`finish_job\` with a summary: what you changed, what the review found and fixed, how you tested it, and the assumptions you made. finish_job refuses while tracked files have uncommitted changes. That moves the quest to Review, where Vega reads your branch and merges it into ${base} on this machine. Never merge it yourself, never commit to ${base}, and never rebase or rewrite ${base}.`;
+const LOCAL_FINISH = base => `This quest ends in a local merge, not a pull request: its repo has no GitHub remote, or gh is not signed in on this machine. Nothing is pushed and no pull request is opened (no /ship, no ask_for_ship). Commit your work on your quest's branch as you go. When the work is done, review your own change before you finish: look at the whole diff (\`git diff ${base}...HEAD\`) as a reviewer would, with the \`code-review\` skill if you have it (the Skill tool), fix the real problems it finds, and commit the fixes with their tests. Then re-run the fast tests and call \`finish_job\` with a summary: what you changed, what the review found and fixed, how you tested it, and the assumptions you made. finish_job refuses while anything is uncommitted, new files included (delete scratch files; .gitignore'd ones don't count), since only committed work is merged. That moves the quest to Review, where Vega reads your branch and merges it into ${base} on this machine. Never merge it yourself, never commit to ${base}, and never rebase or rewrite ${base}.`;
 export function workerPrompt(card, name, families = []) {
   const local = card.requiresPr && card.review === 'local';
   const finish = local ? LOCAL_FINISH(card.base || 'main') : card.requiresPr
@@ -291,6 +308,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
   const workers = new Map(); // card id -> { name, token, pty, mcpConfig, exited, lastOutputAt, changedAt, view, dialog, told, resumed }
   const screens = new Map(); // card id -> its worker's screen (server/screen.js), kept after an exit until the card is closed
   let dispatching = null, lastPrPoll = 0;
+  const merging = new Set(); // quest ids merge_quest is at work on: close_job waits them out
   const cards = () => data.cards;
   const giveUpMs = workerOpts.shipGiveUpMs ?? SHIP_GIVEUP_MS, quietMs = workerOpts.shipQuietMs ?? SHIP_QUIET_MS; // shorter in the tests
   const fixIdleMs = workerOpts.fixIdleMs ?? FIX_IDLE_MS;
@@ -336,7 +354,8 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
   }
   function initRepo(dir) {
     const sh = (args, env = GIT_ENV) => execFileSync('git', [...GIT, '-C', dir, ...args], { env, timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
-    try { if (realpathSync(dir).startsWith(realpathSync(configDir) + '/')) return { error: 'That is inside Star Quest\'s own folder; new projects go in the projects folder.' }; } catch {}
+    // The folder may not exist yet: its parent, resolved, decides (before anything is made)
+    try { if (join(realpathSync(join(dir, '..')), basename(dir)).startsWith(realpathSync(configDir) + '/')) return { error: 'That is inside Star Quest\'s own folder; new projects go in the projects folder.' }; } catch {}
     if (existsSync(dir)) {
       if (existsSync(join(dir, '.git'))) return { ok: true };
       let entries = [];
@@ -418,6 +437,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     if (!c) return { error: `No quest with id "${id}". list_jobs shows the ids.` };
     const why = typeof note === 'string' ? note.trim().slice(0, 2000) : '';
     if (c.state === 'done') return { error: `"${c.title}" is finished already.` };
+    if (merging.has(id)) return { error: `"${c.title}" is being merged by merge_quest right now; nothing changed.` };
     if (c.state === 'in-progress' && !c.gone) return { error: `"${c.title}" is with ${c.worker}, who is still working. Wait for its finish_job.` };
     if (typeof accept !== 'boolean') return { error: 'accept must be true or false.' };
     if (!accept && c.state === 'todo') return { error: 'A To do quest has nothing to send back; accept: true with a note drops it.' };
@@ -473,7 +493,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     if (url && !pr) return { error: `${url.slice(0, 100)} is not a GitHub pull request URL.` };
     if (card.state === 'review') { // already finished: a later summary or PR still lands
       if (text) card.summary = text;
-      if (pr) Object.assign(card, { prUrl: url, prNumber: +pr[1] });
+      if (pr && !isLocal(card)) Object.assign(card, { prUrl: url, prNumber: +pr[1] }); // a local quest has none
       save();
       return { card };
     }
@@ -503,7 +523,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     if (url) return { error: 'This quest is local: no pull request and no push. Call finish_job with a summary only.' };
     if (!text) return { error: 'This quest is local, so the summary is what Vega reads before merging your branch: pass what you changed, what your review fixed and how you tested it as summary.' };
     if (card.worktree && existsSync(card.worktree)) {
-      const why = unready(await worktreeState(card.worktree), card.branch);
+      const why = unready(await worktreeState(card.worktree), card.branch) ?? await untracked(card.worktree);
       if (why) return { error: `Not moved to Review: ${why}. Then re-run the fast tests and call finish_job again.` };
       if (card.state !== 'in-progress') return { error: `"${card.title}" is in ${LABELS[card.state]}, so there is nothing to finish.` };
     }
@@ -518,6 +538,16 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     ], reviewReason(card));
     dispatch();
     return { card };
+  }
+
+  // New files a local quest's worker never added (.gitignore'd ones aside): merge_quest takes only what is committed,
+  // so a new module left untracked would be missing from the base. Null when there are none, or git can't say.
+  async function untracked(dir) {
+    let files;
+    try { files = (await git(['-C', dir, 'status', '--porcelain=v1', '-z', '--untracked-files=normal'], { env: PEEK_ENV })).split('\0').filter(e => e.startsWith('?? ')).map(e => e.slice(3)); } catch { return null; }
+    if (!files.length) return null;
+    const list = files.length > 5 ? `${files.slice(0, 5).join(', ')} and ${files.length - 5} more` : files.join(', ');
+    return `your worktree has new files that are not committed (${list}), and only committed work is merged. Commit the ones the change needs; delete the scratch ones (a file already handed over with give_user_file is copied, so it can go), or add them to .gitignore if they are build output`;
   }
 
   // A local quest's branch against its base: { base, branch, count, commits: ['abc1234 Subject'], stat }, or null
@@ -538,7 +568,6 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
   // that has the base out has uncommitted changes (or a merge under way), or the base moves meanwhile. Never forced:
   // the commit is built with merge-tree and commit-tree, then the base fast-forwards to it (merge --ff-only where it is
   // checked out, else update-ref with the old tip as a check). Then the quest is finished and its worktree removed.
-  const merging = new Set();
   async function merge(id) {
     const c = find(id);
     if (!c) return { error: `No quest with id "${id}". list_jobs shows the ids.` };
@@ -582,6 +611,8 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     const cfg = async k => { try { return (await git(['-C', repo, 'config', k])).trim(); } catch { return ''; } };
     const name = await cfg('user.name'), email = await cfg('user.email');
     const env = { ...GIT_ENV, ...(name ? {} : { GIT_AUTHOR_NAME: 'Star Quest', GIT_COMMITTER_NAME: 'Star Quest' }), ...(email ? {} : { GIT_AUTHOR_EMAIL: 'star-quest@localhost', GIT_COMMITTER_EMAIL: 'star-quest@localhost' }) };
+    const moved = () => c.state !== 'review' || c.branch !== branch || find(c.id) !== c;
+    if (moved()) return { error: `"${c.title}" changed while it was being merged (now in ${LABELS[c.state]}). ${nothing}` };
     let commit;
     try { commit = (await git(['-C', repo, 'commit-tree', tree, '-p', baseTip, '-m', c.title, '-m', `Squash-merged by Star Quest from ${branch} (quest ${c.id}, ${ahead} commit${ahead === 1 ? '' : 's'}).`], { env })).trim(); }
     catch (err) { return { error: `git could not make the merge commit: ${String(err.stderr || err.message).trim().slice(0, 300)}. ${nothing}` }; }
@@ -590,6 +621,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
       else await git(['-C', repo, 'update-ref', '-m', `star-quest: merge quest ${c.id}`, `refs/heads/${base}`, commit, baseTip]);
     } catch (err) { return { error: `${base} could not be moved to the merge (it may have moved meanwhile, or a file in the way at ${out ?? repo}): ${String(err.stderr || err.message).trim().slice(0, 300)}. ${nothing} Try merge_quest again.` }; }
     const short = commit.slice(0, 7);
+    if (moved()) return { error: `"${c.title}" changed while it was being merged (now in ${LABELS[c.state]}), after ${base} had moved to ${short}: that commit is on ${base}, and the quest was left as it is.` };
     await retire(c);
     Object.assign(c, { state: 'done', doneAt: new Date(now()).toISOString(), reason: `Merged locally into ${base} (${short})` });
     save();
