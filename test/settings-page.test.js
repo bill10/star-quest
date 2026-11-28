@@ -21,7 +21,7 @@ test('every page\'s menu ends with the gear, S on its key cap', () => {
   for (const f of PAGES) {
     const html = readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
     const tabs = [...html.matchAll(/data-dest="(\w+)"/g)].map(m => m[1]);
-    assert.deepEqual(tabs, ['home', 'bulletin', 'quests', 'skills', 'backpack', 'party', 'map', 'settings'], f);
+    assert.deepEqual(tabs, ['home', 'bulletin', 'quests', 'skills', 'backpack', 'party', 'settings'], f);
     assert.match(html, /<li class="gear"><a class="tab" href="settings\.html" data-dest="settings" aria-keyshortcuts="S"/, f);
     assert.equal((html.match(/aria-current="page"/g) || []).length, f === 'settings.html' ? 1 : (html.includes('aria-current') ? 1 : 0), f);
   }
@@ -66,8 +66,9 @@ test('the gear opens Settings: the version, "2 updates available", What\'s new, 
     assert.equal(JSON.parse(calls[0].args[1]).dir, s.dir);
     await shot('settings-updating');
 
-    // S from another page
+    // The hidden Map's old link lands on Quests, and S works from there
     await page.open(`http://127.0.0.1:${app.port}/map.html`, { cookie: app.cookie });
+    assert.equal(await page.evaluate('location.pathname'), '/quests.html');
     await page.key('s');
     await page.until('location.pathname === "/settings.html"');
 

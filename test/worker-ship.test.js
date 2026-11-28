@@ -36,7 +36,7 @@ async function setup(opts = {}) {
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${srv.address().port}/mcp`;
-  q = createQuests({ configDir: dir, billion: () => billion, mcpUrl: () => url, worker: { command: fakeWorker, ...opts } });
+  q = createQuests({ configDir: dir, billion: () => billion, mcpUrl: () => url, review: () => 'pr', worker: { command: fakeWorker, ...opts } });
   q.addRepo(repo.dir);
   const s = {
     q, told, card: id => q.read(id),

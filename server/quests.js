@@ -9,7 +9,7 @@
 // A card: { id, title, detail, repo, agent, model, requiresPr, state: todo |
 // in-progress | review | done, postedAt, runAt?, worker?, branch?, worktree?,
 // startedAt?, step?, steps?, gone?, reviewAt?, prUrl?, prNumber?, checks?,
-// summary?, doneAt?, reason?, lastError?, scheduleId?, skills?, sessionId? }. A schedule is a card
+// summary?, doneAt?, reason?, lastError?, scheduleId?, skills?, sessionId?, review?: pr | local, base? }. A schedule is a card
 // with `schedule` (cron) that stays in To do and never gets a worker itself.
 //
 // A worker's status, read off its live screen (Agent 007's deriveJobStatus): running; needs input (a
@@ -22,7 +22,7 @@ import { REASON_OTHER, REASON_RESTART, reviewReason, stoppedReason } from './rea
 import { spawn } from 'node-pty';
 import { execFile, execFileSync } from 'child_process';
 import { randomBytes, randomUUID, timingSafeEqual } from 'crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { basename, isAbsolute, join } from 'path';
 import { fileURLToPath } from 'url';
@@ -33,6 +33,7 @@ import { agentEnv } from './env.js';
 import { pretrust } from './claude-trust.js';
 import { guardSettings, mergeSettings } from './guard.js';
 import { cardSkills, skillsSection } from './skills.js';
+import { remoteHost } from './keys.js';
 
 const CHARTER = fileURLToPath(new URL('../templates/worker/charter.md', import.meta.url));
 export const STATES = ['todo', 'in-progress', 'review', 'done'];
@@ -93,7 +94,7 @@ const GIT = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false'];
 const GIT_ENV = { ...process.env, LC_ALL: 'C', GIT_TERMINAL_PROMPT: '0' };
 
 const git = (args, { cwd, timeout = 30_000, env = GIT_ENV } = {}) => new Promise((ok, fail) =>
-  execFile('git', [...GIT, ...args], { cwd, timeout, env, maxBuffer: 1 << 20 }, (err, stdout, stderr) => (err ? fail(Object.assign(err, { stderr })) : ok(stdout))));
+  execFile('git', [...GIT, ...args], { cwd, timeout, env, maxBuffer: 1 << 20 }, (err, stdout, stderr) => (err ? fail(Object.assign(err, { stderr, stdout })) : ok(stdout))));
 // Looking at a worker's worktree while it works there: no index refresh, so never an index.lock in the way of its own git
 const PEEK_ENV = { ...GIT_ENV, GIT_OPTIONAL_LOCKS: '0' };
 
@@ -146,7 +147,58 @@ export function unshipped(st) {
   return null;
 }
 const runGh = (args, { cwd } = {}) => new Promise((ok, fail) =>
-  execFile('gh', args, { cwd, timeout: 15_000, maxBuffer: 1 << 20 }, (err, stdout) => (err ? fail(err) : ok(stdout))));
+  execFile('gh', args, { cwd, timeout: 15_000, maxBuffer: 1 << 20 }, (err, stdout, stderr) => (err ? fail(Object.assign(err, { stdout, stderr })) : ok(stdout))));
+// An ssh host alias's real host (`ssh -G`: Host github.com-work / HostName github.com in ~/.ssh/config), or null
+const runSshHost = host => new Promise(ok => execFile('ssh', ['-G', '--', host], { timeout: 5000, maxBuffer: 1 << 20 }, (err, stdout) =>
+  ok(err ? null : String(stdout).match(/^hostname\s+(\S+)$/m)?.[1]?.toLowerCase() ?? null)));
+const GITHUB = new Set(['github.com', 'ssh.github.com']);
+// gh's word that it is signed out (or never was), as against a check that failed for another reason (offline, a
+// rate limit, a keychain prompt): only the first makes a GitHub repo's quest local
+const SIGNED_OUT = /not logged in|not logged into|no oauth token|gh auth login|token .*(invalid|expired)|authentication failed|bad credentials/i;
+
+// How a quest that changes code is reviewed, decided when it gets a worker: 'pr' (a pull request on GitHub, opened
+// with /ship and merged with gh) when its repo's remote (origin, else the first) is on github.com and gh is signed in
+// there; else 'local': no remote, a remote elsewhere, gh missing or signed out. A local quest commits on its branch,
+// reviews its own diff and finishes with a summary; Vega reads the branch and merges it here with merge_quest.
+// An ssh alias for GitHub (git@github.com-work:…) counts as GitHub. A gh check that fails for another reason (offline)
+// throws, and the quest stays a PR quest (start()): a GitHub repo never turns local on a passing hiccup.
+export async function reviewMode(repo, { gh = runGh, sshHost = runSshHost } = {}) {
+  let remotes = [];
+  try { remotes = (await git(['-C', repo, 'remote'])).split('\n').map(r => r.trim()).filter(Boolean); } catch { return 'local'; }
+  if (!remotes.length) return 'local';
+  let url = '';
+  try { url = (await git(['-C', repo, 'remote', 'get-url', remotes.includes('origin') ? 'origin' : remotes[0]])).trim(); } catch {}
+  const host = remoteHost(url);
+  if (!host) return 'local';
+  if (!GITHUB.has(host)) {
+    const ssh = !/^[a-z][a-z0-9+.-]*:\/\//i.test(url) || /^ssh:/i.test(url);
+    if (!ssh || !GITHUB.has(await sshHost(host).catch(() => null))) return 'local';
+  }
+  try { await gh(['auth', 'status', '--hostname', 'github.com'], { cwd: repo }); return 'pr'; } catch (err) {
+    if (err?.code === 'ENOENT' || SIGNED_OUT.test(`${err?.message ?? ''}\n${err?.stderr ?? ''}\n${err?.stdout ?? ''}`)) return 'local';
+    throw err;
+  }
+}
+// A local quest's base: the repo's own default branch, never a remote's (nothing is fetched or pushed). origin's
+// default branch by name when there is a local branch of it, else main or master, else the branch checked out.
+export async function localBase(repo) {
+  const has = async b => { try { await git(['-C', repo, 'rev-parse', '--verify', '--quiet', `refs/heads/${b}^{commit}`]); return true; } catch { return false; } };
+  let named = null;
+  try { named = (await git(['-C', repo, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])).trim().replace(/^origin\//, ''); } catch {}
+  for (const b of [named, 'main', 'master'].filter(Boolean)) if (await has(b)) return b;
+  let head = null;
+  try { head = (await git(['-C', repo, 'symbolic-ref', '--short', '-q', 'HEAD'])).trim() || null; } catch {}
+  return head && await has(head) ? head : null;
+}
+// Why a local quest's worktree is not ready for Review, or null: tracked changes not committed, not on its branch
+export function unready(st, branch) {
+  if (!st) return null;
+  const list = f => (f.length > 5 ? `${f.slice(0, 5).join(', ')} and ${f.length - 5} more` : f.join(', '));
+  if (st.dirty.length) return `your worktree has changes that are not committed (${list(st.dirty)}). Commit them on your branch with their tests; if they are not wanted, undo them; if you are stuck on a failure, commit what you have and say so in the summary`;
+  if (!st.branch) return `you are not on your branch (a detached HEAD, or a rebase under way). Finish the rebase or check out ${branch}`;
+  if (branch && st.branch !== branch) return `you are on ${st.branch}, not your quest's branch ${branch}, which is the one Vega merges. Put your commits on ${branch}`;
+  return null;
+}
 
 export function slug(title) {
   return String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'quest';
@@ -182,7 +234,7 @@ export function scheduleHold(schedule, cards) {
   const runs = cards.filter(c => c.scheduleId === schedule.id && open(c));
   if (runs.some(c => c.state === 'in-progress')) return 'the last run is still going';
   if (runs.some(c => c.state === 'todo')) return 'the last run has not started yet';
-  if (runs.some(c => c.state === 'review' && c.requiresPr)) return 'the last run\'s pull request is in review';
+  if (runs.some(c => c.state === 'review' && c.requiresPr)) return runs.some(c => c.state === 'review' && c.requiresPr && c.review !== 'local') ? 'the last run\'s pull request is in review' : 'the last run is in Review, waiting to be merged';
   return null;
 }
 
@@ -200,12 +252,15 @@ export function checksOf(rollup) {
 
 // The worker's prompt: the card, then its charter (templates/worker/charter.md) with how it finishes.
 // families: the skill book (server/skills.js), for the quest's skills section.
+const LOCAL_FINISH = base => `This quest ends in a local merge, not a pull request: its repo has no GitHub remote, or gh is not signed in on this machine. Nothing is pushed and no pull request is opened (no /ship, no ask_for_ship). Commit your work on your quest's branch as you go. When the work is done, review your own change before you finish: look at the whole diff (\`git diff ${base}...HEAD\`) as a reviewer would, with the \`code-review\` skill if you have it (the Skill tool), fix the real problems it finds, and commit the fixes with their tests. Then re-run the fast tests and call \`finish_job\` with a summary: what you changed, what the review found and fixed, how you tested it, and the assumptions you made. finish_job refuses while anything is uncommitted, new files included (delete scratch files; .gitignore'd ones don't count), since only committed work is merged. That moves the quest to Review, where Vega reads your branch and merges it into ${base} on this machine. Never merge it yourself, never commit to ${base}, and never rebase or rewrite ${base}.`;
 export function workerPrompt(card, name, families = []) {
-  const finish = card.requiresPr
+  const local = card.requiresPr && card.review === 'local';
+  const finish = local ? LOCAL_FINISH(card.base || 'main') : card.requiresPr
     ? 'When the work is done, open the pull request with /ship (it is the whole path to the pull request). /ship starts only from a typed line, so you cannot run it yourself, not even with the Skill tool: call `ask_for_ship` and end your turn, and Star Quest types /ship into your terminal as soon as the turn is over. /ship then reviews the PR in the same session and fixes what it finds in your worktree, and says it does not commit or push them: that is for a person at the keyboard, and nobody is here. So after its review, you commit the fixes with their tests, push them to the PR\'s branch (`git push -u origin HEAD`), re-run the fast tests, and retake any screenshots the fixes changed; only then call `finish_job` with the PR\'s URL as `pr_url`, and say in your summary that the fixes are pushed. finish_job refuses while anything is uncommitted or unpushed. That moves the quest to Review, where Vega reads it. Never merge the PR.'
     : 'This quest needs no pull request. When it is done, call `finish_job` with a summary of what you did or found: in Review, the summary is what Vega reads. Put everything that matters in it; only committed, pushed work outlives this worktree.';
   const charter = readFileSync(CHARTER, 'utf8')
-    .replace('{{name}}', name).replace('{{where}}', card.requiresPr ? 'the pull request description' : 'your summary').replace('{{finish}}', finish);
+    .replace('{{name}}', name).replace('{{where}}', card.requiresPr && !local ? 'the pull request description' : 'your summary')
+    .replace('{{push}}', local ? 'This quest stays on this machine: never push, and never add a remote.' : 'Push with `git push -u origin HEAD`.').replace('{{finish}}', finish);
   // "Quest:" first: the prompt is one argv, and a title starting with "-" must never read as an option
   const skills = skillsSection(card, families);
   return [`Quest: ${card.title}`, ...(card.detail ? ['', card.detail] : []), '', charter.trim(), ...(skills ? ['', skills] : [])].join('\n');
@@ -244,7 +299,8 @@ export function claudeWorker({ prompt, model, mcpConfig, sessionId, resume = fal
 // Settings' Update waits for the workers to finish, when no worker starts. trust(worktree, file): pre-trusts
 // the worktree in ~/.claude.json before the spawn (server/claude-trust.js); the screen answer stays on behind it.
 // skillSettings(): the Skills page's switches as settings (server/skill-packages.js), merged into each spawn's --settings.
-export function createQuests({ skillSettings = () => ({}),  trust: trustFolder = pretrust, configDir, billion = () => null, broadcast = () => {}, mcpUrl = () => null, worker: workerOpts = {}, gh = runGh, now = Date.now, maxPerRepo = MAX_PER_REPO, skillBook = () => [], held = () => false }) {
+// review(repo) -> 'pr' | 'local': how a quest that changes code is reviewed (reviewMode, or a fixed answer in the tests).
+export function createQuests({ skillSettings = () => ({}), trust: trustFolder = pretrust, review: reviewOf = null, configDir, billion = () => null, broadcast = () => {}, mcpUrl = () => null, worker: workerOpts = {}, gh = runGh, now = Date.now, maxPerRepo = MAX_PER_REPO, skillBook = () => [], held = () => false }) {
   const file = join(configDir, 'quests.json');
   const treeDir = join(configDir, 'worktrees'), mcpDir = join(configDir, 'mcp');
   let data = { repos: [], cards: [] };
@@ -252,9 +308,12 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
   const workers = new Map(); // card id -> { name, token, pty, mcpConfig, exited, lastOutputAt, changedAt, view, dialog, told, resumed }
   const screens = new Map(); // card id -> its worker's screen (server/screen.js), kept after an exit until the card is closed
   let dispatching = null, lastPrPoll = 0;
+  const merging = new Set(); // quest ids merge_quest is at work on: close_job waits them out
   const cards = () => data.cards;
   const giveUpMs = workerOpts.shipGiveUpMs ?? SHIP_GIVEUP_MS, quietMs = workerOpts.shipQuietMs ?? SHIP_QUIET_MS; // shorter in the tests
   const fixIdleMs = workerOpts.fixIdleMs ?? FIX_IDLE_MS;
+  const modeOf = reviewOf ?? (repo => reviewMode(repo, { gh })); // 'pr' | 'local' (tests pass their own)
+  const isLocal = c => c.requiresPr && c.review === 'local';
 
   // A worker lives in this process: after a restart an In progress card has none. One whose conversation
   // and worktree are still there is resumed (resume(), once the server answers /mcp); any other is gone.
@@ -278,16 +337,43 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
   const publish = () => broadcast(view());
 
   // --- Repos
-  function addRepo(path) {
-    const raw = typeof path === 'string' ? path.trim().replace(/^~(?=\/|$)/, homedir()) : '';
+  // create: a new project. The folder is made (its parent must exist) with git init on main, a README and a first
+  // commit, all on this machine: GitHub is a separate, optional step. A folder that is already a repo is just added.
+  function addRepo(path, { create = false } = {}) {
+    const raw = typeof path === 'string' ? path.trim().replace(/^~(?=\/|$)/, homedir()).replace(/(.)\/+$/, '$1') : '';
     if (!raw || !isAbsolute(raw)) return { error: 'Give the repository\'s absolute path (~/ is allowed).' };
+    const made = create ? initRepo(raw) : null;
+    if (made?.error) return made;
     let top;
     try { top = realpathSync(execFileSync('git', [...GIT, '-C', raw, 'rev-parse', '--show-toplevel'], { env: GIT_ENV, timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()); }
     catch { return { error: `${raw} is not a git repository.` }; }
     if (top.startsWith(realpathSync(configDir) + '/')) return { error: 'That is inside Star Quest\'s own folder, not a repository of yours.' };
     const added = !data.repos.includes(top);
     if (added) { data.repos.push(top); save(); }
-    return { ok: true, path: top, added };
+    return { ok: true, path: top, added, ...(made?.created ? { created: true } : {}) };
+  }
+  function initRepo(dir) {
+    const sh = (args, env = GIT_ENV) => execFileSync('git', [...GIT, '-C', dir, ...args], { env, timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+    // The folder may not exist yet: its parent, resolved, decides (before anything is made)
+    try { if (join(realpathSync(join(dir, '..')), basename(dir)).startsWith(realpathSync(configDir) + '/')) return { error: 'That is inside Star Quest\'s own folder; new projects go in the projects folder.' }; } catch {}
+    if (existsSync(dir)) {
+      if (existsSync(join(dir, '.git'))) return { ok: true };
+      let entries = [];
+      try { entries = readdirSync(dir).filter(n => n !== '.DS_Store'); } catch { return { error: `${dir} is not a folder.` }; }
+      if (entries.length) return { error: `${dir} already has files and is not a git repository. Pick a new folder name, or ask the user before making a repo of that folder.` };
+    } else {
+      if (!existsSync(join(dir, '..'))) return { error: `The folder ${join(dir, '..')} does not exist: new projects go in the projects folder.` };
+      mkdirSync(dir);
+    }
+    try {
+      execFileSync('git', [...GIT, 'init', '-q', '-b', 'main', dir], { env: GIT_ENV, timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] });
+      if (!existsSync(join(dir, 'README.md'))) writeFileSync(join(dir, 'README.md'), `# ${basename(dir)}\n`);
+      sh(['add', 'README.md']);
+      const cfg = k => { try { return sh(['config', k]).trim(); } catch { return ''; } };
+      const env = { ...GIT_ENV, ...(cfg('user.name') ? {} : { GIT_AUTHOR_NAME: 'Star Quest', GIT_COMMITTER_NAME: 'Star Quest' }), ...(cfg('user.email') ? {} : { GIT_AUTHOR_EMAIL: 'star-quest@localhost', GIT_COMMITTER_EMAIL: 'star-quest@localhost' }) };
+      sh(['commit', '-q', '--no-gpg-sign', '-m', 'First commit'], env);
+    } catch (err) { return { error: `git could not set up ${dir}: ${String(err.stderr || err.message).trim().slice(0, 300)}` }; }
+    return { ok: true, created: true };
   }
   // A full path or a folder name, among the repos added; the only one when there is one
   function findRepo(ref) {
@@ -351,6 +437,7 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
     if (!c) return { error: `No quest with id "${id}". list_jobs shows the ids.` };
     const why = typeof note === 'string' ? note.trim().slice(0, 2000) : '';
     if (c.state === 'done') return { error: `"${c.title}" is finished already.` };
+    if (merging.has(id)) return { error: `"${c.title}" is being merged by merge_quest right now; nothing changed.` };
     if (c.state === 'in-progress' && !c.gone) return { error: `"${c.title}" is with ${c.worker}, who is still working. Wait for its finish_job.` };
     if (typeof accept !== 'boolean') return { error: 'accept must be true or false.' };
     if (!accept && c.state === 'todo') return { error: 'A To do quest has nothing to send back; accept: true with a note drops it.' };
@@ -360,8 +447,8 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
     await retire(c);
     if (c.state !== was) return { error: `"${c.title}" moved to ${LABELS[c.state]} meanwhile; nothing changed.` }; // the PR poll filed it away
     if (accept) {
-      Object.assign(c, { state: 'done', doneAt: new Date(now()).toISOString(), reason: why || (c.state === 'review' ? 'Accepted' : 'Closed') });
-    } else backToTodo(c, `Sent back by Vega: ${why}`);
+      Object.assign(c, { state: 'done', doneAt: new Date(now()).toISOString(), reason: why || (c.state === 'review' ? (isLocal(c) ? 'Accepted, not merged' : 'Accepted') : 'Closed') });
+    } else backToTodo(c, `Sent back by Vega: ${why}${isLocal(c) && c.branch ? ` (its branch ${c.branch} has the last worker's commits)` : ''}`);
     save();
     dispatch();
     return { card: c };
@@ -369,7 +456,7 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
   // Back to To do with a note on its detail for the next worker, which starts afresh
   function backToTodo(c, note) {
     c.detail = `${c.detail.slice(0, MAX_DETAIL - note.length - 2)}${c.detail ? '\n\n' : ''}${note}`;
-    for (const k of ['worker', 'branch', 'worktree', 'startedAt', 'step', 'steps', 'gone', 'reviewAt', 'prUrl', 'prNumber', 'checks', 'checksDoneAt', 'summary', 'lastError', 'runAt', 'sessionId', 'shipped']) delete c[k];
+    for (const k of ['worker', 'branch', 'worktree', 'startedAt', 'step', 'steps', 'gone', 'reviewAt', 'prUrl', 'prNumber', 'checks', 'checksDoneAt', 'summary', 'lastError', 'runAt', 'sessionId', 'shipped', 'review', 'base']) delete c[k];
     c.state = 'todo';
     c.holdUntil = new Date(now() + RETRY_MS).toISOString(); // a moment to rewrite it before a new worker takes it
   }
@@ -406,11 +493,12 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
     if (url && !pr) return { error: `${url.slice(0, 100)} is not a GitHub pull request URL.` };
     if (card.state === 'review') { // already finished: a later summary or PR still lands
       if (text) card.summary = text;
-      if (pr) Object.assign(card, { prUrl: url, prNumber: +pr[1] });
+      if (pr && !isLocal(card)) Object.assign(card, { prUrl: url, prNumber: +pr[1] }); // a local quest has none
       save();
       return { card };
     }
     if (card.state !== 'in-progress') return { error: `"${card.title}" is in ${LABELS[card.state]}, so there is nothing to finish.` };
+    if (isLocal(card)) return finishLocal(card, text, url);
     if (card.requiresPr && !pr) return { error: 'This quest needs a pull request: run /ship, wait for it to open the PR, then call finish_job with its URL as pr_url.' };
     if (!card.requiresPr && !text) return { error: 'This quest needs no pull request, so the summary is its result: pass what you did or found as summary.' };
     if (card.requiresPr && card.worktree && existsSync(card.worktree)) {
@@ -430,6 +518,117 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
     return { card };
   }
 
+  // A local quest reaches Review with a summary and everything committed on its branch: nothing pushed, no PR
+  async function finishLocal(card, text, url) {
+    if (url) return { error: 'This quest is local: no pull request and no push. Call finish_job with a summary only.' };
+    if (!text) return { error: 'This quest is local, so the summary is what Vega reads before merging your branch: pass what you changed, what your review fixed and how you tested it as summary.' };
+    if (card.worktree && existsSync(card.worktree)) {
+      const why = unready(await worktreeState(card.worktree), card.branch) ?? await untracked(card.worktree);
+      if (why) return { error: `Not moved to Review: ${why}. Then re-run the fast tests and call finish_job again.` };
+      if (card.state !== 'in-progress') return { error: `"${card.title}" is in ${LABELS[card.state]}, so there is nothing to finish.` };
+    }
+    const d = await localDiff(card);
+    if (card.state !== 'in-progress') return { error: `"${card.title}" is in ${LABELS[card.state]}, so there is nothing to finish.` };
+    Object.assign(card, { state: 'review', reviewAt: new Date(now()).toISOString(), summary: text });
+    delete card.step;
+    save();
+    tell(`"${card.title}" (quest ${card.id}, ${basename(card.repo)}) is in Review.`, [
+      `Local: no pull request. Branch ${card.branch}${d ? `, ${d.count} commit${d.count === 1 ? '' : 's'} ahead of ${card.base}` : ''}. read_job shows its commits and diff stat; merge_quest merges it into ${card.base} here.`,
+      `Summary: ${card.summary.length > NOTICE_SUMMARY ? `${card.summary.slice(0, NOTICE_SUMMARY)}… (read_job for the rest)` : card.summary}`,
+    ], reviewReason(card));
+    dispatch();
+    return { card };
+  }
+
+  // New files a local quest's worker never added (.gitignore'd ones aside): merge_quest takes only what is committed,
+  // so a new module left untracked would be missing from the base. Null when there are none, or git can't say.
+  async function untracked(dir) {
+    let files;
+    try { files = (await git(['-C', dir, 'status', '--porcelain=v1', '-z', '--untracked-files=normal'], { env: PEEK_ENV })).split('\0').filter(e => e.startsWith('?? ')).map(e => e.slice(3)); } catch { return null; }
+    if (!files.length) return null;
+    const list = files.length > 5 ? `${files.slice(0, 5).join(', ')} and ${files.length - 5} more` : files.join(', ');
+    return `your worktree has new files that are not committed (${list}), and only committed work is merged. Commit the ones the change needs; delete the scratch ones (a file already handed over with give_user_file is copied, so it can go), or add them to .gitignore if they are build output`;
+  }
+
+  // A local quest's branch against its base: { base, branch, count, commits: ['abc1234 Subject'], stat }, or null
+  async function localDiff(c) {
+    if (!isLocal(c) || !c.branch || !c.base) return null;
+    const run = args => git(['-C', c.repo, ...args], { env: PEEK_ENV });
+    try {
+      const range = `refs/heads/${c.base}..refs/heads/${c.branch}`;
+      const count = +(await run(['rev-list', '--count', range])).trim();
+      const commits = (await run(['log', '--oneline', '--no-decorate', '--no-color', '-n', '30', range])).split('\n').filter(Boolean);
+      const lines = (await run(['diff', '--stat=100', '--no-color', `refs/heads/${c.base}...refs/heads/${c.branch}`])).trimEnd().split('\n').filter(Boolean);
+      return { base: c.base, branch: c.branch, count, commits, stat: (lines.length > 60 ? [...lines.slice(0, 59), `… and ${lines.length - 60} more files`, lines.at(-1)] : lines).join('\n') };
+    } catch { return null; }
+  }
+
+  // merge_quest: a local quest's branch squashed onto its base, here, with the quest's title as the message. Refused
+  // with nothing changed when its worktree has uncommitted changes, the branch conflicts with the base, the checkout
+  // that has the base out has uncommitted changes (or a merge under way), or the base moves meanwhile. Never forced:
+  // the commit is built with merge-tree and commit-tree, then the base fast-forwards to it (merge --ff-only where it is
+  // checked out, else update-ref with the old tip as a check). Then the quest is finished and its worktree removed.
+  async function merge(id) {
+    const c = find(id);
+    if (!c) return { error: `No quest with id "${id}". list_jobs shows the ids.` };
+    if (c.prUrl) return { error: `"${c.title}" has a pull request (${c.prUrl}): merge it with gh pr merge.` };
+    if (c.state !== 'review') return { error: `"${c.title}" is in ${LABELS[c.state]}: only a local quest in Review is merged.` };
+    if (!isLocal(c)) return { error: `"${c.title}" is not a local quest, so there is nothing to merge here${c.requiresPr ? '' : ': it ends in a summary; close_job accepts it'}.` };
+    if (merging.has(id)) return { error: `"${c.title}" is being merged already.` };
+    merging.add(id);
+    try { return await mergeLocal(c); } finally { merging.delete(id); }
+  }
+  async function mergeLocal(c) {
+    const { base, branch, repo } = c, nothing = 'Nothing was merged.';
+    const at = async (ref, cwd = repo) => { try { return (await git(['-C', cwd, 'rev-parse', '--verify', '--quiet', ref])).trim(); } catch { return null; } };
+    const baseTip = await at(`refs/heads/${base}^{commit}`), tip = await at(`refs/heads/${branch}^{commit}`);
+    if (!baseTip) return { error: `The base branch ${base} is gone from ${repo}. ${nothing}` };
+    if (!tip) return { error: `The quest's branch ${branch} is gone from ${repo}. ${nothing}` };
+    if (c.worktree && existsSync(c.worktree)) {
+      const st = await worktreeState(c.worktree);
+      if (st?.dirty.length) return { error: `Its worktree has changes that are not committed (${st.dirty.slice(0, 5).join(', ')}${st.dirty.length > 5 ? ', …' : ''}), made after the worker finished. ${nothing} Send it back (close_job accept: false) so a worker commits or drops them.` };
+    }
+    const ahead = +(await git(['-C', repo, 'rev-list', '--count', `${baseTip}..${tip}`])).trim();
+    if (!ahead) return { error: `${branch} has no commits that ${base} lacks. ${nothing} If that is the right result, close_job accept: true files it.` };
+    let tree;
+    try { tree = (await git(['-C', repo, 'merge-tree', '--write-tree', '--name-only', '--no-messages', baseTip, tip])).split('\n')[0].trim(); } catch (err) {
+      if (err.code === 1 && err.stdout) {
+        const files = [...new Set(String(err.stdout).split('\n').slice(1).map(l => l.trim()).filter(Boolean))];
+        return { error: `${branch} conflicts with ${base} (${base} has moved on since the quest began) in ${files.slice(0, 8).join(', ')}${files.length > 8 ? ` and ${files.length - 8} more` : ''}. ${nothing} Send it back (close_job accept: false) asking for the work on top of the current ${base}, with the conflicts resolved.` };
+      }
+      return { error: `git could not merge it: ${String(err.stderr || err.message).trim().slice(0, 300)}. ${nothing}` };
+    }
+    if (tree === await at(`${baseTip}^{tree}`)) return { error: `${base} already has every change on ${branch}. ${nothing} close_job accept: true files it.` };
+    // The checkout that has the base out (the repo's own, usually): it fast-forwards with its files, so it must be clean
+    const list = (await git(['-C', repo, 'worktree', 'list', '--porcelain'])).split('\n\n');
+    const out = list.map(b => ({ path: b.match(/^worktree (.+)$/m)?.[1], branch: b.match(/^branch (.+)$/m)?.[1] })).find(w => w.path && w.branch === `refs/heads/${base}`)?.path ?? null;
+    if (out) {
+      let dirty;
+      try { dirty = (await git(['-C', out, 'status', '--porcelain=v1', '-z', '--untracked-files=no'])).split('\0').filter(Boolean).map(e => e.slice(3)); } catch (err) { return { error: `git could not read ${out}: ${String(err.stderr || err.message).trim().slice(0, 200)}. ${nothing}` }; }
+      if (dirty.length) return { error: `The checkout at ${out} has ${base} out with changes that are not committed (${dirty.slice(0, 5).join(', ')}${dirty.length > 5 ? ', …' : ''}). ${nothing} Ask the user to commit or put those aside first; never discard them yourself.` };
+      if (await at('MERGE_HEAD', out)) return { error: `The checkout at ${out} is in the middle of a merge. ${nothing} Ask the user to finish or abort it first.` };
+    }
+    const cfg = async k => { try { return (await git(['-C', repo, 'config', k])).trim(); } catch { return ''; } };
+    const name = await cfg('user.name'), email = await cfg('user.email');
+    const env = { ...GIT_ENV, ...(name ? {} : { GIT_AUTHOR_NAME: 'Star Quest', GIT_COMMITTER_NAME: 'Star Quest' }), ...(email ? {} : { GIT_AUTHOR_EMAIL: 'star-quest@localhost', GIT_COMMITTER_EMAIL: 'star-quest@localhost' }) };
+    const moved = () => c.state !== 'review' || c.branch !== branch || find(c.id) !== c;
+    if (moved()) return { error: `"${c.title}" changed while it was being merged (now in ${LABELS[c.state]}). ${nothing}` };
+    let commit;
+    try { commit = (await git(['-C', repo, 'commit-tree', tree, '-p', baseTip, '-m', c.title, '-m', `Squash-merged by Star Quest from ${branch} (quest ${c.id}, ${ahead} commit${ahead === 1 ? '' : 's'}).`], { env })).trim(); }
+    catch (err) { return { error: `git could not make the merge commit: ${String(err.stderr || err.message).trim().slice(0, 300)}. ${nothing}` }; }
+    try {
+      if (out) await git(['-C', out, 'merge', '--ff-only', '--quiet', commit]);
+      else await git(['-C', repo, 'update-ref', '-m', `star-quest: merge quest ${c.id}`, `refs/heads/${base}`, commit, baseTip]);
+    } catch (err) { return { error: `${base} could not be moved to the merge (it may have moved meanwhile, or a file in the way at ${out ?? repo}): ${String(err.stderr || err.message).trim().slice(0, 300)}. ${nothing} Try merge_quest again.` }; }
+    const short = commit.slice(0, 7);
+    if (moved()) return { error: `"${c.title}" changed while it was being merged (now in ${LABELS[c.state]}), after ${base} had moved to ${short}: that commit is on ${base}, and the quest was left as it is.` };
+    await retire(c);
+    Object.assign(c, { state: 'done', doneAt: new Date(now()).toISOString(), reason: `Merged locally into ${base} (${short})` });
+    save();
+    dispatch();
+    return { card: c, commit: short, base, ahead };
+  }
+
   // A notice for Vega, typed in when it is at rest
   const tell = (head, lines = [], reason = REASON_OTHER) => billion()?.send([`[Job board] ${head}`, ...lines.filter(Boolean)].join('\n'), { reason });
 
@@ -444,8 +643,8 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
     }
     return null;
   }
-  async function addWorktree(card, path) {
-    const start = await startPoint(card.repo);
+  async function addWorktree(card, path, from) {
+    const start = from ?? await startPoint(card.repo);
     for (let n = 0; n < 5; n++) {
       const branch = `quest/${slug(card.title)}${n ? `-${randomBytes(2).toString('hex')}` : ''}`;
       try {
@@ -561,13 +760,26 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
     save();
     const fail = msg => {
       Object.assign(c, { state: 'todo', lastError: msg, holdUntil: new Date(now() + RETRY_MS).toISOString() });
-      for (const k of ['worker', 'startedAt', 'steps', 'branch', 'worktree', 'sessionId']) delete c[k];
+      for (const k of ['worker', 'startedAt', 'steps', 'branch', 'worktree', 'sessionId', 'review', 'base']) delete c[k];
       save();
     };
     if (!existsSync(c.repo)) return fail(`The repo ${c.repo} is gone.`);
     mkdirSync(treeDir, { recursive: true, mode: 0o700 });
     await git(['-C', c.repo, 'worktree', 'prune']).catch(() => {});
-    const wt = await addWorktree(c, path);
+    // How it is reviewed (reviewMode), decided now and kept on the card; a local quest starts from the repo's own base
+    let from;
+    if (c.requiresPr) {
+      let mode = 'pr';
+      try { mode = (await modeOf(c.repo)) === 'local' ? 'local' : 'pr'; } catch {}
+      if (c.state !== 'in-progress' || !find(c.id)) return; // closed meanwhile
+      if (mode === 'local') {
+        const base = await localBase(c.repo);
+        if (!base) return fail(`The repo ${c.repo} has no commits yet, so a quest has nothing to branch from: make a first commit.`);
+        Object.assign(c, { review: 'local', base });
+        from = base;
+      } else { c.review = 'pr'; delete c.base; }
+    }
+    const wt = await addWorktree(c, path, from);
     if (wt.error) return fail(wt.error);
     if (c.state !== 'in-progress' || !find(c.id)) { // closed while git worked
       await git(['-C', c.repo, 'worktree', 'remove', '--force', path]).catch(() => {});
@@ -621,7 +833,7 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
     if (w.shipStuck && !w.ship && working(view)) delete w.shipStuck; // past it another way (told to use gh pr create): a turn again
     // A turn that ended in a Skill(ship) call of its own, or with Claude Code suggesting "/ship" in the box: the worker
     // tried to run /ship itself, and it can't (the skill refuses; the suggestion is dim text that Enter never sends)
-    if (c.state === 'in-progress' && c.requiresPr && !w.ship && !w.shipStuck && !w.dialog && (w.shipGhosts || 0) < SHIP_GHOST_MAX && !working(view)) {
+    if (c.state === 'in-progress' && c.requiresPr && !isLocal(c) && !w.ship && !w.shipStuck && !w.dialog && (w.shipGhosts || 0) < SHIP_GHOST_MAX && !working(view)) {
       const box = composerOf(screen.rows(40));
       if (box && !box.typed && shipAsked(view, box.ghost)) { w.shipGhosts = (w.shipGhosts || 0) + 1; shipTo(id, 'tried'); }
     }
@@ -689,6 +901,7 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
   function shipTo(id, why = 'asked') {
     const w = workers.get(id), c = find(id);
     if (!c || !w || w.exited || c.state !== 'in-progress') return { error: 'That worker is not running.' };
+    if (isLocal(c)) return { error: 'This quest is local: no pull request and no /ship. Review your own diff, commit the fixes, then call finish_job with a summary.' };
     if (w.ship) return { ok: true, already: true };
     const st = w.ship = { why, phase: 'wait', enters: 0, types: 0, at: Date.now(), seenAt: null, view: null, stillSince: Date.now(), deadline: Date.now() + giveUpMs };
     delete w.shipStuck;
@@ -754,7 +967,7 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
     const c = find(id), w = workers.get(id), screen = screens.get(id);
     // Only once /ship has been sent (c.shipped: kept on the card, so a resumed worker counts): a worker that pushed as
     // it worked and stopped mid-quest has no review and no PR, and the words would mislead it
-    if (!c || !w || w.exited || w.fixNudged || !screen || c.state !== 'in-progress' || !c.requiresPr || !c.worktree || !c.shipped) return false;
+    if (!c || !w || w.exited || w.fixNudged || !screen || c.state !== 'in-progress' || !c.requiresPr || isLocal(c) || !c.worktree || !c.shipped) return false;
     if (w.ship || w.shipStuck || w.typing || w.dialog || Date.now() - w.keyAt < quietMs || now() - w.changedAt < fixIdleMs) return false;
     const view = screen.viewport() ?? [];
     if (working(view) || detectDialog(view)) return false;
@@ -835,7 +1048,7 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
     const card = c => ({
       id: c.id, title: c.title, detail: short(c.detail), repo: basename(c.repo), state: c.state, postedAt: c.postedAt,
       runAt: c.runAt ?? null, worker: c.worker ?? null, model: c.model ?? null, branch: c.branch ?? null, live: workers.has(c.id), startedAt: c.startedAt ?? null, step: c.step ?? null, steps: c.steps ?? 0,
-      gone: !!c.gone, status: statusOf(c), dialog: (d => d && c.state === 'in-progress' ? { id: d.id, question: d.question, options: d.options.map(o => o.label), footer: d.footer } : null)(workers.get(c.id)?.dialog), reviewAt: c.reviewAt ?? null, prUrl: c.prUrl ?? null, prNumber: c.prNumber ?? null, checks: c.checks ?? null,
+      gone: !!c.gone, status: statusOf(c), dialog: (d => d && c.state === 'in-progress' ? { id: d.id, question: d.question, options: d.options.map(o => o.label), footer: d.footer } : null)(workers.get(c.id)?.dialog), reviewAt: c.reviewAt ?? null, review: c.requiresPr ? c.review ?? null : null, prUrl: c.prUrl ?? null, prNumber: c.prNumber ?? null, checks: c.checks ?? null,
       summary: short(c.summary), lastError: c.lastError ?? null, scheduleId: c.scheduleId ?? null, skills: c.skills ?? [], doneAt: c.doneAt ?? null, reason: c.reason ?? null,
     });
     const finished = data.cards.filter(c => c.state === 'done').sort((a, b) => String(b.doneAt).localeCompare(String(a.doneAt)));
@@ -858,7 +1071,7 @@ export function createQuests({ skillSettings = () => ({}),  trust: trustFolder =
     view, publish, addRepo, repos: () => data.repos, cards: () => data.cards, screenOf: id => screens.get(id) ?? null,
     // The user's keys from Party's terminal, to a live worker only
     writeTo,
-    findRepo, post, list, read: find, close, finish, setStep, workerOf, statusOf, answerDialog, typeTo, shipTo, resume,
+    findRepo, post, list, read: find, close, finish, merge, localDiff, setStep, workerOf, statusOf, answerDialog, typeTo, shipTo, resume,
     // The live workers, for server/agent-watch.js: { key, name, screen, quietMs, dialog, type }
     agents: () => [...workers].filter(([, w]) => !w.exited).map(([id, w]) => ({ key: id, name: w.name, screen: screens.get(id), quietMs: now() - w.lastOutputAt, dialog: !!w.dialog, type: text => typeTo(id, text) })),
     // Vega's wake pace (server/wake.js): a worker is running (not stopped, not quiet for STALLED_MS,
