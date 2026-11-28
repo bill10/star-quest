@@ -43,7 +43,7 @@ Merges that land close together queue and go out as one release. While `package.
 
 To try the version step without touching your checkout, copy `VERSION`, `CHANGELOG.md`, `changelog.d/`, `package.json`, `package-lock.json` and `scripts/` to a throwaway folder and run `node scripts/release.js <folder>` there.
 
-**One-time setup** (already done for this repository): on npmjs.com, the package's Settings, Trusted Publisher, GitHub Actions, with this repository and the workflow file name `release.yml`. Renaming the workflow file breaks publishing until that is updated.
+**One-time setup**, by the package owner before the first release: on npmjs.com, the package's Settings, Trusted Publisher, GitHub Actions, with this repository and the workflow file name `release.yml`. Renaming the workflow file breaks publishing until that is updated.
 
 ## Where things are
 
