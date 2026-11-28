@@ -12,9 +12,21 @@ const POLL_MS = 600;
 
 const engine = connect();
 engine.on(badges); // the menu's counts
+// Another page moved a skill (skills-state): read the chart again, unless something here is mid-way
+let seenBook = null;
+engine.on(st => {
+  if (st.skills === seenBook) return;
+  seenBook = st.skills;
+  if (!st.skills || !document.body.hasAttribute('data-ready') || busy() || confirming || moveOpen()) return;
+  api('/api/skills').then(data => {
+    const shown = plateFor?.pkg ? plateFor.family : undefined;
+    apply(data);
+    if (plateFor?.pkg && plateFor.family !== shown) fill(); // the skill on the plate was moved there
+  }, () => {});
+});
 
 // ---------- state ----------
-let REGIONS = [], PKGS = [];
+let REGIONS = [], PKGS = [], FAMILIES = []; // FAMILIES: where a skill can move, [{ id, name, sigil }]
 const pkgs = new Map(), skills = new Map(); // id -> package; `${pkg id}|${name}` -> skill
 let job = null; // the server's install or uninstall, while it runs
 const params = new URLSearchParams(location.search);
@@ -54,6 +66,7 @@ function cluster(n, pitchX, maxCols) {
 // The server's chart in, the page's model out. Each skill: { key, name, what, on, pkg, branch, bi, i, n }
 function model(data) {
   REGIONS = data.regions;
+  FAMILIES = Array.isArray(data.families) ? data.families : [];
   PKGS = data.packages.map(p => ({ ...p, good: p.about, src: p.from, branches: p.branches.map(b => [b.name, b.skills]) }));
   pkgs.clear(); skills.clear();
   let order = 0;
@@ -63,7 +76,7 @@ function model(data) {
   for (const p of PKGS) {
     p.skills = [];
     p.branches.forEach(([branch, list], bi) => list.forEach((sk, i) => {
-      const s = { key: `${p.id}|${sk.name}`, name: sk.name, what: sk.line || 'No description.', on: sk.on, repo: sk.repo, pkg: p, branch, bi, i, n: order++ };
+      const s = { key: `${p.id}|${sk.name}`, name: sk.name, what: sk.line || 'No description.', on: sk.on, repo: sk.repo, family: sk.family ?? null, pkg: p, branch, bi, i, n: order++ };
       p.skills.push(s); skills.set(s.key, s);
     }));
     pkgs.set(p.id, p);
@@ -378,6 +391,7 @@ function fill(line) {
   q('#plate-name').textContent = isPkg ? t.name : short(t.name);
   q('.skill-what').textContent = (isPkg ? t.good : t.what) || 'No description.';
   q('.uninstall').hidden = true; q('.skill-body').hidden = false;
+  closeMove(false);
   confirming = false;
   facts.replaceChildren();
   alt.hidden = true; act.hidden = false; act.disabled = false;
@@ -422,7 +436,8 @@ function fill(line) {
       ...(p.mcp ? [fact('Name in Claude Code', `mcp__${p.mcp}__${t.name}`)] : p.builtin && t.name.startsWith('money_') ? [fact('Name in Claude Code', `mcp__star-quest__${t.name}`)] : short(t.name) !== t.name ? [fact('Name in Claude Code', t.name)] : []),
       fact('Region', region(p.region)?.name ?? ''),
       fact('State', p.builtin ? (p.soon ?? (p.installed ? `Ready: mine while ${p.name} is installed` : `Comes with ${p.name} when you install it`)) : p.mcp ? `Part of ${p.name}’s MCP server` : t.on ? 'On: I can pick it for a quest' : p.off ? 'Off with its package: installed, left out of quests' : 'Turned off: installed, left out of quests'),
-      ...(t.repo ? [fact('Where', `The ${t.repo} repo only`)] : []));
+      ...(t.repo ? [fact('Where', `The ${t.repo} repo only`)] : []),
+      ...(t.family ? [familyFact(t)] : []));
     if (p.builtin) {
       act.hidden = true;
       then.textContent = `Part of ${p.name}, for me only: workers never get it. It comes and goes with the package.`;
@@ -443,6 +458,101 @@ function fill(line) {
   q('.gem.big').dataset.state = plate.dataset.state;
 }
 
+// ---------- Move to…: a skill into another family (skill-families.json's "skills"; POST /api/skills/move) ----------
+// The family decides which quests get the skill in full (post_job's skills). The list is a popover over the plate: the
+// families by sigil and name, the skill's own ticked, then New family…, which asks for a name. Enter opens it, the
+// arrows walk it, Esc closes it (and only it).
+const moveList = document.getElementById('move-list'), picks = moveList.querySelector('.move-picks');
+const moveNew = moveList.querySelector('.move-new'), moveName = moveNew.querySelector('input');
+const famOf = id => FAMILIES.find(f => f.id === id) ?? { id, name: id, sigil: 'scroll' };
+const sigil = f => { const i = el('i', `i i-${f.sigil}`); i.ariaHidden = 'true'; return i; };
+let moveBtn = null; // the open list's Move to… button
+const moveOpen = () => moveList.matches(':popover-open');
+function familyFact(t) {
+  const d = el('div', 'fam'), v = el('dd'), f = famOf(t.family);
+  const name = el('span', 'fam-name'); name.append(sigil(f), el('b', null, f.name));
+  const b = el('button', 'btn plain move', 'Move to…');
+  b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-controls', 'move-list'); b.setAttribute('aria-expanded', 'false');
+  b.setAttribute('aria-label', `Move ${short(t.name)} to another family`);
+  b.addEventListener('click', () => (moveOpen() ? closeMove(true) : openMove(b)));
+  v.append(name, b);
+  d.append(el('dt', null, 'Family'), v);
+  return d;
+}
+function placeMove() { // over the button when there's room, else under it; inside the window at any width
+  if (!moveBtn) return;
+  const r = moveBtn.getBoundingClientRect(), w = moveList.offsetWidth, h = moveList.offsetHeight;
+  moveList.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+  moveList.style.top = `${r.top - h - 6 >= 8 ? r.top - h - 6 : Math.min(r.bottom + 6, innerHeight - h - 8)}px`;
+}
+const items = () => [...moveList.querySelectorAll('[role^="menuitem"]')];
+function openMove(b) {
+  const t = plateFor;
+  if (!t?.family) return;
+  moveBtn = b;
+  picks.replaceChildren(...FAMILIES.map(f => {
+    const it = el('button', 'pick');
+    it.type = 'button'; it.role = 'menuitemradio'; it.dataset.family = f.id; it.tabIndex = -1;
+    it.setAttribute('aria-checked', String(f.id === t.family));
+    it.append(sigil(f), el('span', null, f.name));
+    if (f.id === t.family) { const tick = el('i', 'i i-tick now'); tick.ariaHidden = 'true'; it.append(tick); }
+    return it;
+  }), Object.assign(el('button', 'pick add'), { type: 'button', role: 'menuitem', tabIndex: -1, textContent: 'New family…' }));
+  moveNew.hidden = true; picks.hidden = false;
+  moveList.showPopover();
+  b.setAttribute('aria-expanded', 'true');
+  placeMove();
+  pickFocus(picks.querySelector('[aria-checked="true"]') ?? items()[0]);
+}
+const pickFocus = it => { it.focus({ preventScroll: true }); it.scrollIntoView({ block: 'nearest' }); }; // inside the list's own scroll, never the page's
+function closeMove(refocus) {
+  if (moveOpen()) moveList.hidePopover();
+  const b = moveBtn;
+  moveBtn = null;
+  b?.setAttribute('aria-expanded', 'false');
+  if (refocus && b?.isConnected) b.focus({ preventScroll: true });
+}
+moveList.addEventListener('toggle', e => { if (e.newState === 'closed' && moveBtn) { moveBtn.setAttribute('aria-expanded', 'false'); moveBtn = null; } }); // a click outside
+addEventListener('resize', placeMove);
+async function move(body) {
+  const t = plateFor;
+  if (!t?.family) return;
+  const was = t.family;
+  closeMove(false);
+  try {
+    apply(await api('/api/skills/move', { skill: t.name, ...body }));
+    const s = plateFor;
+    if (!s?.pkg) return;
+    const f = famOf(s.family);
+    fill(s.family === was ? `Already in ${f.name}.` : `Moved to ${f.name}.`);
+    s.el.classList.remove('just'); void s.el.offsetWidth; s.el.classList.add('just');
+  } catch (err) { fill(err.message); }
+  facts.querySelector('.move')?.focus({ preventScroll: true });
+}
+picks.addEventListener('click', e => {
+  const it = e.target.closest('.pick');
+  if (!it) return;
+  if (it.classList.contains('add')) { // New family…: its name, then Add
+    picks.hidden = true; moveNew.hidden = false; moveName.value = '';
+    placeMove(); moveName.focus({ preventScroll: true });
+    return;
+  }
+  move({ family: it.dataset.family });
+});
+moveNew.addEventListener('submit', e => {
+  e.preventDefault();
+  const name = moveName.value.replace(/\s+/g, ' ').trim();
+  if (name) move({ newName: name });
+});
+moveNew.querySelector('[data-back]').addEventListener('click', () => { moveNew.hidden = true; picks.hidden = false; placeMove(); pickFocus(items().at(-1)); });
+moveList.addEventListener('keydown', e => {
+  if (!picks.hidden && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+    const all = items(), at = all.indexOf(document.activeElement);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length;
+    e.preventDefault(); pickFocus(all[next]);
+  } else if (e.key === 'Tab' && !picks.hidden) { e.preventDefault(); closeMove(true); } // a menu is one stop: Tab leaves it
+});
+
 function show(target, { focus = true, line } = {}) {
   if (plateFor?.el) plateFor.el.removeAttribute('aria-current');
   plateFor = target;
@@ -458,6 +568,7 @@ function show(target, { focus = true, line } = {}) {
 }
 function hide() {
   if (!plateFor) return;
+  closeMove(false);
   const back = plateFor.el;
   back.removeAttribute('aria-current');
   plateFor = null;
@@ -656,8 +767,9 @@ stage.addEventListener('keydown', e => {
   best.el.focus();
   if (phone()) best.el.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
 });
-// Esc steps back one thing at a time: the confirm, then the plate, then the constellation. Only then does mock.js take it Home.
+// Esc steps back one thing at a time: the Move to… list, the confirm, then the plate, then the constellation. Only then does mock.js take it Home.
 addEventListener('keydown', e => {
+  if (e.key === 'Escape' && moveOpen()) { e.preventDefault(); e.stopImmediatePropagation(); closeMove(true); return; } // the list first, whatever has the focus
   if (e.key !== 'Escape' || (!plateFor && !openPkg) || e.target.closest?.('input:not([type="radio"])')) return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (confirming) { q('[data-no]').click(); return; }

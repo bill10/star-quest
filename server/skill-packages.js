@@ -31,7 +31,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, realpat
 import { homedir } from 'os';
 import { basename, join, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
-import { familyOf, installedSkills, oneLine, readMap, OTHER } from './skills.js';
+import { familyChoices, familyOf, installedSkills, oneLine, readMap, OTHER } from './skills.js';
 import { connect as moneyConnect, dbPath as moneyDb, moneyDir } from './money/store.js';
 import { itemTokens as moneyItemTokens } from './money/secrets.js';
 
@@ -86,8 +86,8 @@ function hasMcpServer(home, dir, name) {
   return [join(dir, '.claude.json'), join(home, '.claude.json')].some(f => Object.hasOwn(json(f)?.mcpServers ?? {}, name));
 }
 
-// The chart: { regions: [{ id, name, at, size }], packages: [...] }, every package with its branches of skills.
-// A package: { id, name, from, about, region, installed, locked, plugin, off, canInstall, canUninstall, count, branches: [{ name, skills: [{ name, line, on, repo? }] }] }
+// The chart: { regions: [{ id, name, at, size }], packages: [...], families: [{ id, name, sigil }] }, every package with its branches of skills.
+// A package: { id, name, from, about, region, installed, locked, plugin, off, canInstall, canUninstall, count, branches: [{ name, skills: [{ name, line, on, repo?, family? }] }] }
 export function scanPackages({ configDir, home = homedir(), claudeDir, repos = [], catalog = readCatalog() }) {
   const dir = claudeDirOf(home, claudeDir);
   const map = readMap(configDir), sw = readSwitches(configDir), off = new Set(sw.off);
@@ -124,7 +124,8 @@ export function scanPackages({ configDir, home = homedir(), claudeDir, repos = [
     const lineOf = name => cat?.branches?.flatMap(b => b[1]).find(x => Array.isArray(x) && x[0] === bare(name))?.[1] ?? '';
     const mcp = mcpOf(cat);
     const builtin = isBuiltin(cat);
-    const skills = installed && !mcp && !builtin ? found.skills.map(s => ({ name: s.name, line: s.line ?? (oneLine(s.description) || lineOf(s.name)), on: !pluginOff && !(plugin ? false : off.has(s.name)), ...(s.repo ? { repo: basename(s.repo) } : {}) }))
+    // family: the skill's family id (server/skills.js familyOf), for a skill the page can move: one found on disk, not Claude Code's own
+    const skills = installed && !mcp && !builtin ? found.skills.map(s => ({ name: s.name, line: s.line ?? (oneLine(s.description) || lineOf(s.name)), on: !pluginOff && !(plugin ? false : off.has(s.name)), ...(s.repo ? { repo: basename(s.repo) } : {}), ...(found.builtin ? {} : { family: familyOf(s, map) }) }))
       : (cat?.branches ?? []).flatMap(([, l]) => l.map(([name, line]) => ({ name, line, on: true })));
     const groups = new Map();
     const put = (b, s) => { if (!groups.has(b)) groups.set(b, []); groups.get(b).push(s); };
@@ -166,7 +167,9 @@ export function scanPackages({ configDir, home = homedir(), claudeDir, repos = [
   // In the map's package order, then installed first, then by name
   const order = Object.keys(map.packages), at = id => (order.includes(id) ? order.indexOf(id) : order.length);
   packages.sort((a, b) => at(a.id) - at(b.id) || b.installed - a.installed || a.name.localeCompare(b.name));
-  return { regions, packages };
+  // The families a skill can move to (the page's Move to… list)
+  const used = packages.flatMap(p => p.branches.flatMap(b => b.skills.map(s => s.family).filter(Boolean)));
+  return { regions, packages, families: familyChoices(map, used) };
 }
 
 // A command run to its end: { code, out } (the last few KB of its output). Rejects when it can't start.
