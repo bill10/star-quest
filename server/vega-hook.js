@@ -24,7 +24,7 @@ const PROMPT_HEAD = 200; // enough to see whose turn it is; the rest of the prom
 
 // The one input value Home's status line shows: the first of these keys present as text (Bash: its description, else
 // its command), cut to a few hundred characters. Home cuts the line again.
-export const MAIN_INPUT = ['description', 'file_path', 'path', 'pattern', 'query', 'url', 'prompt', 'command', 'title', 'text', 'name', 'id'];
+export const MAIN_INPUT = ['action_summary', 'description', 'file_path', 'path', 'pattern', 'query', 'url', 'prompt', 'command', 'title', 'text', 'name', 'id'];
 const INPUT_MAX = 300;
 export function mainInput(input, keys = MAIN_INPUT) {
   for (const k of keys) {
@@ -34,16 +34,42 @@ export function mainInput(input, keys = MAIN_INPUT) {
   return null;
 }
 
+// The browser's tools (Claude in Chrome, the desktop app's browser pane) have few of those keys: a step says what it
+// does in action_summary, a browser_batch inside its actions, and a look at the page often says nothing at all.
+export const BROWSER_TOOL = /^mcp__(?:remote-devices__)?(?:claude-in-chrome|Claude_Browser)__(.+)$/;
+const LOOKS = ['screenshot', 'zoom', 'wait', 'scroll', 'scroll_to', 'hover']; // the computer tool's actions that only look
+const READS = ['read_page', 'get_page_text', 'find', 'read_console_messages', 'read_network_requests'];
+
+// The one value of a tool call that Home shows, as { key, value }, or null. A key of 'action_summary' is a sentence
+// shown alone. A browser step always gives one of that or 'url' (where it goes), so its bare tool name never shows.
+// Given its own answer back as the input (what trim sends), it answers the same.
+export function shownInput(tool, input) {
+  const first = (from, keys) => {
+    const key = keys.find(k => mainInput(from, [k]));
+    return key ? { key, value: mainInput(from, [key]) } : null;
+  };
+  if (tool === 'Bash') return first(input, ['description', 'command']);
+  const step = BROWSER_TOOL.exec(tool)?.[1];
+  if (!step) return first(input, MAIN_INPUT);
+  const actions = step === 'browser_batch' && Array.isArray(input?.actions) ? input.actions : [];
+  const found = [input, ...actions.map(a => a?.input)].map(i => first(i, ['action_summary'])).find(Boolean)
+    ?? [...actions.filter(a => a?.name === 'navigate').map(a => a.input), input].map(i => first(i, ['url'])).find(Boolean);
+  if (found) return found;
+  const quiet = READS.includes(step) ? 'Reading the page'
+    : step === 'computer' && LOOKS.includes(input?.action) ? 'Looking at the page'
+      : 'Working in the browser';
+  return { key: 'action_summary', value: quiet };
+}
+
 // What goes to the server: whose turn, which tool, the closing text, and the one main input value of a tool call
-// (see mainInput). Never a tool's result or the rest of its input.
+// (see shownInput). Never a tool's result or the rest of its input.
 export function trim(p = {}) {
   const keep = ['hook_event_name', 'session_id', 'prompt_id', 'agent_id', 'agent_type', 'stop_hook_active', 'tool_name', 'tool_use_id'];
   const out = Object.fromEntries(keep.filter(k => p[k] !== undefined).map(k => [k, p[k]]));
   if (typeof p.prompt === 'string') out.prompt = p.prompt.slice(0, PROMPT_HEAD);
   if (p.tool_name && p.tool_input && typeof p.tool_input === 'object') {
-    const keys = p.tool_name === 'Bash' ? ['description', 'command'] : MAIN_INPUT;
-    const k = keys.find(key => typeof p.tool_input[key] === 'string' && p.tool_input[key].trim());
-    if (k) out.tool_input = { [k]: mainInput(p.tool_input, [k]) };
+    const shown = shownInput(p.tool_name, p.tool_input);
+    if (shown) out.tool_input = { [shown.key]: shown.value };
   }
   if (p.hook_event_name === 'Stop' && 'last_assistant_message' in p) out.last_assistant_message = p.last_assistant_message;
   return out;
