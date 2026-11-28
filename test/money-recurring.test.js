@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
+import { createHash } from 'crypto';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import * as store from '../server/money/store.js';
@@ -313,6 +314,7 @@ test('a Zelle line is its payee: the Conf# and memo left out, short names kept',
   assert.notEqual(k('Zelle payment to Pat Lee Conf# 1'), k('Zelle payment to Pat Leeds Conf# 1'));
   assert.equal(k('Zelle'), 'zelle', 'no payee: the name as before');
   assert.equal(k('Zelle payment to: Al Wu'), 'zelle al wu');
+  assert.equal(k('Zelle Recurring payment to Pat Lee Conf# ab12cd'), 'zelle pat lee');
   assert.notEqual(k('Zelle payment to: Al Wu'), k('Zelle payment to: Bo Li'));
   assert.equal(k('Zelle payment to Pat Lee for October rent'), 'zelle pat lee');
   assert.equal(k('ZELLE TO LEE PAT ON 10/12 REF # PP0A1B'), 'zelle lee pat');
@@ -344,5 +346,32 @@ test('not a move: a second policy started before the first stopped; a move back 
     detect.runOne(db, rule, AS_OF);
     const skipped = db.prepare("SELECT payload_json FROM alerts WHERE kind='anomaly:recurring_changed'").all().map(r => JSON.parse(r.payload_json));
     assert.deepEqual(skipped.map(a => [a.merchant, a.mask]), [['Harborline Insurance', '3333']], 'the cancelled policy is a real skip; Streamly is not');
+  } finally { cleanup(); }
+});
+
+// Value: protects=the upgrade for stores holding Zelle streams keyed the old way; fails_when=the first refresh after the payee key gives an existing Zelle bill a fresh first_seen_at, so new_recurring announces it as new; why_new=merchantKey reads Zelle payees now; seam=refresh on a store seeded as the previous code wrote it, then the copied new_recurring detector; no_claim=none
+test('Zelle streams stored the old way keep first_seen_at: no new_recurring for an existing Zelle bill', () => {
+  const { db, cleanup } = setup();
+  try {
+    const on = (from, k) => iso(months(-k, new Date(`${days(from)}T00:00:00Z`)));
+    for (let k = 6; k >= 0; k--) txn(db, 'chk', on(-5, k), 221.02, `Zelle Recurring payment to Pat Lee Conf# ab${k}2cd`);
+    for (let k = 6; k >= 0; k--) txn(db, 'chk', on(-7, k), 80, `Zelle payment to Al Wu Conf# x${k}9`, 'Zelle');
+    // the rows as the previous code wrote them: group key "n:" + its merchantKey ("zelle pat lee"; "zelle" from the bank's
+    // bare "Zelle"), its stream_id hash, merchant_name from the charges, the last raw name as the description
+    const oldId = key => 'sq:' + createHash('sha1').update(`chk|outflow|${key}|MONTHLY`).digest('hex').slice(0, 20);
+    const ins = db.prepare('INSERT INTO recurring (stream_id, account_id, direction, merchant_entity_id, merchant_name, description, frequency, avg_amount, last_amount, first_date, last_date, predicted_next_date, status, is_active, first_seen_at) '
+      + "VALUES (?, 'chk', 'outflow', NULL, ?, ?, 'MONTHLY', ?, ?, ?, ?, ?, 'MATURE', 1, ?)");
+    const SEEN = `${days(-150)} 08:00:00`;
+    ins.run(oldId('n:zelle pat lee'), null, 'Zelle Recurring payment to Pat Lee Conf# ab12cd', 221.02, 221.02, on(-5, 6), on(-5, 1), on(-5, 0), SEEN);
+    ins.run(oldId('n:zelle'), 'Zelle', 'Zelle payment to Al Wu Conf# x19', 80, 80, on(-7, 6), on(-7, 1), on(-7, 0), SEEN);
+    store.setState(db, 'recurring_refreshed_at', `${days(-1)} 12:00:00`); // not the first refresh: nothing is excused as the switch-over
+
+    recurring.refresh(db, AS_OF);
+    const rows = streams(db);
+    assert.deepEqual(rows.map(r => [r.description.replace(/ Conf#.*/, ''), r.first_seen_at]).sort(),
+      [['Zelle Recurring payment to Pat Lee', SEEN], ['Zelle payment to Al Wu', SEEN]], 'one row each, first seen when they were');
+    assert.equal(rows.find(r => /pat lee/i.test(r.description)).stream_id, oldId('n:zelle pat lee'), 'a payee the old key already read keeps its id');
+    detect.runOne(db, detect.detectors().find(f => f.endsWith('/new_recurring.sql')), AS_OF);
+    assert.deepEqual(db.prepare("SELECT payload_json FROM alerts WHERE kind='new_recurring'").all(), []);
   } finally { cleanup(); }
 });

@@ -93,7 +93,7 @@ const ZELLE = /\bzelle\b/i;
 export function zellePayee(s) {
   const m = String(s ?? '').toLowerCase().match(/\bzelle\b(.*)$/);
   if (!m) return null;
-  const rest = m[1].replace(/^[^a-z]*(?:(?:payment|transfer|pmt|instant|sent|send|debit)\b[^a-z]*)*(?:(?:to|from)\b[^a-z]*)?/, '')
+  const rest = m[1].replace(/^[^a-z]*(?:(?:payment|transfer|pmt|instant|sent|send|debit|recurring|scheduled|online)\b[^a-z]*)*(?:(?:to|from)\b[^a-z]*)?/, '')
     .split(/\b(?:conf|confirmation|ref|reference|memo|id|for|jpm)\b|\bon\s+\d|[#;:\d]/)[0];
   const words = rest.replace(/[^a-z]+/g, ' ').trim();
   return words || null;
