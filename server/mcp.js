@@ -1,7 +1,7 @@
 // Star Quest's MCP server, over Streamable HTTP's JSON replies (POST /mcp, a
 // bearer token per agent). Ported from Agent 007's server/mcp.js. Vega's
 // tools: tell_user, set_status, notify_user, show_email_draft and post_note with the Bulletin's
-// (list_bulletin, drop_item, set_round_brief, release_bulletin), and the quest log's
+// (list_bulletin, drop_item, rank_questions, set_round_brief, release_bulletin), and the quest log's
 // (post_job, list_jobs, read_job, close_job, add_repo), the Backpack's
 // give_user_file, and set_next_wake for its operating loop (server/wake.js), and, while Finance is installed, its money
 // tools (server/money/tools.js, ctx.money). A worker's: set_step, ask_for_ship, finish_job and give_user_file, on its own card only:
@@ -82,9 +82,9 @@ export const TOOLS = [
         project: { type: 'string', maxLength: 200, description: 'The project it is about, or "general" (the default). The Bulletin groups by project.' },
         urgency: {
           type: 'string', enum: ['blocking', 'normal', 'low'],
-          description: 'Its place in its project on the Bulletin: blocking (something is stopped until they answer) first, then normal (the default), then low.',
+          description: 'Its place on the Bulletin, across every project: blocking (something is stopped until they answer) first, then normal (the default), then low.',
         },
-        rank: { type: 'integer', minimum: 1, maximum: 99, description: 'Optional: your order among the project\'s open questions of the same urgency, 1 first.' },
+        rank: { type: 'integer', minimum: 1, maximum: 99, description: 'Optional: your order among the open questions of the same urgency, 1 first. rank_questions changes it later.' },
         ...FILES,
       },
       required: ['text'],
@@ -179,8 +179,9 @@ export const TOOLS = [
   },
   {
     name: 'list_bulletin',
-    description: 'List what is open on the user\'s Bulletin, your questions and notes, by project, with each item\'s number. '
-      + 'Use it to drop what no longer matters (drop_item).',
+    description: 'List what is open on the user\'s Bulletin: your questions in the order the user sees them (urgency, then your '
+      + 'rank, across every project), then your notes, each with its number and project. Use it to drop what no longer matters '
+      + '(drop_item) and to re-order what stays (rank_questions). Never ask again a question that is already open here.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -193,6 +194,35 @@ export const TOOLS = [
         item: { type: 'integer', minimum: 1, description: 'Its number on the Bulletin, as list_bulletin shows it.' },
         q: { type: 'integer', minimum: 1, description: 'A question\'s number: 3 for Q3.' },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'rank_questions',
+    description: 'Re-order the open questions on the user\'s Bulletin, most pressing first. The Bulletin lists them in one order '
+      + 'across every project: by urgency (blocking, normal, low), then by the place you give them here. List questions by q '
+      + '(12 for Q12) in the order you want; give urgency on an entry to change it. Urgency still comes first: your order '
+      + 'decides within each urgency. Questions you leave out keep their urgency and come after the listed ones of the same '
+      + 'urgency. Every q must be an open question (list_bulletin): if one is not, nothing changes '
+      + 'and the reply says which. Run it in your Daily routine after dropping what is moot, when any question is open.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        order: {
+          type: 'array', minItems: 1, maxItems: 99,
+          items: {
+            type: 'object',
+            properties: {
+              q: { type: 'integer', minimum: 1, description: 'The question\'s number: 12 for Q12.' },
+              urgency: { type: 'string', enum: ['blocking', 'normal', 'low'], description: 'Optional: its new urgency. Left out, it keeps the one it has.' },
+            },
+            required: ['q'],
+            additionalProperties: false,
+          },
+          description: 'The open questions, most pressing first.',
+        },
+      },
+      required: ['order'],
       additionalProperties: false,
     },
   },
@@ -213,7 +243,7 @@ export const TOOLS = [
   },
   {
     name: 'release_bulletin',
-    description: 'Release the Bulletin now, the twice-a-day summary of everything open: your brief goes on top, what the user '
+    description: 'Release the Bulletin now, the summary of everything open after each run of your Daily routine: your brief goes on top (what the user reads in your box there until the next, even with nothing open), what the user '
       + 'answered or cleared since the last one folds into the past list, and every question and note still open stays, '
       + 'with what came since marked new. Nothing waits for it: your questions and notes reach the user when you make them. '
       + 'Run it at the end of your Daily routine, once the brief is written; Star Quest releases none on its own clock '
@@ -423,12 +453,18 @@ const CALLS = {
   list_bulletin: (a, chat, bulletin) => {
     const r = bulletin.list();
     const head = `On the user's Bulletin${r.edition ? ` (last released ${r.edition})` : ''}:`;
-    if (!r.projects.length) return `${head} nothing open.`;
+    if (!r.questions.length && !r.notes.length) return `${head} nothing open.`;
     const recent = Date.parse(r.recentAfter) || 0; // as the page's New questions: since the bulletin before the one out
-    return `${head}\n\n${r.projects.map(({ project, items }) => `${project} (${items.length})\n${items.map(i => {
-      const bits = [i.kind === 'note' ? 'note' : `Q${i.n}`, i.series ? `series ${i.series}` : null, i.urgency && i.urgency !== 'normal' ? i.urgency : null, i.rank ? `rank ${i.rank}` : null, i.kind !== 'note' && (!recent || Date.parse(i.at) > recent) ? 'new' : null];
+    const line = i => {
+      const bits = [i.kind === 'note' ? 'note' : `Q${i.n}`, i.project, i.series ? `series ${i.series}` : null, i.urgency && i.urgency !== 'normal' ? i.urgency : null, i.rank ? `rank ${i.rank}` : null, i.kind !== 'note' && (!recent || Date.parse(i.at) > recent) ? 'new' : null];
       return `  ${i.num}. [${bits.filter(Boolean).join(', ')}] ${oneLine(i.title ? `${i.title}: ${i.text}` : i.text)}`;
-    }).join('\n')}`).join('\n\n')}`;
+    };
+    return [head, ...[['Questions, in the user\'s order', r.questions], ['Notes', r.notes]].filter(([, l]) => l.length)
+      .map(([name, l]) => `${name} (${l.length})\n${l.map(line).join('\n')}`)].join('\n\n');
+  },
+  rank_questions: (a, chat, bulletin) => {
+    const r = bulletin.rank(a.order);
+    return r.error ? r : `Re-ranked. The questions on the Bulletin now read: ${r.order.map(i => `Q${i.q}${i.urgency !== 'normal' ? ` (${i.urgency})` : ''}`).join(', ')}.`;
   },
   drop_item: (a, chat, bulletin) => {
     if (a.item === undefined && a.q === undefined) return { error: 'Name it by item (its Bulletin number) or q (3 for Q3).' };

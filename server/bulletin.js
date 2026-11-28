@@ -107,11 +107,9 @@ export const titleOf = id => { const h = +String(id).slice(11, 13); return `${h 
 const ORDER = { blocking: 0, normal: 1, low: 2 };
 export const byPriority = (a, b) => (ORDER[a.urgency] ?? 1) - (ORDER[b.urgency] ?? 1)
   || (a.rank ?? Infinity) - (b.rank ?? Infinity) || String(b.at).localeCompare(String(a.at));
-// The open items as the paper shows them: projects in the order of their first item, each project's items by priority
-export function ordered(items) {
-  const sorted = [...items].sort(byPriority), projects = [...new Set(sorted.map(i => i.project))];
-  return sorted.sort((a, b) => projects.indexOf(a.project) - projects.indexOf(b.project) || byPriority(a, b));
-}
+// The open items as the paper shows them: one order across every project, by priority (the page groups only the notes by project)
+export const ordered = items => [...items].sort(byPriority);
+export const MAX_RANKED = 99;
 
 const label = i => (i.kind === 'note' ? `note ${i.num}` : `item ${i.num} (Q${i.n})`);
 const list = items => items.map(label).join(', ');
@@ -139,16 +137,19 @@ export function createBulletin({ configDir, chat, billion = () => null, broadcas
   // The next edition the user should expect: after now and after the last one (one started early has gone)
   // (Vega mode has none: Vega starts it)
   const coming = () => (mode === 'clock' ? nextSlot(Math.max(now(), Date.parse(state.lastAt) || 0), clockTimes) : null);
-  const routineAt = () => { if (mode !== BILLION) return null; try { return routine() ?? null; } catch { return null; } };
+  // ...never one already past (a schedule not yet moved on): no time rather than a wrong one
+  const routineAt = () => { if (mode !== BILLION) return null; try { const r = routine(); return r && Date.parse(r) > now() ? r : null; } catch { return null; } };
   const since = () => Date.parse(state.edition?.releasedAt) || 0;
   // New questions are those after the edition before the one on the paper (all of them before a second edition)
   const recentAfter = () => Date.parse(state.edition?.prevAt) || 0;
   const strip = ({ urgency, rank, ...i }) => i;
+  // On the paper now: urgency and rank stay, so the page keeps a closed question in its place a moment (byPriority)
+  const paper = ({ urgency, rank, ...i }) => ({ ...i, ...(urgency && urgency !== 'normal' ? { urgency } : {}), ...(rank ? { rank } : {}) });
   const titled = e => ({ ...e, title: e.id ? titleOf(e.id) : 'Bulletin' });
   // What a page gets: the edition on the paper with every open item (new since it, marked), then what closed since; the past editions
   function view() {
     const t = since(), r = recentAfter(), e = state.edition ?? { id: null };
-    const mark = i => ({ ...strip(i), ...(t && Date.parse(i.at) > t ? { fresh: true } : {}), ...(!r || Date.parse(i.at) > r ? { recent: true } : {}) });
+    const mark = i => ({ ...paper(i), ...(t && Date.parse(i.at) > t ? { fresh: true } : {}), ...(!r || Date.parse(i.at) > r ? { recent: true } : {}) });
     const { prevAt, ...shown } = e;
     const items = [...ordered(state.open).map(mark), ...state.closed.map(mark)];
     return { type: 'bulletin-state', on, mode, times, next: coming()?.id ?? null, routineAt: routineAt(), current: { ...titled(shown), items }, past: state.past.map(({ prevAt, ...p }) => ({ ...titled(p), items: p.items.map(strip) })) };
@@ -212,7 +213,9 @@ export function createBulletin({ configDir, chat, billion = () => null, broadcas
     // Numbers stay as they are (Qn and note n are how answers and replies route); a new item takes the smallest free number
     const stale = prev ? ordered(state.open).filter(i => Date.parse(i.at) <= before) : [];
     const fresh = state.open.filter(i => Date.parse(i.at) > before);
-    state.edition = { id: slot.id, at: new Date(slot.at).toISOString(), releasedAt: at, prevAt: prev?.releasedAt ?? null, ...(state.brief ? { brief: state.brief } : {}), ...(early ? { early: true } : {}), ...(by ? { by } : {}) };
+    // The brief: the one queued for this release; one the user or the safety net starts keeps Vega's latest summary on top
+    const brief = state.brief ?? (by !== 'billion' ? prev?.brief : undefined);
+    state.edition = { id: slot.id, at: new Date(slot.at).toISOString(), releasedAt: at, prevAt: prev?.releasedAt ?? null, ...(brief ? { brief } : {}), ...(early ? { early: true } : {}), ...(by ? { by } : {}) };
     delete state.brief;
     state.lastAt = state.edition.at;
     save();
@@ -311,10 +314,10 @@ export function createBulletin({ configDir, chat, billion = () => null, broadcas
       return { ok: true, id: item.id, num: item.num, project: item.project, open: state.open.length, ...(old.length ? { replaced: old.map(i => i.num) } : {}), ...(item.files ? { files: item.files } : {}) };
     },
 
-    // list_bulletin: what is open on the user's paper, by project, in the paper's order.
+    // list_bulletin: what is open on the user's paper, in the paper's order: the questions in one order across projects, then the notes.
     list() {
-      const items = ordered(state.open), projects = [...new Set(items.map(i => i.project))];
-      return { projects: projects.map(project => ({ project, items: items.filter(i => i.project === project) })), edition: state.edition?.id ?? null, since: since() ? state.edition.releasedAt : null, recentAfter: state.edition?.prevAt ?? null, mode, next: coming()?.id ?? null };
+      const items = ordered(state.open);
+      return { questions: items.filter(i => i.kind !== 'note'), notes: items.filter(i => i.kind === 'note'), edition: state.edition?.id ?? null, since: since() ? state.edition.releasedAt : null, recentAfter: state.edition?.prevAt ?? null, mode, next: coming()?.id ?? null };
     },
 
     // Whether the item with this id is still open on the paper
@@ -333,6 +336,34 @@ export function createBulletin({ configDir, chat, billion = () => null, broadcas
       save();
       publish();
       return { ok: true, kind: i.kind, num: i.num, n: i.n };
+    },
+
+    // rank_questions: Vega re-orders the open questions, most pressing first. order: [{ q, urgency? }]; each named one takes
+    // its place in the list as its rank (1 first) and, if given, a new urgency. The ones left out keep their urgency and lose
+    // their rank, so they come after the ranked ones of the same urgency. All or nothing: one bad entry and nothing changes.
+    rank(order) {
+      if (!Array.isArray(order) || !order.length) return { error: 'order must list at least one open question: [{ q: 12 }, { q: 9 }].' };
+      if (order.length > MAX_RANKED) return { error: `order can rank up to ${MAX_RANKED} questions.` };
+      const picked = [], bad = [];
+      for (const [k, e] of order.entries()) {
+        const q = e?.q;
+        if (!Number.isInteger(q) || q < 1) return { error: `Entry ${k + 1} needs q, a question's number (12 for Q12).` };
+        if (e.urgency != null && !URGENCIES.includes(e.urgency)) return { error: `Q${q}: urgency must be "blocking", "normal" or "low", not ${JSON.stringify(e.urgency)}.` };
+        if (picked.some(x => x.q === q)) return { error: `Q${q} is listed twice; name each question once.` };
+        const i = state.open.find(x => x.kind !== 'note' && x.n === q);
+        if (!i) {
+          const seen = everything().find(x => x.kind !== 'note' && x.n === q);
+          bad.push(seen ? `Q${q} is closed already (${seen.status})` : `Q${q} is not on the Bulletin`);
+        }
+        picked.push({ q, i, urgency: e.urgency });
+      }
+      if (bad.length) return { error: `${bad.join('; ')}. Nothing was re-ranked: list_bulletin shows the open questions.` };
+      const named = new Set(picked.map(x => x.i));
+      for (const i of state.open) if (i.kind !== 'note' && !named.has(i)) delete i.rank;
+      picked.forEach(({ i, urgency }, k) => { i.rank = k + 1; if (urgency) i.urgency = urgency; });
+      save();
+      publish();
+      return { ok: true, order: ordered(state.open).filter(i => i.kind !== 'note').map(i => ({ q: i.n, num: i.num, project: i.project, urgency: i.urgency ?? 'normal', ...(i.rank ? { rank: i.rank } : {}) })) };
     },
 
     // set_round_brief: for the next edition (kept until it goes out) or the one on the paper now. "" clears it.

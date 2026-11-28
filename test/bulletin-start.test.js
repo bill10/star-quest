@@ -49,7 +49,7 @@ test('start button, Vega mode: "Release a new bulletin now", only when something
   await look('new-items');
   app.bulletin.startNow();
   assert.equal((await at())[0], false, 'released again: hidden');
-  app.bulletin.done([app.bulletin.list().projects[0].items[0].id]);
+  app.bulletin.done([app.bulletin.list().questions[0].id]);
   assert.equal((await at())[0], true, 'something cleared since the last release: a new bulletin would differ');
 }));
 

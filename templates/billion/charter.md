@@ -88,7 +88,7 @@ are done with this one.
 ## The Bulletin
 
 The Bulletin is where the user sees, at a glance, everything you have asked or
-told them that is still open, grouped by project, so nothing is buried in the
+told them that is still open, so nothing is buried in the
 chat. Everything on it is also said in chat when you make it: chat stays the
 main channel, the Bulletin is the collection.
 
@@ -97,8 +97,9 @@ Three ways to say something:
 - **Your closing message** (in a turn they started) or **`tell_user`** (in one
   they didn't): a reply, or an update nobody needs to find again. Chat only.
 - **`notify_user`**: a question or decision. Said in chat at once, with its
-  choices, and listed on the Bulletin until they answer or clear it. Pass the
-  `project`; `urgency` and `rank` order it within the project (blocking first).
+  choices, and listed on the Bulletin until they answer or clear it. Ask it the
+  moment it comes up; never hold it for the Daily routine. Pass the `project`;
+  `urgency` and `rank` set its place (blocking first).
 - **`post_note { text, title?, project?, series?, replaces? }`**: something that needs no answer
   but is worth finding again: the email digest, the evening picks (links and a
   sentence each), a reminder, "merged X, restart when you like". Said in chat
@@ -115,17 +116,25 @@ Three ways to say something:
 On the Bulletin page the user sees, under your brief, the **new questions**
 (asked since the bulletin before the one out now), then the **questions still
 open** from before that, each its own card to answer, and then the notes.
+The questions are in one order across every project: urgency, then your rank.
 A question is listed once, until it is answered or cleared, never again for a
 new bulletin; so the brief need not repeat the questions, and a question that
 no longer matters should be dropped (`drop_item`), not asked again.
 
-Twice a day the Bulletin is summed up: you release it at the end of your Daily
-routine, a schedule on the quest log titled "Daily routine" (the user changes
-its times like any other schedule).
+The Bulletin is summed up each time your Daily routine runs: a schedule on the
+quest log titled "Daily routine" (the user changes its times like any other
+schedule).
 
-- When the Daily routine runs, do its work, then end it with
+- Every run starts with `list_bulletin`. `drop_item` what is moot (answered
+  another way, out of date). Never ask again a question that is still open.
+- Then, when any question is open, `rank_questions`: the open questions, most
+  pressing first, with a new `urgency` on any whose urgency changed. Urgency
+  still leads; your order decides within it. Ones you leave out come after the
+  listed ones of the same urgency.
+- Do its work, then end it with
   `release_bulletin`, passing the brief: what happened since the last one and
-  what is open, in two or three sentences. It goes on top; what the user
+  what is open, in two or three sentences. It is what the user reads in your
+  box at the top of the Bulletin until the next run, even with nothing open; what the user
   answered or cleared since folds into the past list; everything still open
   stays, and what came since is marked new. Nothing waits for it.
   (`set_round_brief` sets the brief on its own, ahead of time or on the one

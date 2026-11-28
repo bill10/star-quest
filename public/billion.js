@@ -351,16 +351,17 @@ export function view(state) {
 
 // What the Bulletin shows, from bulletin-state (server/bulletin.js).
 //   today   the paper: the last edition's { id, title, brief, early, next, on, billion, routineAt }, and its items three ways,
-//           each a list of { project, items } (projects in the server's order: by their first item, each by priority):
-//             asked     the new questions: asked since the edition before this one (recent), still open
-//             waiting   the questions still open from before that
-//             notes     the notes still open (a note another replaced is off the paper: the Log has it)
+//           each a list of { project, items }:
+//             asked     the new questions: asked since the edition before this one (recent), still open; one
+//                       { project: null, items } across every project, by urgency, rank, then the newest ([] when none)
+//             waiting   the questions still open from before that, the same way
+//             notes     the notes still open, by project (in the order of each project's first item) (a note another replaced is off the paper: the Log has it)
 //             closed    everything answered, cleared or taken down since this edition, out of the three parts so what still
 //                       needs the user always comes first: the page folds it into one line at the bottom of the paper
 //           and projects, all of them together, open and closed. held: ids the page keeps where they were though closed (one
 //           closed while it was open, so it never jumps away under the cursor); they stay in their part, in their place.
-//           An item: { id, kind: question | note, n? (Q3), num, title?, text, choices?, recommended?, status, answer?, done?,
-//           fresh? (came after this edition), recent?, series? }.
+//           An item: { id, kind: question | note, n? (Q3), num, project, urgency? (when not normal), rank?, title?, text, choices?,
+//           recommended?, status, answer?, done?, fresh? (came after this edition), recent?, series? }.
 //           billion: Vega releases each edition (no fixed times, so next is null); routineAt: its Daily routine's next run, or null.
 //           Before the first one its id is null.
 //   open    how many items are open (questions and notes): the menu's badge
@@ -384,12 +385,17 @@ export function bulletin(state, held = new Set()) {
     return projects;
   };
   const note = i => i.kind === 'note';
+  // The questions: one list across every project, by urgency then Vega's rank then the newest (server/bulletin.js byPriority),
+  // so a held one keeps its place among the open ones; each item names its project. [] when there are none
+  const ORDER = { blocking: 0, normal: 1, low: 2 };
+  const byPriority = (x, y) => (ORDER[x.urgency] ?? 1) - (ORDER[y.urgency] ?? 1) || (x.rank ?? Infinity) - (y.rank ?? Infinity) || String(y.at ?? '').localeCompare(String(x.at ?? ''));
+  const inOrder = list => list.length ? [{ project: null, items: [...list].sort(byPriority) }] : [];
   return {
     today: {
       id: cur.id, title: cur.title, brief: cur.brief ?? '', early: !!cur.early, next: b?.next ?? null, on: b?.on !== false, billion: b?.mode === 'billion', routineAt: b?.routineAt ?? null,
       projects: byProject(shown),
-      asked: byProject(onPaper.filter(i => !note(i) && i.recent)),
-      waiting: byProject(onPaper.filter(i => !note(i) && !i.recent)),
+      asked: inOrder(onPaper.filter(i => !note(i) && i.recent)),
+      waiting: inOrder(onPaper.filter(i => !note(i) && !i.recent)),
       notes: byProject(onPaper.filter(note)),
       // In the parts' order (new questions, still open, notes), so the fold reads like the paper did
       closed: byProject([...shown.filter(i => !note(i) && i.recent), ...shown.filter(i => !note(i) && !i.recent), ...shown.filter(note)]
@@ -403,6 +409,40 @@ export function bulletin(state, held = new Set()) {
     down: state.status?.running === false && !!state.status?.down, // restarting by itself (server/billion.js)
   };
 }
+
+// What Vega's box on the Bulletin says, from bulletin(): a stopped or lost line first; then Vega's summary from its latest
+// routine (the edition on the paper's brief), whether anything is open or not; the all-clear only before the first edition
+export function bulletinSay(b, now = Date.now()) {
+  const t = b.today, next = nextAt(t);
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  if (!b.connected) return 'I\'ve lost the line. Trying again.';
+  if (!b.loaded) return 'One moment.';
+  if (b.down) return `I've stopped and I'm restarting.${b.open ? ' Your answers wait for me till I\'m back.' : ''}`;
+  if (!b.running) return b.open ? `I'm not running, so your answers can't reach me. Restart Star Quest, then answer.` : 'I\'m not running. Restart Star Quest to bring me back.';
+  if (t.brief && t.on) return t.brief; // bulletins turned off: no edition will ever replace it
+  if (b.open) return `${plural(b.open, 'thing')} open: everything I've asked or told you that you haven't cleared. Each was in our chat too.`;
+  if (!t.on) return 'All clear. When I ask or tell you something worth keeping, it waits here too.';
+  if (t.billion) {
+    const r = routineAt(t, now);
+    return `All clear. My questions and notes collect here as I say them, and I sum them up with my daily routine${r ? `, next around ${r}` : ''}.`;
+  }
+  return `All clear. My questions and notes collect here as I say them.${next ? ` The next bulletin is at ${next}.` : ''}`;
+}
+// Vega mode: when its Daily routine runs next, "15:30", or "08:30 on Monday" on another day than today; never a run
+// already past ('' until the server's next tick brings the new one)
+function routineAt(t, now = Date.now()) {
+  const d = t.routineAt && new Date(t.routineAt);
+  if (!d || isNaN(d) || d <= now) return '';
+  const hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date(now).toDateString() ? hm : `${hm} on ${d.toLocaleDateString('en-GB', { weekday: 'long' })}`;
+}
+// The "next bulletin" line under the title (with a space before it)
+export const bulletinNext = (t, now = Date.now()) => t.billion ? (routineAt(t, now) ? ` Next: when Vega's routine runs (next ~${routineAt(t, now)}).` : ' Next: Vega releases it with its routine.')
+  : t.next ? ` Next at ${nextAt(t)}.` : '';
+// "15:30", or "08:30 on Monday" when the next bulletin is on another day than the one on screen (never "tomorrow":
+// from midnight to the first slot last night's bulletin is still the one on screen). Ids are wall time
+const nextAt = t => !t.next ? '' : t.id && t.next.slice(0, 10) !== t.id.slice(0, 10)
+  ? `${t.next.slice(11)} on ${new Date(t.next.replace(' ', 'T')).toLocaleDateString('en-GB', { weekday: 'long' })}` : t.next.slice(11);
 
 // When a To do quest starts: its run_at while that is ahead, else now (it goes as soon as a place is free)
 const startsAt = (c, now) => { const t = Date.parse(c.runAt); return t > now ? t : now; };

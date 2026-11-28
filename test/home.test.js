@@ -181,7 +181,7 @@ test('a page from another origin gets no socket, and /mcp wants Billion\'s token
   const auth = { Authorization: `Bearer ${app.billion.token}` };
   assert.equal((await post({ ...auth, Origin: `http://127.0.0.1:${app.port}` })).status, 401, 'a browser carries an Origin');
   const list = await fetch(`http://127.0.0.1:${app.port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) });
-  assert.deepEqual((await list.json()).result.tools.map(t => t.name), ['tell_user', 'set_status', 'notify_user', 'show_email_draft', 'post_note', 'list_bulletin', 'drop_item', 'set_round_brief', 'release_bulletin', 'post_job', 'list_jobs', 'read_job', 'close_job', 'read_agent_screen', 'add_repo', 'give_user_file', 'set_next_wake']);
+  assert.deepEqual((await list.json()).result.tools.map(t => t.name), ['tell_user', 'set_status', 'notify_user', 'show_email_draft', 'post_note', 'list_bulletin', 'drop_item', 'rank_questions', 'set_round_brief', 'release_bulletin', 'post_job', 'list_jobs', 'read_job', 'close_job', 'read_agent_screen', 'add_repo', 'give_user_file', 'set_next_wake']);
   const wake = await fetch(`http://127.0.0.1:${app.port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'set_next_wake', arguments: { minutes: 7 } } }) });
   assert.match((await wake.json()).result.content[0].text, /next cycle is at/);
   assert.ok(Math.abs(app.wake.nextAt() - Date.now() - 7 * 60_000) < 5000, 'the server holds the next cycle');

@@ -1259,6 +1259,11 @@ button.opt { background: none; color: inherit; font: inherit; font-weight: 700; 
 .item .kind { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; font: 700 .78rem/1.5 var(--mono); color: var(--paper-ink-2); }
 .item .kind .new { order: -1; padding: .05rem .4rem; border-radius: 2px; background: var(--paper-ink); color: var(--c); font: 700 .72rem/1.4 var(--font); font-style: normal; text-transform: uppercase; letter-spacing: .04em; }
 .item .kind .new[hidden] { display: none; }
+/* the question parts are one list across projects (urgency, then Vega's rank): each slip names its project, a quiet label
+   at the end of its row (Paper Ink 2, mono, no tag); a blocking one says so in ink, before it */
+.bulletins .quest.flat ol { margin-top: .7rem; }
+.item .kind .proj { margin-left: auto; color: var(--paper-ink-2); font: 400 .74rem/1.5 var(--mono); text-transform: none; }
+.item .kind .urg { padding: 0 .35rem; border: 1px solid var(--paper-ink); border-radius: 2px; color: var(--paper-ink); font: 700 .7rem/1.45 var(--font); font-style: normal; text-transform: uppercase; letter-spacing: .04em; }
 .item .words { font-size: 1.05rem; line-height: 1.4; }
 .item .words > * + * { margin-top: .4rem; }
 .item .words :is(ul, ol) { padding-left: 1.2rem; }

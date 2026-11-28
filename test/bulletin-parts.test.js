@@ -32,8 +32,8 @@ test('the Bulletin in three parts: new questions, still open (quieter), notes; a
       await page.open(`http://127.0.0.1:${app.port}/bulletin.html`, { cookie: app.cookie, width, height: 1400, mobile });
       await page.until('document.querySelectorAll(".projects .item").length === 4', 20000);
       const part = p => `.projects [data-part=${p}]`;
-      assert.deepEqual(JSON.parse(await page.evaluate(texts(`${part('asked')} .item .kind`))), ['Q3', 'Q2'], `${width}: new since the bulletin before this one (Q2 came after the morning one)`);
-      assert.deepEqual(JSON.parse(await page.evaluate(texts(`${part('waiting')} .item .kind`))), ['Q1'], 'still open from before that, listed once');
+      assert.deepEqual(JSON.parse(await page.evaluate(texts(`${part('asked')} .item .kind`))), ['Q3, Finnamon', 'Q2, Agent 007'], `${width}: new since the bulletin before this one (Q2 came after the morning one)`);
+      assert.deepEqual(JSON.parse(await page.evaluate(texts(`${part('waiting')} .item .kind`))), ['Q1, Life Admin'], 'still open from before that, listed once, its project named');
       assert.deepEqual(JSON.parse(await page.evaluate(texts(`${part('notes')} .item .kind`))), ['Note · Email digest, TueNew'], 'one digest, New since the bulletin: the series replaced Monday\'s');
       assert.deepEqual(JSON.parse(await page.evaluate(`JSON.stringify([...document.querySelectorAll(".projects .item:not(.note)")].map(li => [li.closest("[data-part]").dataset.part, li.matches(".qslip"), li.matches(".quiet")]))`)),
         [['asked', true, false], ['asked', true, false], ['waiting', true, true]], 'every question a slip; the still-open ones quiet');

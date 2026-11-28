@@ -39,8 +39,9 @@ test('the Bulletin and Home: Billion\'s note and question in the Log and on the 
     await page.open(`http://127.0.0.1:${app.port}/bulletin.html`, { cookie: app.cookie });
     await page.until('document.querySelectorAll(".projects .item").length === 2', 20000);
     assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects .part:not([hidden]) > .sec'))).map(t => t.replace(/\s*\d+$/, '')), ['New questions', 'Notes'], 'questions apart from notes, questions first; nothing still open yet');
-    assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects .quest h4'))), ['Life Admin', 'Life Admin']);
-    assert.deepEqual(JSON.parse(await page.evaluate(shown('.projects .item .kind'))), ['Q1', 'Note · Evening picks'], 'the question in New questions, the note under Notes; each says what it is (nothing is New before the first bulletin)');
+    assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects .quest h4'))), ['Life Admin'], 'the notes under their project tag; the questions are one list');
+    assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects [data-part=asked] .item .proj'))), [', Life Admin'], 'a question names its project in a label');
+    assert.deepEqual(JSON.parse(await page.evaluate(shown('.projects .item .kind'))), ['Q1, Life Admin', 'Note · Evening picks'], 'the question in New questions, the note under Notes; each says what it is (nothing is New before the first bulletin)');
     assert.equal(await page.evaluate('document.querySelector(".projects [data-part=asked] .item").classList.contains("qslip")'), true, 'a question is its own slip');
     const note = '.projects .item.note';
     assert.deepEqual(JSON.parse(await page.evaluate(texts(`${note} .opt`))), ['Reply'], 'a note has no choices, only Reply');
@@ -193,6 +194,8 @@ test('the Bulletin: what closed since this bulletin folds into one line at the b
     await page.until(`document.querySelector('.since .item[data-id="${old.id}"]')`, 20000);
     p = JSON.parse(await page.evaluate(paper));
     assert.deepEqual([p.parts, p.line, p.open], [[], '3 answered and 3 cleared since this bulletin', false], 'on a phone too: no part holds a closed item; the fold starts shut');
+    assert.deepEqual(JSON.parse(await page.evaluate('JSON.stringify([[...document.querySelectorAll(".projects .part")].every(s => s.hidden), document.querySelector(".projects .empty").textContent, document.querySelector(".brief").textContent.trim()])')),
+      [true, 'Nothing open.', 'Evening.'], 'nothing open: no empty part heading, one line, and Vega\'s summary still on top');
     assert.equal(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'nothing overflows');
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });

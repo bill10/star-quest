@@ -18,7 +18,7 @@ test('the Bulletin header: the title level with a tall Billion box, nothing over
   try {
     TODAY.forEach(([project, text, choices, recommended], i) => app.bulletin.notify(text, { project, choices, recommended, rank: i + 1 }));
     app.bulletin.releaseNow({ brief: 'One.' });
-    app.bulletin.done(app.bulletin.list().projects.flatMap(p => p.items.map(i => i.id))); // an earlier bulletin, closed: the Past bulletins column
+    app.bulletin.done([...app.bulletin.list().questions, ...app.bulletin.list().notes].map(i => i.id)); // an earlier bulletin, closed: the Past bulletins column
     TODAY.slice(0, 1).forEach(([project, text]) => app.bulletin.notify(text, { project }));
     app.bulletin.releaseNow({ brief: LONG });
     const url = `http://127.0.0.1:${app.port}/bulletin.html`;

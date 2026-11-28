@@ -171,9 +171,13 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   // An update waiting for the workers holds the dispatch: no new quest starts under it
   // ... and so does a usage limit or a logout: a worker started under one only stops on it
   const quests = createQuests({ configDir, billion: () => billion, broadcast, mcpUrl: () => mcpUrl, now: clock, skillBook, skillSettings: packages.settings, held: () => !!updater?.holding() || watcher.holding(), ...questOpts });
-  // In Vega mode the page's "next" is the next run of Vega's Daily routine: a schedule on the log by that title
-  const routine = () => quests.cards().filter(c => c.schedule && c.state !== 'done' && /daily routine/i.test(c.title) && c.nextRunAt)
-    .map(c => c.nextRunAt).sort()[0] ?? null;
+  // In Vega mode the page's "next" is the next run of Vega's Daily routine: a schedule on the log by that title. Its
+  // nextRunAt moves on only when the log fires it; while an update or a usage limit holds the log, an overdue one fires
+  // as soon as the hold lifts, so it is no time at all (the page says Vega releases it with its routine), never a past one
+  const routine = () => {
+    const runs = quests.cards().filter(c => c.schedule && c.state !== 'done' && /daily routine/i.test(c.title) && c.nextRunAt).map(c => c.nextRunAt).sort();
+    return runs.length && Date.parse(runs[0]) > clock() ? runs[0] : null;
+  };
   bulletin = createBulletin({ configDir, chat, billion: () => billion, broadcast, times: bulletinTimes(readConfig(configDir).bulletinTimes), now: clock, routine });
   // Vega's heartbeat: an operating cycle every 30 minutes, every 3 while its quests move
   const wake = createWake({ configDir, billion: () => billion, busy: since => quests.busy(since), now: clock,

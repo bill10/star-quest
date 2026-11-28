@@ -12,7 +12,7 @@ import { createChat, PREFIX } from '../server/chat.js';
 import { createBulletin, bulletinTimes, nextSlot, lastSlot, titleOf, slotAt, SAFETY_MS } from '../server/bulletin.js';
 import { handleMcpMessage } from '../server/mcp.js';
 import { startServer } from '../server/index.js';
-import { connect, bulletin as shape } from '../public/billion.js';
+import { connect, bulletin as shape, bulletinSay, bulletinNext } from '../public/billion.js';
 import { fakeBillion, fakeRepo, seededDir, NO_SKILLS } from './demo.js';
 
 const at = (h, m = 0, day = 8) => new Date(2026, 10, day, h, m).getTime(); // 8 November 2026, this machine's clock
@@ -131,18 +131,23 @@ test('Done and answers: a question\'s Done reaches Billion as "[User via app] Q3
   } finally { s.cleanup(); }
 });
 
-// Value: protects=the paper's order the user scans: projects grouped, blocking first, rank, then newest; fails_when=items interleave across projects or the order drops urgency/rank
-test('order: grouped by project, each by urgency, rank, then the newest; drop_item takes one down, in the Log still', () => {
+// Value: protects=the user's 11/27 ask: the open questions in one order by urgency then Vega's rank, across projects, not within each;
+//   fails_when=questions group by project again, or the order drops urgency/rank
+test('order: one order across projects, by urgency, rank, then the newest; drop_item takes one down, in the Log still', () => {
   const s = setup();
   try {
     const ask = (text, o) => { s.clock.t += 1000; return s.bulletin.notify(text, { project: 'Agent 007', ...o }); };
     ask('Low one', { urgency: 'low' });
     ask('Ranked second', { rank: 2 });
     s.clock.t += 1000; s.bulletin.note('Merged #41.', { project: 'Life Admin' });
-    ask('Ranked first', { rank: 1 });
+    ask('Ranked first', { rank: 1, project: 'Life Admin' });
     ask('Unranked');
-    ask('Stuck', { urgency: 'blocking' });
-    assert.deepEqual(open(s.bulletin).map(i => i.text), ['Stuck', 'Ranked first', 'Ranked second', 'Unranked', 'Low one', 'Merged #41.']);
+    ask('Stuck', { urgency: 'blocking', project: 'Garden' });
+    assert.deepEqual(open(s.bulletin).map(i => i.text), ['Stuck', 'Ranked first', 'Ranked second', 'Unranked', 'Merged #41.', 'Low one'], 'the paper\'s order across projects');
+    const t = shape({ bulletin: s.bulletin.view() }).today;
+    assert.deepEqual(t.asked.map(p => p.project), [null], 'the new questions are one list, not one per project');
+    assert.deepEqual(t.asked[0].items.map(i => [i.text, i.project]), [['Stuck', 'Garden'], ['Ranked first', 'Life Admin'], ['Ranked second', 'Agent 007'], ['Unranked', 'Agent 007'], ['Low one', 'Agent 007']], 'each item names its project');
+    assert.deepEqual(t.notes.map(p => p.project), ['Life Admin'], 'notes stay by project');
     const unranked = open(s.bulletin).find(i => i.text === 'Unranked');
     assert.deepEqual(s.bulletin.drop({ q: unranked.n }), { ok: true, kind: 'question', num: unranked.num, n: unranked.n });
     assert.equal(s.chat.messages().find(m => m.q?.id === unranked.id).q.status, 'dismissed', 'closed on Home too, and kept in the Log');
@@ -180,10 +185,10 @@ test('release_bulletin: the brief on top, what closed folds into the past, every
     assert.equal(s.bulletin.view().past.length, 1, 'an edition with nothing closed under it adds no fold');
     assert.equal(s.b.q.filter(l => l.startsWith('[Bulletin]')).length, 0, 'Vega\'s own release hears it in the reply, not a [Bulletin] line');
     const list = call('list_bulletin', {});
-    assert.match(list, /^On the user's Bulletin \(last released 2026-11-08 16:10\):\n\nAgent 007 \(2\)\n {2}3\. \[Q3, new\] Fix the flaky tests\?\n {2}1\. \[Q1\] Merge PR #42\?\n\ngeneral \(1\)\n {2}2\. \[note\] Email digest: Your digest/);
+    assert.match(list, /^On the user's Bulletin \(last released 2026-11-08 16:10\):\n\nQuestions, in the user's order \(2\)\n {2}3\. \[Q3, Agent 007, new\] Fix the flaky tests\?\n {2}1\. \[Q1, Agent 007\] Merge PR #42\?\n\nNotes \(1\)\n {2}2\. \[note, general\] Email digest: Your digest/);
     s.clock.t = at(17);
     s.bulletin.notify('Ship it?', { project: 'Agent 007', urgency: 'blocking' });
-    assert.match(call('list_bulletin', {}), /\n {2}4\. \[Q4, blocking, new\] Ship it\?\n {2}3\. \[Q3, new\]/);
+    assert.match(call('list_bulletin', {}), /\n {2}4\. \[Q4, Agent 007, blocking, new\] Ship it\?\n {2}3\. \[Q3, Agent 007, new\]/);
     assert.equal(call('set_round_brief', { text: 'A quiet day.', round: 'current' }), 'The brief is set for the bulletin on the user\'s paper.');
     assert.match(call('release_bulletin', { brief: 'x'.repeat(601) }), /600/);
     s.clock.t = at(19, 30);
@@ -400,6 +405,10 @@ test('the real server: Billion mode by default, and the next run of the "Daily r
     assert.ok(!routine.error, routine.error);
     const card = app.quests.cards().find(c => c.title === 'Daily routine');
     assert.equal(app.bulletin.view().routineAt, card.nextRunAt);
+    // The log held (an update, a usage limit): its nextRunAt not moved on past the run, which fires once the hold lifts.
+    // No time then, never a past one, nor a later slot the run will come before
+    card.nextRunAt = new Date(Date.now() - 5 * 60e3).toISOString();
+    assert.equal(app.bulletin.view().routineAt, null);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
@@ -454,7 +463,7 @@ test('post_note series and replaces: the new note takes the open one of its seri
     assert.deepEqual([old.status, old.replacedBy], ['replaced', 3]);
     assert.equal(s.chat.messages().find(m => m.note?.id === old.id).note.status, 'replaced', 'still in the thread, closed');
     assert.deepEqual(shape({ bulletin: s.bulletin.view() }).today.notes.flatMap(p => p.items.map(i => i.title)), ['Email digest, Tue', 'Evening picks'], 'off the page');
-    assert.match(call('list_bulletin', {}), /\[note, series email-digest\] Email digest, Tue/);
+    assert.match(call('list_bulletin', {}), /\[note, general, series email-digest\] Email digest, Tue/);
     // replaces: one note by its number
     const picks = open(s.bulletin).find(i => i.title === 'Evening picks');
     assert.deepEqual(s.bulletin.note('Four links.', { title: 'Evening picks, Tue', replaces: picks.num }).replaced, [picks.num]);
@@ -524,5 +533,97 @@ test('the page\'s shape: closed since this bulletin out of the parts into one li
     assert.deepEqual(ids(shape({ bulletin: two }, new Set(['a'])).today.asked), ['a', 'b'], 'held: in its own place, not dropped below the open one after it');
     s.clock.t += 1000; b.releaseNow({});
     assert.deepEqual(shape({ bulletin: b.view() }).today.closed, [], 'the next bulletin takes them into the past list, as before');
+  } finally { s.cleanup(); }
+});
+
+// Value: protects=the user's 11/27 ask: Vega re-ranks the open questions in each routine (urgency then rank), and the paper follows;
+//   fails_when=the tool can't change urgency or rank, accepts a closed or unknown Q, half-applies a bad call, or isn't saved
+test('rank_questions: Vega re-orders the open questions across projects, sets urgency; unknown and closed refused by name, nothing half-done', () => {
+  const s = setup(undefined, undefined, { times: 'billion' });
+  try {
+    const call = (name, args) => handleMcpMessage({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, s.chat, s.bulletin).result.content[0].text;
+    const ask = (text, o) => { s.clock.t += 1000; return s.bulletin.notify(text, o); };
+    const q1 = ask('Renew the insurance?', { project: 'Life Admin' });
+    const q2 = ask('Merge #42?', { project: 'Agent 007', rank: 1 });
+    const q3 = ask('Order seeds?', { project: 'Garden', urgency: 'low' });
+    const q4 = ask('Fix the flaky tests?', { project: 'Agent 007' });
+    s.bulletin.note('Bin day moves.', { project: 'Life Admin' });
+    const order = () => open(s.bulletin).filter(i => i.kind !== 'note').map(i => i.n);
+    assert.deepEqual(order(), [q2.n, q4.n, q1.n, q3.n], 'as asked: rank 1, then the newest, low last');
+    const out = call('rank_questions', { order: [{ q: q3.n, urgency: 'blocking' }, { q: q1.n }] });
+    assert.equal(out, `Re-ranked. The questions on the Bulletin now read: Q${q3.n} (blocking), Q${q1.n}, Q${q4.n}, Q${q2.n}.`);
+    assert.deepEqual(order(), [q3.n, q1.n, q4.n, q2.n], 'blocking first; then ranked; the ones left out after, newest first, their old rank gone');
+    const t = shape({ bulletin: s.bulletin.view() }).today;
+    assert.deepEqual(t.asked[0].items.map(i => [i.n, i.project, i.urgency ?? 'normal']), [[q3.n, 'Garden', 'blocking'], [q1.n, 'Life Admin', 'normal'], [q4.n, 'Agent 007', 'normal'], [q2.n, 'Agent 007', 'normal']], 'the page reads the same order, one list');
+    assert.match(call('list_bulletin', {}), new RegExp(`\\[Q${q3.n}, Garden, blocking, rank 1, new\\][^\\n]*\\n {2}\\d+\\. \\[Q${q1.n}, Life Admin, rank 2, new\\]`));
+    // Refusals: by name, and nothing changes
+    s.chat.answer(open(s.bulletin).find(i => i.n === q4.n).id, 'Yes');
+    const before = JSON.stringify(s.bulletin.view());
+    assert.match(call('rank_questions', { order: [{ q: q2.n }, { q: q4.n }, { q: 77 }] }), new RegExp(`Q${q4.n} is closed already \\(answered\\); Q77 is not on the Bulletin\\. Nothing was re-ranked`));
+    assert.match(call('rank_questions', { order: [{ q: q2.n }, { q: q2.n }] }), /listed twice/);
+    assert.match(call('rank_questions', { order: [{ q: q2.n, urgency: 'soon' }] }), /urgency must be/);
+    assert.match(call('rank_questions', { order: [] }), /at least one/);
+    const note = open(s.bulletin).find(i => i.kind === 'note');
+    assert.match(s.bulletin.rank([{ q: note.num }]).error ?? '', /not on the Bulletin|closed already/, 'a note is not a question to rank');
+    assert.equal(JSON.stringify(s.bulletin.view()), before, 'a refused call changes nothing');
+    // Saved: a restart reads the same order
+    const again = setup(s.dir, s.clock, { times: 'billion' });
+    assert.deepEqual(open(again.bulletin).filter(i => i.kind !== 'note').map(i => i.n), [q3.n, q1.n, q2.n]);
+    const saved = JSON.parse(readFileSync(join(s.dir, 'bulletins.json'), 'utf8')).open.find(i => i.n === q3.n);
+    assert.deepEqual([saved.urgency, saved.rank], ['blocking', 1]);
+  } finally { s.cleanup(); }
+});
+
+// Value: protects=old bulletins.json files load unchanged: urgency and rank were always there, so no migration; fails_when=a file
+//   without rank (or with notify_user's rank) breaks the load or the order, or is rewritten
+test('rank_questions on an old bulletins.json: loads as it was, no migration, and the ranks it had still order it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'star-quest-bulletin-'));
+  const iso = (h, m = 0) => new Date(at(h, m)).toISOString();
+  const q = (n, num, h, extra = {}) => ({ id: `q${n}`, kind: 'question', n, num, project: 'A', urgency: 'normal', text: `Question ${n}`, at: iso(h), status: 'open', ...extra });
+  const file = JSON.stringify({
+    lastAt: iso(8, 30),
+    edition: { id: '2026-11-08 08:30', at: iso(8, 30), releasedAt: iso(8, 30), prevAt: null, brief: 'Morning.', by: 'billion' },
+    open: [q(1, 1, 7, { project: 'B' }), q(2, 2, 7, { rank: 1 }), q(3, 3, 6, { project: 'C', urgency: 'blocking' })],
+    closed: [], past: [],
+  });
+  writeFileSync(join(dir, 'bulletins.json'), file);
+  const s = setup(dir, { t: at(9) }, { times: 'billion' });
+  try {
+    assert.equal(readFileSync(join(dir, 'bulletins.json'), 'utf8'), file, 'not rewritten on load');
+    assert.deepEqual(open(s.bulletin).map(i => i.n), [3, 2, 1], 'blocking, then the rank it had, across projects');
+    assert.deepEqual(s.bulletin.rank([{ q: 1 }]).order.map(i => i.q), [3, 1, 2]);
+  } finally { s.cleanup(); }
+});
+
+// Value: protects=the user's 11/27 ask: Vega's summary from its latest routine is what the box says, also with nothing open; the
+//   all-clear only before the first edition; a stopped Vega still first; the "next" line never names a time gone by;
+//   fails_when=the box falls back to "All clear" once the user clears everything, or names a past run
+test('Vega\'s box: the latest brief with 0 open; the all-clear only before the first bulletin; never a past routine time', () => {
+  const now = at(19, 50);
+  const base = { connected: true, loaded: true, running: true, down: false, open: 0 };
+  const today = (o = {}) => ({ id: '2026-11-08 19:45', brief: '', on: true, billion: true, next: null, routineAt: null, ...o });
+  const brief = 'Merged the fix; nothing waits on you.';
+  assert.equal(bulletinSay({ ...base, today: today({ brief }) }, now), brief, '0 open: the summary stays');
+  assert.equal(bulletinSay({ ...base, open: 2, today: today({ brief }) }, now), brief);
+  assert.match(bulletinSay({ ...base, running: false, today: today({ brief }) }, now), /^I'm not running/, 'a stopped Vega comes first');
+  assert.match(bulletinSay({ ...base, down: true, running: false, today: today({ brief }) }, now), /^I've stopped/);
+  assert.match(bulletinSay({ ...base, connected: false, today: today({ brief }) }, now), /lost the line/);
+  const later = new Date(at(23, 45)).toISOString(), past = new Date(at(19, 45)).toISOString();
+  assert.equal(bulletinSay({ ...base, today: today({ id: null, routineAt: later }) }, now), 'All clear. My questions and notes collect here as I say them, and I sum them up with my daily routine, next around 23:45.', 'before the first bulletin');
+  assert.doesNotMatch(bulletinSay({ ...base, today: today({ id: null, routineAt: past }) }, now), /19:45/, 'never a run already past');
+  assert.equal(bulletinNext(today({ routineAt: later }), now), ' Next: when Vega\'s routine runs (next ~23:45).');
+  assert.equal(bulletinNext(today({ routineAt: past }), now), ' Next: Vega releases it with its routine.', 'a past time is no time');
+  assert.match(bulletinSay({ ...base, today: today({ brief, on: false }) }, now), /^All clear\. When I ask/, 'bulletins off: no edition will replace an old brief');
+  // The server side of the same rule: a routine time already gone is not sent
+  const s = setup(undefined, { t: now }, { times: 'billion', routine: () => past });
+  try {
+    assert.equal(s.bulletin.view().routineAt, null);
+    // The user's Release now, and the safety net, keep Vega's latest summary; Vega's own release without one doesn't
+    s.bulletin.releaseNow({ brief });
+    s.clock.t += 60e3; s.bulletin.startNow();
+    assert.equal(s.bulletin.view().current.brief, brief, 'started by the user: the summary stays');
+    s.bulletin.setBrief('Queued for the next.');
+    s.clock.t += 60e3; s.bulletin.startNow();
+    assert.equal(s.bulletin.view().current.brief, 'Queued for the next.', 'a queued brief still goes out');
   } finally { s.cleanup(); }
 });

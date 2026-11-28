@@ -83,7 +83,7 @@ test('show_email_draft: said in chat at once, a Qn on the Bulletin, kept across 
     const item = s.bulletin.view().current.items.find(i => i.n === 2);
     assert.equal(item.title, 'Email to Ms. Alder: Re: The river trip');
     assert.equal(item.email.draft.body, TEACHER.draft.body);
-    assert.match(s.call('list_bulletin', {}).content[0].text, /\[Q2, new\] Email to Ms\. Alder: Re: The river trip/);
+    assert.match(s.call('list_bulletin', {}).content[0].text, /\[Q2, family, new\] Email to Ms\. Alder: Re: The river trip/);
     // A restart: the thread and the Bulletin both have it
     const again = setup(s.dir);
     assert.equal(again.chat.messages().at(-1).q.email.draft.body, TEACHER.draft.body);

@@ -47,10 +47,11 @@ test('money alerts on the Bulletin page: questions and notes under Money; It was
     assert.ok(posted.length >= 8, `posted ${posted.length}`);
     await page.open(`http://127.0.0.1:${app.port}/bulletin.html`, { cookie: app.cookie, height: 2000 });
     await page.until(`document.querySelectorAll(".projects .item").length === ${posted.length}`, 20000);
-    assert.deepEqual([...new Set(JSON.parse(await page.evaluate(texts('.projects .quest h4'))))], ['Money'], 'under Money: its questions, then its notes');
+    assert.deepEqual([...new Set(JSON.parse(await page.evaluate(texts('.projects .quest h4'))))], ['Money'], 'the notes under Money');
+    assert.deepEqual([...new Set(JSON.parse(await page.evaluate(texts('.projects .item .proj'))))], [', Money'], 'each question labelled Money');
     const kinds = JSON.parse(await page.evaluate(shown('.projects .item .kind')));
-    assert.match(kinds[0], /^Q\d+ · A big charge$/, 'the big charge leads (blocking)');
-    assert.ok(kinds.some(k => /^Q\d+ · A bank needs a new login$/.test(k)));
+    assert.match(kinds[0], /^Q\d+ · A big charge, Blocking, Money$/, 'the big charge leads, marked Blocking');
+    assert.ok(kinds.some(k => /^Q\d+ · A bank needs a new login(, Blocking)?, Money$/.test(k)));
     for (const t of ['Low balance', 'A possible duplicate', 'Over budget', 'A price went up', 'A new subscription', 'A transfer']) assert.ok(kinds.includes(`Note · ${t}`), `${t} in ${kinds.join(' | ')}`);
     const big = '.projects [data-part=asked] .item:first-child';
     assert.deepEqual(JSON.parse(await page.evaluate(texts(`${big} .opt`))), ['It was me', 'Not me', 'Not sure yet', 'Your own words']);

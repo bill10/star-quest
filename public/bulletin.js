@@ -1,8 +1,9 @@
 // Bulletin: everything Vega has asked or told you that is still open, under
 // its latest brief, in three parts: the new questions (since the bulletin
 // before this one), the questions still open from before that (quieter), and
-// the notes, folded to their first line; each part by project, one card per
-// item, open ones only; what closed since this bulletin in one folded line at the
+// the notes, folded to their first line; the questions in one order across
+// projects (urgency, then Vega's rank), each naming its project, the notes by
+// project; one card per item, open ones only; what closed since this bulletin in one folded line at the
 // foot of the paper (open items always come first); then the past bulletins with what closed under each; live on Star Quest's server (server/bulletin.js, shaped by
 // billion.js bulletin()). Every item was said in chat too: this is the place to
 // see them all at once. The markup is the mock's (docs/mocks/bulletin.html);
@@ -12,7 +13,7 @@
 // (chat-send with answers, as Home does, so the words are in the thread) or replies to the note (a message of yours
 // like any other, led by the note it is about; the note stays open). A choice or your words, once the server has
 // them, take you Home to see the dialogue; Done stays here.
-import { connect, bulletin, badges, figures } from './billion.js';
+import { connect, bulletin, badges, figures, bulletinSay as say, bulletinNext as nextLine } from './billion.js';
 import { render as md } from './md.js';
 
 const $ = s => document.querySelector(s);
@@ -74,7 +75,6 @@ const firstLine = text => (String(text).split('\n').map(l => l.trim()).find(l =>
 const dayLong = d => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const dayShort = d => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const wall = id => new Date(String(id).replace(' ', 'T')); // a round id is the user's wall time
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const project = name => String(name).replace(/[-_]+/g, ' ');
 const isNote = i => i.kind === 'note';
 const outcome = i => i.status === 'consolidated' ? 'Left open when the next bulletin came.'
@@ -95,6 +95,13 @@ function item(i, live, part) {
   const kind = li.querySelector('.kind');
   kind.prepend(isNote(i) ? 'Note' : i.n ? `Q${i.n}` : 'Question', i.title ? ` · ${i.title}` : '');
   kind.querySelector('.new').hidden = !(live && open && i.fresh && isNote(i));
+  // In the question parts (one order across projects): Blocking when it is, and its project, a quiet label at the row's end
+  if (part === 'asked' || part === 'waiting') {
+    // a hidden comma before each, so a screen reader and a copy read "Q1, Blocking, Life Admin", not one run-together word
+    const label = (tag, className, text) => { const e = Object.assign(document.createElement(tag), { className }); e.append(Object.assign(document.createElement('span'), { className: 'vh', textContent: ', ' }), text); return e; };
+    if (i.urgency === 'blocking') kind.append(label('em', 'urg', 'Blocking'));
+    kind.append(label('span', 'proj', project(i.project || 'general')));
+  }
   // Vega's own words, as the chat renders them (links work); struck through once closed. A note on today's paper is
   // folded to its first line until Show all (render() hides the button when that line is all there is)
   const words = li.querySelector('.words'), more = li.querySelector('.more');
@@ -179,47 +186,16 @@ function fitMore() {
   }
 }
 
+// One project's items under its tag; name null: the questions in one list, each item naming its project
 function section(name, list, live, part) {
   const s = document.createElement('section');
-  s.className = 'quest';
-  s.append(Object.assign(document.createElement('h4'), { textContent: project(name) }));
+  s.className = name == null ? 'quest flat' : 'quest';
+  if (name != null) s.append(Object.assign(document.createElement('h4'), { textContent: project(name) }));
   const ol = document.createElement('ol');
   ol.append(...list.map(i => item(i, live, part)));
   s.append(ol);
   return s;
 }
-
-function say(b) {
-  const t = b.today, next = nextAt(t);
-  if (!b.connected) return 'I\'ve lost the line. Trying again.';
-  if (!b.loaded) return 'One moment.';
-  if (b.down) return `I've stopped and I'm restarting.${b.open ? ' Your answers wait for me till I\'m back.' : ''}`;
-  if (!b.running) return b.open ? `I'm not running, so your answers can't reach me. Restart Star Quest, then answer.` : 'I\'m not running. Restart Star Quest to bring me back.';
-  if (b.open && t.brief) return t.brief;
-  if (b.open) return `${plural(b.open, 'thing')} open: everything I've asked or told you that you haven't cleared. Each was in our chat too.`;
-  if (!t.on) return 'All clear. When I ask or tell you something worth keeping, it waits here too.';
-  if (t.billion) {
-    const r = routineAt(t);
-    return `All clear. My questions and notes collect here as I say them, and I sum them up with my daily routine${r ? `, next around ${r}` : ''}.`;
-  }
-  return `All clear. My questions and notes collect here as I say them.${next ? ` The next bulletin is at ${next}.` : ''}`;
-}
-
-// Vega mode: when its Daily routine runs next, "15:30", or "08:30 on Monday" on another day than today
-function routineAt(t) {
-  const d = t.routineAt && new Date(t.routineAt);
-  if (!d || isNaN(d)) return '';
-  const hm = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return d.toDateString() === new Date().toDateString() ? hm : `${hm} on ${d.toLocaleDateString('en-GB', { weekday: 'long' })}`;
-}
-// The "next bulletin" line under the title
-const nextLine = t => t.billion ? (routineAt(t) ? ` Next: when Vega's routine runs (next ~${routineAt(t)}).` : ' Next: Vega releases it with its routine.')
-  : t.next ? ` Next at ${nextAt(t)}.` : '';
-
-// "15:30", or "08:30 on Monday" when the next bulletin is on another day than the one on screen (never "tomorrow":
-// from midnight to the first slot last night's bulletin is still the one on screen)
-const nextAt = t => !t.next ? '' : t.id && t.next.slice(0, 10) !== t.id.slice(0, 10)
-  ? `${t.next.slice(11)} on ${wall(t.next).toLocaleDateString('en-GB', { weekday: 'long' })}` : t.next.slice(11);
 
 let drawn = '';
 function render() {
@@ -268,11 +244,13 @@ function render() {
     : t.billion ? nextLine(t).trim() : t.next ? `The first is at ${t.next.slice(11)}.` : 'Everything open, as Vega says it.';
   // Three parts, never mixed: the new questions, the ones still open, then the notes. Each counts what is open in it.
   // New questions shows (saying nothing is new) whenever anything is on the paper, so the order always reads the same
+  // With nothing on the paper at all, no part shows: the paper says Nothing open, and the fold below says what closed
+  const onPaper = t.asked.length + t.waiting.length + t.notes.length > 0;
   for (const [part, list] of [['asked', t.asked], ['waiting', t.waiting], ['notes', t.notes]]) {
     const sec = projects.querySelector(`.part[data-part="${part}"]`), n = list.reduce((k, p) => k + p.items.filter(i => i.status === 'open').length, 0);
     sec.querySelector('.groups').replaceChildren(...list.map(p => section(p.project, p.items, b.loaded, part)));
     sec.querySelector('.sec span').textContent = n || '';
-    sec.hidden = !list.length && !(part === 'asked' && t.projects.length && t.id); // "nothing new" only once a bulletin is out
+    sec.hidden = !list.length && !(part === 'asked' && onPaper && t.id); // "nothing new" only once a bulletin is out, above what is still open
   }
   // Its new questions all answered: "nothing new" would be untrue, the fold below has them
   const hint = projects.querySelector('.part[data-part="asked"] .hint');
