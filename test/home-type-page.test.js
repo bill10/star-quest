@@ -59,6 +59,7 @@ async function onPageOne(fn, { aloud = false } = {}) {
     await fn(page, await page.evaluate(LINE));
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 }
+const backspace = async page => { for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 }); await sleep(30); };
 const typeKeys = async (page, s) => { for (const c of s) { await page.key(c); await sleep(30); } };
 
 test('typing letters into the input leaves page 1 shown, the words in the input', { skip: !CHROME && 'no Chrome to drive' }, () => onPageOne(async (page, first) => {
@@ -101,3 +102,29 @@ test('with Read aloud on, page 1 read to its end stays while you are typing a re
   await page.until(`/^2\\//.test(${HINT})`, 10000);
   assert.equal(await page.evaluate(INPUT), 'hi', 'the reply being typed stays');
 }, { aloud: true }));
+
+test('with Read aloud on, a held page turns by itself once the words typed are deleted', { skip: !CHROME && 'no Chrome to drive' }, () => onPageOne(async page => {
+  await typeKeys(page, 'hm');
+  await page.evaluate('window.__go()');
+  await sleep(1200);
+  assert.match(await page.evaluate(HINT), /^1\//, 'held while you type');
+  await backspace(page);
+  await backspace(page);
+  assert.equal(await page.evaluate(INPUT), '');
+  await page.until(`/^2\\//.test(${HINT})`, 10000);
+}, { aloud: true }));
+
+test('with Read aloud on, a draft put back (not typed on this page) does not hold the page', { skip: !CHROME && 'no Chrome to drive' }, () => onPageOne(async page => {
+  await page.evaluate('(i => { i.value = "a draft from before"; i.dispatchEvent(new Event("input")); })(document.querySelector("#say"))');
+  await page.evaluate('window.__go()');
+  await page.until(`/^2\\//.test(${HINT})`, 10000);
+  assert.equal(await page.evaluate(INPUT), 'a draft from before');
+}, { aloud: true }));
+
+test('Space then Enter in the empty input turns the page and leaves no stray space', { skip: !CHROME && 'no Chrome to drive' }, () => onPageOne(async page => {
+  await page.key(' ');
+  await sleep(50);
+  await page.key('Enter');
+  await page.until(`/^2\\//.test(${HINT})`, 10000);
+  assert.equal(await page.evaluate(INPUT), '');
+}));

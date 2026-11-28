@@ -119,6 +119,8 @@ input.addEventListener('input', () => { try { if (input.value) sessionStorage.se
 // Starting to type is moving on from the line in the box (once, as the input goes from empty to words, not on every key): with
 // Next up, as Next is; else from the line once it is shown to its last page, so a line Vega says next shows at once, the box
 // being at rest. Not from a question's (its choices or your answer move on from it) or a page still waiting for Enter
+let typedAt = -1; // when you last typed in the input yourself (a draft put back or dictation fires 'input' too, untrusted)
+input.addEventListener('input', e => { if (e.isTrusted) typedAt = performance.now(); });
 let hadWords = !!input.value.trim(), started = false; // started: the module has run (a draft put back as it loads moves on from nothing)
 input.addEventListener('input', () => {
   const has = !!input.value.trim();
@@ -140,7 +142,7 @@ input.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
   e.preventDefault();
   if (input.value.trim() || picked.length) form.requestSubmit();
-  else if (!typing()) forth();
+  else if (!typing()) { if (input.value) clearInput(); forth(); } // a stray space typed first goes with the page it didn't turn
 });
 addEventListener('keydown', e => {
   if (!more() || typing() || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open) return;
@@ -693,7 +695,7 @@ async function speak(text, g, id, sub = '', said = null, files = null) {
   let all = pages(text), was = Math.min(seen(id), all.length - 1), tall = say.clientHeight; // typed out before: shown at once, on the page you last saw
   for (let i = 0; i < all.length; i++) {
     if (i < was) continue;
-    const page = all[i];
+    const page = all[i], shownAt = performance.now();
     lineEl.className = 'line';
     lineEl.replaceChildren(md(page));
     subEl.textContent = i === all.length - 1 ? sub : '';
@@ -712,8 +714,9 @@ async function speak(text, g, id, sub = '', said = null, files = null) {
       skipPages = () => r(true);
       reflow = () => { if (!growing && say.clientHeight !== tall) r('reflow'); }; // not while the box grows to the height it was paged for
       reflow();
-      // read to its end: on to the next page, unless you are typing a reply: then the page waits for Enter (empty), the hint or a tap (11/27)
-      voiced?.then(done => { if (done) setTimeout(() => { if (!input.value.trim()) r(false); }, 400); });
+      // read to its end: on to the next page, unless you are typing a reply (words you typed since this page came, not a draft put
+      // back or dictation): then it waits for Enter (empty), the hint or a tap, or for the input to be emptied again (11/27)
+      voiced?.then(done => { if (done) setTimeout(function turn() { if (input.value.trim() && typedAt > shownAt) input.addEventListener('input', turn, { once: true }); else r(false); }, 400); });
       pageAt = `${i + 1}/${all.length}`;
       cue();
     });
