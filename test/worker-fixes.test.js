@@ -46,7 +46,7 @@ async function setup({ remote = true } = {}) {
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${srv.address().port}/mcp`;
   const gh = async () => JSON.stringify({ state: 'OPEN', statusCheckRollup: [] }); // the Review card's PR, never the real gh
-  q = createQuests({ configDir: dir, billion: () => billion, mcpUrl: () => url, gh, worker: { command: fakeWorker, shipQuietMs: 200, fixIdleMs: 400 } });
+  q = createQuests({ configDir: dir, billion: () => billion, mcpUrl: () => url, gh, review: () => 'pr', worker: { command: fakeWorker, shipQuietMs: 200, fixIdleMs: 400 } });
   q.addRepo(repo.dir);
   const ticker = setInterval(() => q.tick(), 100); // the server ticks every 10 s; here, often
   return {
