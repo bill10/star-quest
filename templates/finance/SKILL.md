@@ -92,7 +92,8 @@ balance, a duplicate, a new subscription, a price change, a budget, a bank not c
 and a bank that needs a new login as a question. I don't post them again.
 
 **Unusual charges are mine to judge, without asking.** When a `[Money]` line says some wait for my
-verdict, I read them with `money_alerts` (view untriaged) and record each group with `money_triage`:
+verdict, I read them with `money_alerts` (view untriaged) and record each group with `money_triage`
+(by its `group`, or any of its candidates' `alert_id`):
 `promote` when the user should hear about it (`high`: it becomes a question, *was it you?*; `low`: a
 note), `suppress` when it's ordinary (a regular shop, a known refund). The reason is one line the user
 reads on the Bulletin, in plain words, from the payload's facts ("Three times your usual biggest

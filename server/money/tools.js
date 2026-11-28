@@ -10,7 +10,8 @@
 //
 // Every answer is JSON under one line that marks bank text as data. It is capped (rows at MAX_ROWS, the whole at
 // MAX_CHARS, halving the longest list until it fits), and scrubbed: no raw_json or payload_json, no file path, nothing
-// shaped like a Plaid or SimpleFIN secret, and no run of digits long enough to be a full account number outside an id.
+// shaped like a Plaid or SimpleFIN secret, and no run of digits long enough to be a full account number outside an internal id
+// (an id field, a group, an alert key, or a stream's or file import's id wherever it is written).
 // Hidden accounts are left out unless Vega names one.
 import { DatabaseSync } from 'node:sqlite';
 import { chmodSync, existsSync } from 'fs';
@@ -210,13 +211,14 @@ export const MONEY_TOOLS = [
       + 'untriaged lists them by group (one group per transaction, its candidates folded in). promote: worth telling the user (confidence high: a question on '
       + 'the Bulletin now, "was it you?"; low: a note); suppress: not worth telling (it stays in money_alerts view suppressed). reason: one line in plain words, '
       + 'which the user reads on the Bulletin ("Three times your usual biggest charge, at a shop you have never used"). This one is yours to judge without '
-      + 'asking; a group left unjudged three counts running is set aside.',
+      + 'asking; a group left unjudged three counts running is set aside. Name the charge by group or by alert_id, one of the two.',
     inputSchema: obj({
       group: { type: 'string', description: 'The group, as money_alerts view untriaged gives it (a transaction id, or a candidate\'s key).' },
+      alert_id: int(1, Number.MAX_SAFE_INTEGER, 'Instead of group: the alert_id of any candidate in it, as money_alerts view untriaged shows it.'),
       verdict: { type: 'string', enum: ['promote', 'suppress'] },
       confidence: { type: 'string', enum: ['high', 'low'] },
       reason: { type: 'string', description: 'One line the user reads, up to 500 characters.' },
-    }, ['group', 'verdict', 'confidence', 'reason']),
+    }, ['verdict', 'confidence', 'reason']),
   },
   {
     name: 'money_value',
@@ -252,8 +254,12 @@ const NAMES = new Set(MONEY_TOOLS.map(t => t.name));
 const DROP = new Set(['raw_json', 'payload_json', 'path', 'file', 'file_path', 'dir', 'token', 'access_token', 'secret', 'client_id', 'cursor', 'telegram_chat_id', 'telegram_message_id']);
 const PATHS = /(?:~|\/(?:Users|home|private|var|tmp|opt|Volumes|etc|root))\/[^\s"'`,;)]*/g;
 const SECRETS = /\b(?:access|public|link)-(?:sandbox|development|production)-[0-9a-f-]{8,}\b|https?:\/\/[^\s/@:]+:[^\s/@]+@[^\s"']+|\b[0-9a-f]{30}\b|\b[0-9a-f]{24}\b/gi; // tokens, a URL with credentials (SimpleFIN), Plaid's secret and client_id shapes
-const LONG_DIGITS = /\d{9,}/g;
-const isIdKey = k => /(^|_)ids?$/.test(k);
+// A run of digits long enough to be an account number, or (matched first, so it is kept whole) an id Star Quest makes
+// itself: a recurring stream's (recurring.js) or a file import's transaction (imports.js), hex that may hold such a run
+const ID_OR_DIGITS = /\b(?:sq:(?=\d*[a-f])[0-9a-f]{16,20}|import:[0-9a-f]{20})\b|\d{9,}/g;
+// A field that holds an internal id, never masked: Vega hands it back to a tool. A "tx:" group (store.ALERT_GROUP's
+// stand-in for a charge with no transaction id) ends in the merchant's name, so it is bank text.
+const isId = (k, v) => /(^|_)ids?$/.test(k) || ((k === 'group' || k === 'key') && !v.startsWith('tx:'));
 
 export function scrub(v, key = '') {
   if (Array.isArray(v)) return v.map(x => scrub(x, key));
@@ -265,7 +271,7 @@ export function scrub(v, key = '') {
   if (typeof v === 'bigint') return Number(v);
   if (typeof v !== 'string') return v;
   let s = v.replace(PATHS, '[a path]').replace(SECRETS, '[hidden]');
-  if (!isIdKey(key)) s = s.replace(LONG_DIGITS, d => `…${d.slice(-4)}`); // never a full account number
+  if (!isId(key, v)) s = s.replace(ID_OR_DIGITS, d => (d.includes(':') ? d : `…${d.slice(-4)}`)); // never a full account number
   return s;
 }
 
@@ -483,7 +489,10 @@ const READ = {
     const hidden = new Set(db.prepare('SELECT account_id FROM sq_account_prefs WHERE hidden_at IS NOT NULL').all().map(r => r.account_id));
     if (a.view === 'untriaged') {
       const gs = triageGroups(db); // newer than sq_alerts_from (an imported database's old ones never reach the Bulletin), not only on hidden accounts
-      return { untriaged_groups: gs.length, groups: gs.slice(0, limit) };
+      // a group scrub would change (a "tx:" one with a number in the merchant's name) is named by a candidate's key
+      // instead, which money_triage takes as well
+      const named = g => (scrub(g.group, 'group') === g.group ? g : { ...g, group: g.candidates[0].key });
+      return { untriaged_groups: gs.length, groups: gs.slice(0, limit).map(named) };
     }
     if (a.view === 'suppressed') {
       const rows = triage.suppressed(db, since).map(r => ({ id: r.id, kind: r.kind, created_at: r.created_at, reason: r.reason, payload: JSON.parse(r.payload_json) }));
@@ -626,11 +635,15 @@ const ACT = {
 
   // triage.set_verdict, never with repair (that is a person's, never an agent's)
   money_triage(a) {
-    const group = String(a.group ?? '').trim();
-    if (!group) throw new Error('money_triage needs the group (money_alerts view untriaged lists them)');
+    const named = String(a.group ?? '').trim();
+    const id = a.alert_id == null ? null : Number(a.alert_id);
+    if (!named === (id === null)) throw new Error('money_triage needs the group or the alert_id, one of the two (money_alerts view untriaged lists both)');
+    if (id !== null && !(Number.isSafeInteger(id) && id > 0)) throw new Error('alert_id must be an alert\'s number, as money_alerts shows it');
     if (!String(a.reason ?? '').trim()) throw new Error('money_triage needs a reason, one line the user reads');
     return {
       write: db => {
+        const group = named || db.prepare(`SELECT ${store.ALERT_GROUP} AS g FROM alerts WHERE id=? AND tier='anomaly'`).get(id)?.g;
+        if (!group) throw new Error(`alert ${id} is not an unusual charge (money_alerts view untriaged lists them)`);
         const n = triage.setVerdict(db, group, a.verdict, a.confidence, a.reason);
         if (!n) throw new Error(`no unusual charge waiting for a verdict is in group ${group.slice(0, 80)} (money_alerts view untriaged lists them)`);
         return { group, verdict: a.verdict, confidence: a.confidence, candidates: n };

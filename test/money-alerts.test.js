@@ -140,6 +140,51 @@ test('unjudged charges go to Vega; its verdicts reach the Bulletin through money
   } finally { t.cleanup(); }
 });
 
+// Value: protects=triage of a recurring stream whose hash holds a long digit run; fails_when=the untriaged list masks its group, key or stream id, or the group or alert_id it shows can't be judged, or a number in bank text stops being masked; why_new=the masker cut such a group, so it could never be judged; seam=the money tools on a real store; no_claim=the detector that writes the alert
+test('a group with a long digit run in its id is listed whole and judged by group or by alert_id; bank text stays masked', () => {
+  const t = setup();
+  try {
+    const stream = 'sq:ab12345678901234cd'; // made up
+    const add = t.db.prepare("INSERT INTO alerts (tier, kind, key, account_id, payload_json, as_of) VALUES ('anomaly', 'anomaly:recurring_changed', ?, 'demo-chk', ?, '2026-11-03 12:00:00')");
+    const key = month => `anom:rec:${stream}:${month}`;
+    for (const month of ['2026-10', '2026-11']) add.run(key(month), JSON.stringify({ merchant: 'Example Gym 000011112222', stream_id: stream }));
+    // A charge with no transaction id: its "tx:" group ends in the merchant's name, which is bank text
+    add.run('anom:outlier:made-up-1', JSON.stringify({ merchant: 'Example Pay 000033334444', date: '2026-11-02', amount: 12 }));
+    const tools = createMoneyTools({ configDir: t.dir });
+    const read = () => {
+      const text = tools.call('money_alerts', { view: 'untriaged', limit: 200 });
+      return { text, groups: JSON.parse(text.slice(text.indexOf('\n') + 1)).groups };
+    };
+    const verdict = by => tools.call('money_triage', { ...by, verdict: 'suppress', confidence: 'low', reason: 'A made-up charge.' });
+
+    const { text, groups } = read();
+    const byKey = k => groups.find(g => g.candidates.some(c => c.key === k));
+    const first = byKey(key('2026-10')), second = byKey(key('2026-11'));
+    assert.equal(first.group, key('2026-10'));
+    assert.equal(first.candidates[0].payload.stream_id, stream);
+    assert.equal(first.candidates[0].payload.merchant, 'Example Gym …2222');
+    assert.equal(byKey('anom:outlier:made-up-1').group, 'anom:outlier:made-up-1', 'named by its key, not by the merchant');
+    assert.ok(!text.includes('000011112222') && !text.includes('000033334444'));
+
+    assert.match(verdict({ group: first.group }), /"candidates":1/);
+    const alertId = second.candidates[0].alert_id;
+    const said = verdict({ alert_id: alertId });
+    assert.match(said, /"candidates":1/);
+    assert.ok(said.includes(`"group":"${key('2026-11')}"`), said);
+    assert.match(verdict({ alert_id: byKey('anom:outlier:made-up-1').candidates[0].alert_id }), /"candidates":1/);
+    for (const k of [key('2026-10'), key('2026-11'), 'anom:outlier:made-up-1']) assert.equal(alertBy(t.db, k).verdict, 'suppress', k);
+
+    // refusals: they name the id whole, and change nothing
+    assert.ok(verdict({ alert_id: alertId }).error.includes('no unusual charge waiting'));
+    assert.ok(verdict({ group: key('2026-11') }).error.includes(key('2026-11')));
+    const rule = t.db.prepare("SELECT id FROM alerts WHERE tier='rule' LIMIT 1").get().id;
+    assert.match(verdict({ alert_id: rule }).error, /is not an unusual charge/);
+    assert.match(verdict({ alert_id: 1.5 }).error, /alert_id must be/);
+    assert.match(verdict({}).error, /one of the two/);
+    assert.match(verdict({ group: first.group, alert_id: alertId }).error, /one of the two/);
+  } finally { t.cleanup(); }
+});
+
 // Value: protects=the way back: Done and answers on a Bulletin item resolving the alert through the M6 functions, and items taken down once their alert is resolved elsewhere; fails_when=Done doesn't dismiss, "It was me" doesn't dismiss, "it's normal" writes no rule, Not me resolves anything, or an item stays up after Vega resolved its alert; why_new=new; seam=the real chat's answer and closeNote, the real Bulletin's done and drop; no_claim=Vega's reply to the answer
 test('Done and answers on the Bulletin resolve the alert (dismiss, normal); an alert resolved elsewhere takes its item down', () => {
   const t = setup();
