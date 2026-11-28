@@ -1,0 +1,135 @@
+name: Release
+
+# On a push to main that adds changelog.d/ fragments, scripts/release.js turns
+# them into the next version (VERSION, package.json, package-lock.json and a
+# CHANGELOG.md section) and this job commits that back to main. Then, whenever
+# VERSION has a CHANGELOG.md section but no vX tag yet, it tags the commit that
+# last changed VERSION and publishes a GitHub Release whose notes are that
+# section, and the npm job publishes the same version. See CONTRIBUTING.md
+# "Releases".
+#
+# No loop: the commit back is pushed with GITHUB_TOKEN, and GitHub starts no
+# workflow runs for GITHUB_TOKEN pushes; the actor check below is a second
+# guard. Runs queue instead of overlapping, and each one checks out the tip of
+# main, so fragments from merges that land close together go out together.
+#
+# While package.json says "private": true, fragments wait in changelog.d/:
+# nothing is versioned, tagged or published. package.json is in the paths so
+# the merge that makes the package public releases whatever is waiting.
+#
+# The npm trusted-publisher config names this file: keep it release.yml.
+
+on:
+  push:
+    branches: [main]
+    paths: ['changelog.d/**', package.json]
+  # Re-run by hand, e.g. after setting up the npm trusted publisher: it
+  # releases waiting fragments and publishes a tagged version missing on npm.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.tag.outputs.sha }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Turn changelog.d fragments into a version
+        id: version
+        run: |
+          if [ "$(node -p "require('./package.json').private === true")" = true ]; then
+            echo "package.json is private: changelog.d fragments wait for the package to go public"
+            echo "private=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          v="$(node scripts/release.js)"
+          if [ -z "$v" ]; then echo "No changelog.d fragments"; exit 0; fi
+          # The merge's own subject, minus any "vX type:" prefix, so the
+          # commit reads the PR's headline.
+          headline="$(git log -1 --format=%s | sed -E 's/^(v[0-9.]+ )?[a-z]+(\([^)]*\))?!?: //')"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A VERSION package.json package-lock.json CHANGELOG.md changelog.d
+          git commit -m "v$v release: $headline"
+          # A merge that landed since checkout never touches these files, so
+          # the rebase is clean; its own run is queued behind this one.
+          git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
+
+      - name: Create the tag and Release
+        id: tag
+        if: steps.version.outputs.private != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="$(tr -d '[:space:]' < VERSION)"
+          awk -v h="## [$v]" 'index($0, h) == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            # VERSION 0.0.1 (the npm name-holder) has no section: not ours to release.
+            echo "CHANGELOG.md has no section for $v: nothing to release"; exit 0
+          fi
+          sha="$(git log -1 --format=%H -- VERSION)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" > /dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/v$v" > /dev/null; then
+            echo "v$v already exists"; exit 0
+          fi
+          headline="$(git log -1 --format=%s "$sha" | sed -E 's/^(v[0-9.]+ )?[a-z]+(\([^)]*\))?!?: //; s/ \(#[0-9]+\)$//')"
+          gh release create "v$v" --target "$sha" --title "v$v — $headline" --notes-file notes.md
+
+  # Publish the same version to npm with Trusted Publishing (OIDC): no token
+  # secret, npm trusts this workflow file in this repo. A separate job so an
+  # npm failure (trusted publisher not set up yet, registry down) never holds
+  # back the GitHub Release above. Re-runs are safe: a version already on npm
+  # is skipped.
+  npm:
+    needs: release
+    if: needs.release.outputs.sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      # The release commit, not the pushed one: the job above may have
+      # committed the version on top of it.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.sha }}
+
+      # Trusted publishing needs npm 11.5.1+, which Node 24 ships.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Publish to npm
+        run: |
+          v="$(tr -d '[:space:]' < VERSION)"
+          have="$(node -p "require('./package.json').version")"
+          if [ "$have" != "$v" ]; then
+            echo "package.json version is $have, but VERSION is $v"; exit 1
+          fi
+          name="$(node -p "require('./package.json').name")"
+          if [ "$(npm view "$name@$v" version 2>/dev/null)" = "$v" ]; then
+            echo "$name@$v is already on npm"; exit 0
+          fi
+          npm --version
+          npm publish --provenance --access public
