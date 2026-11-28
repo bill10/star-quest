@@ -803,9 +803,10 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
       if (isVegaRoutine(s)) { // Vega's own steps (list_bulletin … release_bulletin): no worker has those tools
         const b = billion();
         if (!b) { s.lastSkip = 'Vega was not running'; continue; }
-        b.send([`[Daily routine] Time for your Daily routine (schedule ${s.id}, ${describeCron(s.schedule)}). Its steps:`, s.detail || 'list_bulletin, drop_item what is moot, rank_questions, then release_bulletin with a brief.'].join('\n'), { reason: REASON_ROUTINE });
+        const sent = b.send([`[Daily routine] Time for your Daily routine (schedule ${s.id}, ${describeCron(s.schedule)}). Its steps:`, s.detail || 'list_bulletin, drop_item what is moot, rank_questions, then release_bulletin with a brief.'].join('\n'), { reason: REASON_ROUTINE });
+        if (sent === false) { s.lastSkip = 'Vega was not running'; continue; }
         Object.assign(s, { lastRunAt: new Date(now()).toISOString(), runCount: (s.runCount || 0) + 1 });
-        delete s.lastSkip;
+        delete s.lastSkip; delete s.lastRunId; // an older install's routine ran as a worker quest: not this run's status
         continue;
       }
       const hold = scheduleHold(s, data.cards);
@@ -1068,7 +1069,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
       type: 'quests-state',
       cards: data.cards.filter(c => open(c) && !isSchedule(c)).map(card),
       schedules: data.cards.filter(c => open(c) && isSchedule(c)).map(s => ({
-        id: s.id, title: s.title, repo: basename(s.repo), schedule: s.schedule, every: describeCron(s.schedule), nextRunAt: s.nextRunAt ?? null,
+        id: s.id, title: s.title, repo: s.repo === join(configDir, 'billion') ? 'Vega' : basename(s.repo), schedule: s.schedule, every: describeCron(s.schedule), nextRunAt: s.nextRunAt ?? null,
         lastRunAt: s.lastRunAt ?? null, runCount: s.runCount || 0, lastSkip: s.lastSkip ?? null,
         lastRun: (r => r && { state: r.state, reason: r.reason ?? null })(find(s.lastRunId)),
       })),

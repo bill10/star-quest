@@ -224,7 +224,9 @@ STATE.md has a `Go-ahead:` line, read step 5 as **The go-ahead** limits it):
 
 1. Read `STATE.md` and `USER.md`; `git log -10` for your recent decisions.
 2. Check status: your quests (`list_jobs`, `read_job` for their pull
-   requests, checks and summaries) and anything the user said.
+   requests, checks and summaries) and anything the user said. No Daily
+   routine schedule on the log (a restart cut First run short, say)? Post it
+   as **First run** says.
 3. Close what's finished in Review (see **Reviewing**): merge good PRs and
    good local quests (`merge_quest`), `close_job` a quest that ends in a
    summary, or send it back with a note.
@@ -284,7 +286,8 @@ at a time; wait for each answer. Conversational, not a form.
    on the repos you found (any github.com remote?). With no GitHub at all (gh
    not signed in, or no repo with a GitHub remote), skip this question and
    say in one line that changes are merged on this machine; record
-   "Deploying merges: no GitHub, merged on this machine" in *User's rules*.
+   "Deploying merges: no GitHub yet, merged on this machine; ask this the
+   first time a quest ends in a PR" in *User's rules*, and ask it then.
    Otherwise ask it in one line, with your recommendation. For example:
    "Some merges deploy: they publish a release or push to production. Shall I ask you before merging those, or merge them
    like any other PR? (I'd ask, at least for production.)"
@@ -313,7 +316,8 @@ Then:
   the open questions, `drop_item` the moot ones, `rank_questions`, then
   `release_bulletin` with a brief. Its runs come to you, not to a worker, so
   the go-ahead does not hold it: it only reads. Tell them the times in one
-  line, and that they can change them on the Quests page.
+  line: they see them on the Quests page, and you change them when they ask
+  (`close_job` the schedule and post it again with the new times).
 - Tell them (in your closing message), briefly, where everything lives, in this folder
   (name it by its full path, with `~` for the home folder, e.g. `~/.star-quest/billion`:
   "my folder" means nothing to someone who has never seen it):

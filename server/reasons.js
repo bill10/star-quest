@@ -17,7 +17,7 @@ export function shortTitle(title) {
 const worker = name => (name ? `${name}’s` : 'a worker’s');
 
 // Vega's Daily routine: a schedule by that title (the charter's First run posts it), and each of its runs
-export const isRoutineTitle = title => /daily routine/i.test(String(title ?? ''));
+export const isRoutineTitle = title => /^daily routine$/i.test(String(title ?? '').trim());
 // A quest reached Review (card: { title, worker })
 export function reviewReason(card) {
   if (isRoutineTitle(card?.title)) return REASON_ROUTINE;

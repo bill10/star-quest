@@ -13,7 +13,7 @@ import { createToolStreams, handleMcpMessage, TOOLS } from './mcp.js';
 import { HOOK_EVENTS, HOOK_SPOOL, saveToolNames, startBillion } from './billion.js';
 import { createTurns } from './turns.js';
 import { readSpool } from './vega-hook.js';
-import { createQuests } from './quests.js';
+import { createQuests, isVegaRoutine } from './quests.js';
 import { PAGE_LINES, PAGE_MAX } from './screen.js';
 import { createBackpack, MAX_FILE_BYTES } from './backpack.js';
 import { keyring } from './keys.js';
@@ -178,7 +178,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   // nextRunAt moves on only when the log fires it; while an update or a usage limit holds the log, an overdue one fires
   // as soon as the hold lifts, so it is no time at all (the page says Vega releases it with its routine), never a past one
   const routine = () => {
-    const runs = quests.cards().filter(c => c.schedule && c.state !== 'done' && /daily routine/i.test(c.title) && c.nextRunAt).map(c => c.nextRunAt).sort();
+    const runs = quests.cards().filter(c => isVegaRoutine(c) && c.state !== 'done' && c.nextRunAt).map(c => c.nextRunAt).sort();
     return runs.length && Date.parse(runs[0]) > clock() ? runs[0] : null;
   };
   bulletin = createBulletin({ configDir, chat, billion: () => billion, broadcast, times: bulletinTimes(readConfig(configDir).bulletinTimes), now: clock, routine });

@@ -163,18 +163,18 @@ function hasConversation(dir) {
 // a new desk, so it resumes too; hasConversation still guards it, as --continue with no transcript exits at once.
 // For First run's last setup message, which says once what Vega can use: voice is the one thing it can't see itself
 // (the Google connectors are among its tools, gh it checks with gh auth status). desk is in the config dir.
-export function voiceLine(configDir) {
+export function voiceLine(configDir, env = process.env) {
   const ok = f => { try { return !f().missing; } catch { return false; } };
-  const mic = ok(() => whisperSetup({ configDir })), read = ok(() => kokoroSetup({ configDir }));
+  const mic = ok(() => whisperSetup({ configDir, env })), read = ok(() => kokoroSetup({ configDir }));
   return `Voice on this computer: Home's mic ${mic ? 'is' : 'is not'} set up, Read aloud ${read ? 'is' : 'is not'}.`;
 }
-export function claudeCommand({ dir, mcpConfig, settings, created, model = process.env.BILLION_MODEL }) {
+export function claudeCommand({ dir, mcpConfig, settings, created, model = process.env.BILLION_MODEL, env = process.env }) {
   const resumed = !created && hasConversation(dir);
   // Setup is done when Vega's STATE.md says so (the charter's First run section), not when the desk was made
   let setupDone = false;
   try { setupDone = /^Status: introduction done/m.test(readFileSync(join(dir, 'STATE.md'), 'utf8')); } catch {}
   const prompt = !setupDone
-    ? 'This is your first run in Star Quest' + (resumed ? ', and the setup is not finished (you may already have greeted the user: do not greet again)' : '') + '. Read CHARTER.md and do what its "First run" section says: introduce yourself (unless you already have) and ask the first setup question with tell_user. ' + voiceLine(dirname(dir))
+    ? 'This is your first run in Star Quest' + (resumed ? ', and the setup is not finished (you may already have greeted the user: do not greet again)' : '') + '. Read CHARTER.md and do what its "First run" section says: introduce yourself (unless you already have) and ask the first setup question with tell_user. ' + voiceLine(dirname(dir), env)
     : 'You were restarted. Read CHARTER.md, then run one operating cycle (its "Operating loop"); the server wakes you for the next.';
   return {
     file: 'claude',

@@ -290,6 +290,7 @@ test('the Daily routine: posted with no repo, each run is a [Daily routine] line
   try {
     const sched = s.q.post({ title: 'Daily routine', detail: 'list_bulletin, drop_item the moot ones, rank_questions, release_bulletin with a brief.', schedule: '0 8,15,20 * * *', requiresPr: false }).card;
     assert.equal(sched.repo, join(s.dir, 'billion'), 'no repo needed: filed under Vega\'s folder');
+    assert.equal(s.q.view().schedules[0].repo, 'Vega', 'shown as Vega\'s, not as a project called billion');
     assert.equal(sched.nextRunAt, new Date(2026, 10, 8, 15, 0).toISOString());
     s.clock.t = new Date(2026, 10, 8, 15, 0).getTime();
     await s.q.dispatch();
@@ -299,8 +300,9 @@ test('the Daily routine: posted with no repo, each run is a [Daily routine] line
     assert.match(line, /rank_questions, release_bulletin with a brief/);
     assert.equal(s.card(sched.id).runCount, 1);
     assert.equal(s.card(sched.id).nextRunAt, new Date(2026, 10, 8, 20, 0).toISOString());
-    // A routine that ends in a PR is an ordinary schedule, and still needs a repo when there are two
+    // A routine that ends in a PR, or a user's schedule that only mentions the words, is an ordinary schedule
     assert.equal(s.q.post({ title: 'Daily routine', detail: 'FAKE:wait', schedule: '@daily', requiresPr: true }).card.repo, s.repo);
+    assert.equal(s.q.post({ title: 'Daily routine dependency check', detail: 'FAKE:wait', schedule: '@daily' }).card.repo, s.repo);
   } finally { await s.cleanup(); }
 });
 

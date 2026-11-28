@@ -43,7 +43,7 @@ test('the charter: First run introduces what Vega helps with first, posts the Da
   assert.match(first, /`gh auth status`[^]*remote[^]*no\s+GitHub at all[^]*skip\s+this question[^]*merged on this\s+machine/);
   const routine = first.match(/Post the Daily routine[^]*?\n- /)[0];
   assert.ok(first.indexOf('Post the Daily routine') > first.indexOf('Ask\n  for a go-ahead'), 'after the go-ahead question');
-  for (const w of [/title "Daily\s+routine"/, /`0 8,15,20 \* \* \*`/, /`requires_pr: false`/, /`list_bulletin`/, /`drop_item`/, /`rank_questions`/, /`release_bulletin` with a brief/, /Quests page/])
+  for (const w of [/title "Daily\s+routine"/, /`0 8,15,20 \* \* \*`/, /`requires_pr: false`/, /`list_bulletin`/, /`drop_item`/, /`rank_questions`/, /`release_bulletin` with a brief/, /Quests page/, /`close_job` the schedule/])
     assert.match(routine, w);
   assert.match(first, /Gmail, Calendar, Drive\)[^]*gh is signed\s+in[^]*voice is set up[^]*`star-quest\s+setup`/);
   assert.match(first, /one sentence on the Bulletin/);
@@ -81,6 +81,7 @@ test('goAheadHold: Vega\'s Daily routine schedule is never held; a PR quest or a
     assert.equal(goAheadHold(d, { title: 'Daily routine', schedule: '0 8,15,20 * * *' }), null, `${line}, requires_pr left out`);
     assert.ok(goAheadHold(d, { title: 'Daily routine', schedule: '@daily', requiresPr: true })?.error, `${line}: a PR is held`);
     if (line !== 'only look') assert.ok(goAheadHold(d, { title: 'Daily routine' })?.error, `${line}: not a schedule`);
+    if (line !== 'only look') assert.ok(goAheadHold(d, { title: 'Daily routine dependency check', schedule: '@daily' })?.error, `${line}: only the exact title`);
   }
 });
 
