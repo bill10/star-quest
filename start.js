@@ -8,6 +8,9 @@
 // `node start.js voice [--yes] [--mic | --read]` sets up voice on this computer: Home's mic (whisper.cpp, ffmpeg, a model) and Read aloud (Kokoro) (server/voice-setup.js).
 // `node start.js install [--dry-run] | uninstall | status | restart | logs [-f]` runs it as a login service
 // (server/service.js): a LaunchAgent on macOS, a systemd --user unit on Linux.
+// `start` and a bare run check what's required first (Claude Code signed in, git, Node) and stop when one is missing;
+// then, the first time in a terminal, they ask about the recommended setup, and `node start.js setup` asks again
+// (server/first-start.js).
 import { homedir } from 'os';
 import { join } from 'path';
 
@@ -38,6 +41,8 @@ Commands:
   logs [-f] [-n <n>]    The background one's log; -f follows
   update [--dry-run]    Update to the newest version, then restart it
   doctor                Check what Star Quest needs and say how to fix it
+  setup                 Ask again about the recommended setup: gh, Voice in,
+                        Read aloud, agent-browser, Google and remote access
   voice [--mic|--read]  Set up voice on this computer: dictation and Read aloud
   remote [--off]        Open Star Quest from your other devices over Tailscale
 
@@ -83,6 +88,16 @@ const service = await import('./server/service.js');
 const doctor = await import('./server/doctor.js');
 const serviceCtx = service.defaultCtx({ configDir, port });
 const probes = () => doctor.defaultProbes({ env, port, serviceCtx, service });
+// The recommended setup: asked once, the first time in a terminal; `setup` asks again
+const recommended = async opts => {
+  const first = await import('./server/first-start.js');
+  return first.recommended(first.defaultCtx({ configDir, port, env }), opts);
+};
+if (process.argv[2] === 'setup') {
+  if (process.argv[3]) { console.error(`Unknown option ${process.argv[3]}.\nUsage: ${cliCommand('setup')}`); process.exit(2); }
+  await recommended({ again: true });
+  process.exit(0);
+}
 if (process.argv[2] === 'doctor') process.exit(await doctor.main(process.argv.slice(3), { probes: probes() }));
 if (process.argv[2] === 'update') {
   const cli = await import('./server/update-cli.js');
@@ -97,6 +112,7 @@ if (service.SERVICE_COMMANDS.includes(process.argv[2])) {
       console.error(`${doctor.format(list.filter(c => !c.ok))}\n\nThe service wasn't installed: fix the ✗ lines, then run ${service.serviceCommand('start')} again (${cliCommand('doctor')} checks everything).`);
       process.exit(1);
     }
+    await recommended();
   }
   process.exit(await service.main(process.argv[2], process.argv.slice(3), serviceCtx));
 }
@@ -104,11 +120,16 @@ if (process.argv[2]) {
   console.error(`Unknown command ${process.argv[2]}.\n\n${HELP}`);
   process.exit(2);
 }
-// A bare run: Node and git checked here (the server can't do its job without git); Home says what else is missing
+// A bare run: the required checks first, and it stops when one fails. Under the service it starts anyway (launchd or
+// systemd would only start it again, over and over; `start` checked before installing it), and Home says what's missing.
 {
-  const p = probes();
-  const missing = (await doctor.checks({ ...p, claude: async () => null }, { requiredOnly: true })).filter(c => !c.ok);
-  if (missing.length) console.error(`${doctor.format(missing)}\n(Starting anyway; ${cliCommand('doctor')} checks everything.)`);
+  const missing = (await doctor.checks(probes(), { requiredOnly: true })).filter(c => !c.ok);
+  if (missing.length && !env.STAR_QUEST_SERVICE) {
+    console.error(`${doctor.format(missing)}\n\nStar Quest didn't start: fix the ✗ lines, then run ${sq} again (${cliCommand('doctor')} checks everything).`);
+    process.exit(1);
+  }
+  if (missing.length) console.error(`${doctor.format(missing)}\n(Starting anyway under the service; ${cliCommand('doctor')} checks everything.)`);
+  await recommended();
 }
 
 const { startServer } = await import('./server/index.js');

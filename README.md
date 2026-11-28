@@ -12,12 +12,25 @@ Star Quest runs Vega, an always-on [Claude Code](https://claude.com/claude-code)
 
 ## What you need
 
+Required. `star-quest` and `star-quest start` check these first, and stop with the fix if one is missing:
+
 - **macOS or Linux.** Windows isn't supported yet.
-- **Node.js 22.13 or later** (`node -v`; [nodejs.org](https://nodejs.org)). On an older Node, Star Quest stops and says so.
+- **Node.js 22.13 or later** (`node -v`; [nodejs.org](https://nodejs.org)).
 - **Git.**
-- **Claude Code (`claude`) on your PATH and signed in**: install it from [claude.com/claude-code](https://claude.com/claude-code), run `claude` once and sign in. Without it Star Quest still starts, and Home tells you what's missing.
-- **Recommended: the GitHub CLI (`gh`), signed in** ([cli.github.com](https://cli.github.com)), for quests that end in a pull request.
-- **Optional:** Google Chrome, for the page tests and for Vega to use your browser through Claude in Chrome.
+- **Claude Code (`claude`) on your PATH and signed in**: install it from [claude.com/claude-code](https://claude.com/claude-code), run `claude` once and sign in.
+
+Recommended. The first time you start Star Quest in a terminal, it asks about each one, yes or no, and sets up the ones you say yes to. It skips what's set up already, remembers your answers (in `~/.star-quest/setup.json`) and doesn't ask again; `star-quest setup` asks again whenever you like.
+
+- **GitHub CLI (`gh`)**, for quests that end in a pull request. Star Quest installs it, then runs `gh auth login` in your terminal so you sign in to GitHub yourself.
+- **Voice in**: whisper.cpp and ffmpeg, so Home's mic transcribes on your computer. Star Quest installs both, then offers the speech model download (it asks before downloading).
+- **Read aloud**: the Kokoro voice model speaks Vega's lines. Nothing to install; it offers the download.
+- **agent-browser**, so Vega and the workers can drive a browser: page checks, screenshots, web tasks. Star Quest runs `npm install -g agent-browser` and `agent-browser install` (its own Chrome). Add its skill on the Skills page.
+- **Gmail, Calendar and Drive**, so Vega can read mail and your calendar. These are claude.ai connectors: Star Quest opens [claude.ai/settings/connectors](https://claude.ai/settings/connectors), where you click Connect and sign in with Google yourself.
+- **Remote access (Tailscale)**: open Star Quest from your other devices (laptop, phone, tablet) over your tailnet. If Tailscale is installed, Star Quest offers to set it up (`star-quest remote`); if not, it prints the [download link](https://tailscale.com/download).
+
+Installing means Homebrew on macOS (`brew install …`, with its output showing). Without Homebrew, or on Linux where it would need `sudo`, Star Quest prints the exact command (brew, apt or dnf) for you to run and goes on; it never runs `sudo`. Under the background service, or with no terminal, it only lists what isn't set up.
+
+Optional, mentioned and never asked: **Claude in Chrome**, the browser extension, so Vega can work in your own signed-in Chrome ([Chrome Web Store](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn); you connect it yourself), and **money**, set up from the Skills page.
 
 `npx star-quest doctor` checks all of these, one line each with the fix, and changes nothing.
 

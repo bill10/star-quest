@@ -2,14 +2,17 @@
 // Agent 007's `agent007 doctor`, cut down. Changes nothing. Exits 1 when a required check fails.
 //   required     Node >= 22.13, git on the PATH, Claude Code on the PATH and signed in (server/billion.js's preflight)
 //   recommended  gh signed in (quests that end in a pull request)
-//   optional     Tailscale (remote access), Chrome (Claude in Chrome, the page tests)
+//   optional     Tailscale (remote access), Chrome (Claude in Chrome, the page tests), the Google connectors
+//                (Gmail, Calendar, Drive: `claude mcp list`, with a timeout; "couldn't check" when it fails)
 //   and          the port (free, or Star Quest already on it) and the login service
-// `star-quest start` runs the required ones first and installs no service when one fails; a bare `star-quest` prints the
-// failures and starts anyway, since Home then says what's missing (start.js).
+// `star-quest start` and a bare `star-quest` run the required ones first and stop when one fails (start.js; under the
+// login service it starts anyway, and Home says what's missing). The recommended setup is asked about once, in a
+// terminal (server/first-start.js).
 import { execFile } from 'child_process';
 import { existsSync } from 'fs';
 import { onPath, agentEnv } from './env.js';
 import { cliCommand } from './install.js';
+import { CONNECTORS_URL, googleConnectors } from './connectors.js';
 
 export const NODE_MIN = [22, 13];
 const CHROMES = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
@@ -27,6 +30,7 @@ export function defaultProbes({ env = process.env, port, serviceCtx, service }) 
     },
     ghAuth: async () => (await runOk('gh', ['auth', 'status'], env)).code === 0,
     tailscale: async () => { const { tailscaleBin } = await import('./remote.js'); return !!tailscaleBin(env); },
+    google: () => googleConnectors({ env }),
     chrome: () => [env.CHROME, ...CHROMES].some(p => p && existsSync(p)),
     port,
     live: () => service.liveServer(serviceCtx),
@@ -51,8 +55,15 @@ export async function checks(p, { requiredOnly = false } = {}) {
   const gh = p.has('gh') && await p.ghAuth();
   add('recommended', gh, 'GitHub CLI (gh) is signed in',
     p.has('gh') ? 'GitHub CLI (gh) isn\'t signed in: run gh auth login, for quests that end in a pull request.' : 'GitHub CLI (gh) isn\'t installed: get it from https://cli.github.com and run gh auth login, for quests that end in a pull request.');
-  add('optional', await p.tailscale(), 'Tailscale is installed (remote access)', 'Tailscale isn\'t installed: only needed to open Star Quest from your phone (https://tailscale.com/download).');
+  add('optional', await p.tailscale(), 'Tailscale is installed (remote access)', 'Tailscale isn\'t installed: only needed for remote access, to open Star Quest from your other devices (laptop, phone, tablet) over your tailnet (https://tailscale.com/download).');
   add('optional', p.chrome(), 'Google Chrome is installed', 'Google Chrome isn\'t installed: only needed for Claude in Chrome and the page tests.');
+  if (p.google) {
+    const g = await p.google();
+    const on = g && Object.keys(g).filter(k => g[k]), off = g && Object.keys(g).filter(k => !g[k]);
+    add('optional', !!g && !off.length, `Google connectors are connected: ${on?.join(', ')}`,
+      !g ? 'Couldn\'t check the Google connectors (claude mcp list failed or took too long).'
+        : `Google connectors: ${on.length ? `${on.join(', ')} connected; ` : ''}${off.join(', ')} not. Only needed for Vega to read mail and your calendar: turn them on at ${CONNECTORS_URL}.`);
+  }
   const live = await p.live();
   out.push({ level: 'info', ok: !live || live.starQuest, line: !live ? `Port ${p.port} is free` : live.starQuest ? `Star Quest is running on port ${p.port} (pid ${live.pid})` : `Port ${p.port} is in use by another program (pid ${live.pid}): start Star Quest with --port <another>.` });
   const svc = p.serviceInstalled();
