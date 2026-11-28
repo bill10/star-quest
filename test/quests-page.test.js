@@ -13,7 +13,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { quests as shape } from '../public/billion.js';
-import { NO_SKILLS, seedBackpack, seedQuests } from './demo.js';
+import { NO_SKILLS, fakeRepo, fakeWorker, seedBackpack, seedQuests } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
 test('To do goes by start: ready quests first in posted order, then the waiting ones, closest first', () => {
@@ -103,5 +103,44 @@ test('Quests page: a Review card lists its worker\'s files, each opening', { ski
     await page.close();
     await app.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Value: protects=a repo with no remote (and no gh) gets code work done: its quest's Review card says Local where a PR
+// number would be, merge_quest files it, and the Map's place for it ("on this machine only") shows it finished;
+// fails_when=the card shows a dead PR link or nothing, the merge leaves it in Review, or the Map loses the place;
+// why_new=local quests; seam=none (the real server, a scripted worker, a throwaway repo with no remote)
+test('Quests and Map: a repo on this machine only, end to end: Local on the Review card, merged, finished on the Map', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sq-questlocal-'));
+  const repo = fakeRepo('garden-planner');
+  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: false, quests: { worker: { command: fakeWorker }, gh: async () => { throw new Error('no gh in tests'); } } });
+  const page = await chrome();
+  const shot = async name => { if (process.env.SHOTS) writeFileSync(join(process.env.SHOTS, `${name}.png`), await page.shot()); };
+  try {
+    app.quests.addRepo(repo.dir);
+    const { card } = app.quests.post({ title: 'Add a planting calendar', repo: repo.dir });
+    await page.open(`http://127.0.0.1:${app.port}/quests.html`, { cookie: app.cookie });
+    const li = `document.getElementById("q-${card.id}")`;
+    await page.until(`${li}?.closest(".qs")?.previousElementSibling?.id === "review"`);
+    assert.equal(await page.evaluate(`${li}.querySelector(".when").textContent`), 'Local');
+    assert.equal(await page.evaluate(`${li}.querySelector(".when").tagName`), 'SPAN', 'no link: there is no pull request');
+    assert.match(await page.evaluate(`${li}.querySelector(".when").title`), /merges it on this machine/);
+    await shot('quests-local-review');
+
+    assert.ok((await app.quests.merge(card.id)).commit);
+    await page.until(`document.querySelector(".finished .rows")?.textContent.includes("Merged locally into main")`);
+    assert.match(await page.evaluate(`document.querySelector(".finished .rows").textContent`), /Add a planting calendar.*Garden Planner\. Merged locally into main \([0-9a-f]{7}\)\./);
+
+    await page.open(`http://127.0.0.1:${app.port}/map.html`, { cookie: app.cookie });
+    await page.until('document.querySelector(".place-card")');
+    const place = await page.evaluate('document.querySelector(".place-card").innerText');
+    assert.match(place, /No remote: on this machine only · main/);
+    assert.match(place, /Last finished: Add a planting calendar/);
+    await shot('map-local-place');
+  } finally {
+    await page.close();
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+    repo.cleanup();
   }
 });

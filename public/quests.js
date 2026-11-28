@@ -134,7 +134,10 @@ function checks(k) {
   return by('tick', `CI passed, ${k.total} ${k.total === 1 ? 'check' : 'checks'}.`);
 }
 function reviewCard(c) {
-  const right = c.prUrl ? `<a class="when" href="${esc(c.prUrl)}">PR #${esc(c.prNumber)}</a>` : `<span class="when">by ${esc(c.worker)}</span>`;
+  // A local quest (no GitHub, or no gh) has no PR to link: Vega merges its branch on this machine
+  const right = c.prUrl ? `<a class="when" href="${esc(c.prUrl)}">PR #${esc(c.prNumber)}</a>`
+    : c.review === 'local' ? `<span class="when" title="No pull request: Vega reviews the branch and merges it on this machine">Local</span>`
+    : `<span class="when">by ${esc(c.worker)}</span>`;
   return `<li id="q-${esc(c.id)}">${top(c, right)}${checks(c.checks)}${c.summary ? by('nib', `<em>${esc(first(c.summary, 220))}</em>`) : ''}${cardFiles(c)}</li>`;
 }
 

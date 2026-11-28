@@ -24,12 +24,12 @@ const until = async (f, ms = 8000) => {
 
 // quests.js on a fresh config dir with a fake repo, a stub Vega, a clock to move, and /mcp
 // served the way server/index.js serves it (a worker's token gets its own card's tools)
-async function setup({ maxPerRepo, gh, t = new Date(2026, 10, 8, 8, 59).getTime() } = {}) {
+async function setup({ maxPerRepo, gh, review = () => 'pr', t = new Date(2026, 10, 8, 8, 59).getTime() } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'sq-quests-'))), repo = fakeRepo();
   const told = [], clock = { t };
   const billion = { running: true, send: text => { told.push(text); return true; } };
   let url;
-  const q = createQuests({ configDir: dir, billion: () => billion, mcpUrl: () => url, worker: { command: fakeWorker }, now: () => clock.t, maxPerRepo, gh });
+  const q = createQuests({ configDir: dir, billion: () => billion, mcpUrl: () => url, worker: { command: fakeWorker }, now: () => clock.t, maxPerRepo, gh, review });
   const srv = createServer(async (req, res) => {
     let body = '';
     for await (const c of req) body += c;
