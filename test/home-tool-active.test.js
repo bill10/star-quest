@@ -11,13 +11,15 @@ import { startServer } from '../server/index.js';
 import { PRESETS, tokensOf } from '../public/accent.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
 
 test('a tool that is on has a filled accent plate, in every preset accent and a few colours of the user\'s own', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const app = await startServer({ skills: NO_SKILLS, configDir: mkdtempSync(join(tmpdir(), 'sq-toolon-')), port: 0, billion: { command: fakeBillion, idleMs: 300 } });
   const page = await chrome();
   try {
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: KOKORO_PAGE }); // Kokoro set up, so the Read tool is there
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
-    await page.until('document.querySelector(".line")?.textContent.length > 0');
+    await page.until('document.querySelector(".line")?.textContent.length > 0 && !document.querySelector(".tool[aria-pressed]").hidden');
     const probe = `(() => {
       const rgb = s => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
       const lum = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);

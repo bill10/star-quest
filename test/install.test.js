@@ -377,9 +377,12 @@ test('update from the terminal, doctor, the tooltip\'s command and the bin match
   assert.equal(await doctor([], { probes: { ...good, claude: async () => 'missing' }, log: x => lines.push(x), err: x => lines.push(x) }), 1);
   assert.match(lines.join('\n'), /✗ Claude Code \(claude\) isn't on the PATH/);
 
-  const { chooseEngine } = await import('../public/voice.js');
-  assert.match(chooseEngine({ server: { stt: null, command: 'star-quest voice' }, browser: false, secure: true }).title, /\(star-quest voice\)$/);
-  assert.match(chooseEngine({ server: null, browser: false, secure: true }).title, /\(npm start -- voice\)$/);
+  // The command Settings > Voice shows for a part that isn't set up: this install's own (GET /api/voice's command)
+  const { SETUP_COMMAND } = await import('../server/voice.js');
+  const { cliCommand } = await import('../server/install.js');
+  assert.equal(SETUP_COMMAND, cliCommand('voice'));
+  assert.equal(cliCommand('voice', 'checkout'), 'npm start -- voice');
+  assert.equal(cliCommand('voice', 'npm'), 'star-quest voice');
 
   const { liveServer } = await import('../server/service.js');
   const ps = command => ({ port: 7177, run: async bin => (bin === 'lsof' ? { code: 0, stdout: '4321\n' } : { code: 0, stdout: `  01:02 ${command}\n` }) });

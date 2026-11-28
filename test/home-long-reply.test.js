@@ -1,5 +1,5 @@
 // A long reply on a phone, on Home in a real page: headless Chrome (test/chrome.js), the real server and the scripted
-// Vega ("long" gets ~260 words: three paragraphs and a list). No Claude usage, no sound (speechSynthesis stubbed).
+// Vega ("long" gets ~260 words: three paragraphs and a list). No Claude usage, no sound (Read aloud's Kokoro faked in the page, test/kokoro-page.js).
 // protects: on a phone a long reply gets room: the box grows up over Vega as far as the strip under the menu, the whole
 //   reply is in it at once (no pages) and scrolls inside it, the input row and Send stay in view, Read aloud reads all of it;
 //   a short reply keeps today's five-line box; the desktop still pages a long reply (11/18: the box showed ~4 lines on an iPhone)
@@ -13,26 +13,15 @@ import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
 
 const LINE = 'document.querySelector(".line").textContent';
 const HINT = '(document.querySelector(".next").hidden ? "" : document.querySelector(".next .pg").textContent)';
 const FIRST = 'The answer differs for installing', LAST = 'a click turns it on or off.';
 const SEND = t => `(() => { const i = document.querySelector("#say"); i.value = ${JSON.stringify(t)}; i.closest("form").requestSubmit(); })()`;
-const STUB = `(() => {
-  localStorage.setItem('sq.read', '1');
-  window.__said = [];
-  let q = [], timer = null;
-  const run = () => { if (timer || !q.length) return; q[0].onstart?.({}); timer = setTimeout(() => { timer = null; q.shift()?.onend?.({}); run(); }, 5); };
-  const synth = {
-    speak(u) { window.__said.push(u.text); q.push(u); run(); },
-    cancel() { clearTimeout(timer); timer = null; const was = q; q = []; was.forEach(u => u.onerror?.({ error: 'interrupted' })); },
-    resume() {}, pause() {},
-    getVoices: () => [{ name: 'Test Voice', lang: 'en-US', voiceURI: 'test', default: true }],
-    get speaking() { return q.length > 0; },
-    get pending() { return q.length > 1; },
-  };
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
-})();`;
+const STUB = `localStorage.setItem('sq.read', '1');
+${KOKORO_PAGE}
+window.__ttsMs = 5;`;
 // The layout once the line has typed in: the boxes in CSS pixels
 const LAYOUT = `(() => {
   const r = s => document.querySelector(s).getBoundingClientRect(), line = document.querySelector('.line');

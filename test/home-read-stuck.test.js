@@ -1,10 +1,11 @@
-// Read aloud when the browser's speech is stuck or the page is still locked (headless Chrome, the real server and
-// the scripted Vega, speechSynthesis stubbed; no Claude usage, no sound).
-// protects: a reply is spoken even if Chrome's speech queue is stuck (speak() queues, nothing plays until cancel());
-//   a reply that arrives before any tap waits, the tool says Resume, a newer reply replaces it (never none), and it
-//   is spoken, and only then marked heard, on the first tap
-// fails_when: a stuck queue silences a reply until Read is toggled, a waiting line is lost when another comes, or a
-//   line is marked heard while it still waits
+// Read aloud when a piece of Kokoro's voice fails, or the page is still locked (headless Chrome, the real server and
+// the scripted Vega, Kokoro faked in the page: test/kokoro-page.js; no model, no Claude usage, no sound).
+// protects: a piece the server can't give is skipped and the rest of the line still plays (no browser voice in its
+//   place); two in a row and Read gives up that line, says why on the tool, and stays on; a reply that arrives before any
+//   tap waits, the tool says Resume, a newer reply replaces it (never none), and it is spoken, and only then marked
+//   heard, on the first tap
+// fails_when: one failed piece silences the rest of the line, a failure falls back to the browser's speechSynthesis or
+//   turns Read off, a waiting line is lost when another comes, or a line is marked heard while it still waits
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'fs';
@@ -13,26 +14,16 @@ import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const LINE = 'document.querySelector(".line").textContent';
 const LABEL = 'document.querySelector(".tool[aria-pressed] span").textContent';
-// window.__stuck: speak() queues and nothing plays (no onstart) until cancel(), as Chrome sometimes does
-const STUB = `(() => {
-  localStorage.setItem('sq.read', '1');
-  window.__said = []; window.__cancels = 0; window.__stuck = false;
-  let q = [], timer = null;
-  const run = () => { if (timer || !q.length || window.__stuck) return; q[0].onstart?.({}); timer = setTimeout(() => { timer = null; const u = q.shift(); u?.onend?.({}); run(); }, 30); };
-  const synth = {
-    speak(u) { window.__said.push(u.text); q.push(u); run(); },
-    cancel() { window.__cancels++; window.__stuck = false; clearTimeout(timer); timer = null; const was = q; q = []; was.forEach(u => u.onerror?.({ error: 'interrupted' })); },
-    resume() {}, pause() {},
-    getVoices: () => [{ name: 'Test Voice', lang: 'en-US', voiceURI: 'test', default: true }],
-    get speaking() { return q.length > 0; },
-    get pending() { return q.length > 1; },
-  };
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
-})();`;
+const READ = 'document.querySelector(".tool[aria-pressed]")';
+const STUB = `localStorage.setItem('sq.read', '1');
+${KOKORO_PAGE}
+window.__synth = [];
+Object.defineProperty(window, 'speechSynthesis', { value: { speak(u) { window.__synth.push(u.text); }, cancel() {}, resume() {}, getVoices: () => [] }, configurable: true });`;
 // Send without a tap or key on the page (a script's submit is no gesture), so the page stays locked
 const SEND = t => `(() => { const i = document.querySelector("#say"); i.value = ${JSON.stringify(t)}; i.closest("form").requestSubmit(); })()`;
 
@@ -51,14 +42,30 @@ async function withPage(fn) {
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 }
 
-test('a stuck speech queue is cancelled and the reply is still spoken', { skip: !CHROME && 'no Chrome to drive' }, () => withPage(async page => {
-  await page.evaluate('document.dispatchEvent(new Event("pointerdown")); window.dispatchEvent(new Event("pointerdown"))'); // a tap: unlocked
-  await page.evaluate('window.__stuck = true');
-  const before = await page.evaluate('window.__cancels');
-  await page.evaluate(SEND('hello there'));
-  await page.until(`${LINE}.includes("hello there")`, 20000);
-  await page.until('window.__said.length > 0 && window.__cancels > ' + before + ' && !window.__stuck', 8000);
-  await page.until('window.__said.length >= 2', 8000); // spoken once more after the watchdog's cancel
+test('a piece Kokoro can\'t give is skipped and the rest is read; two in a row, Read gives up the line and says why', { skip: !CHROME && 'no Chrome to drive' }, () => withPage(async page => {
+  await page.evaluate('window.dispatchEvent(new Event("pointerdown"))'); // a tap: unlocked
+  await page.until(`!${READ}.hidden`, 5000);
+  await page.evaluate('window.__said.length = 0; window.__ended.length = 0; window.__fail = () => window.__said.length === 1'); // the line's first piece
+  await page.evaluate(SEND('ask me something'));
+  await page.until(`${LINE}.includes("Merge it?")`, 20000);
+  await page.until('window.__said.some(t => t.startsWith("Choices:") || t.includes("Choices: Merge it"))', 15000);
+  await page.until('window.__ended.length === window.__said.length - 1', 10000); // all played but the failed one
+  const said = await page.evaluate('window.__said.slice()'), ended = await page.evaluate('window.__ended.slice()');
+  assert.ok(said.length >= 2, JSON.stringify(said));
+  assert.ok(!ended.includes(said[0]), 'the failed piece is skipped');
+  assert.deepEqual(ended, said.slice(1), 'the rest of the line is read, in order');
+  assert.equal(await page.evaluate(`${READ}.classList.contains("trouble")`), false, 'one piece lost is no trouble');
+
+  // Every piece fails now: the line is given up after two, the tool says why, Read stays on
+  await page.until('!document.body.classList.contains("typing")', 20000);
+  for (const end = Date.now() + 5000; Date.now() < end && await page.evaluate('document.body.classList.contains("busy")');) await sleep(50);
+  await page.evaluate('window.__said.length = 0; window.__fail = () => true');
+  await page.evaluate(SEND('hello there, this is a longer line. It has a second sentence that goes on for a while, long enough to be another piece of the voice. And a third one, to be sure.'));
+  await page.until(`${READ}.classList.contains("trouble")`, 20000);
+  assert.equal(await page.evaluate('window.__said.length'), 2, 'given up after two failed pieces');
+  assert.match(await page.evaluate(`${READ}.title`), /didn't answer/);
+  assert.equal(await page.evaluate(`${READ}.getAttribute("aria-pressed")`), 'true', 'Read stays on');
+  assert.deepEqual(await page.evaluate('window.__synth'), [], 'never the browser\'s voice');
 }));
 
 test('before any tap a reply waits (Resume), the newest is kept, and it is spoken on the first tap', { skip: !CHROME && 'no Chrome to drive' }, () => withPage(async (page, app) => {

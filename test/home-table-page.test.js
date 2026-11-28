@@ -14,6 +14,7 @@ import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const LINE = 'document.querySelector(".line").textContent';
@@ -31,21 +32,9 @@ const PAGE = `(() => {
     tables: [...copy.querySelectorAll('table')].map(t => ({ head: [...t.querySelectorAll('thead th')].map(th => th.textContent), rows: [...t.querySelectorAll('tbody tr > :first-child')].map(c => c.textContent) })),
     clipped: [...line.querySelectorAll(':scope > :not(.vh) table')].some(t => t.scrollWidth > t.clientWidth + 1 && getComputedStyle(t).overflowX === 'visible') };
 })()`;
-const STUB = `(() => {
-  localStorage.setItem('sq.read', '1');
-  window.__said = [];
-  let q = [], timer = null;
-  const run = () => { if (timer || !q.length) return; q[0].onstart?.({}); timer = setTimeout(() => { timer = null; q.shift()?.onend?.({}); run(); }, 5); };
-  const synth = {
-    speak(u) { window.__said.push(u.text); q.push(u); run(); },
-    cancel() { clearTimeout(timer); timer = null; const was = q; q = []; was.forEach(u => u.onerror?.({ error: 'interrupted' })); },
-    resume() {}, pause() {},
-    getVoices: () => [{ name: 'Test Voice', lang: 'en-US', voiceURI: 'test', default: true }],
-    get speaking() { return q.length > 0; },
-    get pending() { return q.length > 1; },
-  };
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
-})();`;
+const STUB = `localStorage.setItem('sq.read', '1');
+${KOKORO_PAGE}
+window.__ttsMs = 5;`;
 
 async function home(fn, { width = 1280, height = 800, read = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'sq-table-page-'));

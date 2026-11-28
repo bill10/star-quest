@@ -20,6 +20,7 @@ import { startServer } from '../server/index.js';
 import { reviewReason } from '../server/reasons.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
+import { KOKORO_PAGE } from './kokoro-page.js';
 
 const LINE = 'document.querySelector(".line").textContent';
 const STATUS = 'document.querySelector(".line").matches(".status")';
@@ -231,23 +232,9 @@ test('(iv) a usage-limit pause: Vega\'s reply still shows in the box; the pause 
   assert.doesNotMatch(await page.evaluate('document.body.innerText'), /carry on by ourselves/);
 }));
 
-// Read aloud on, speechSynthesis stubbed (as test/home-read-queue.test.js): each utterance "speaks" for window.__ttsMs, starting
-// a moment after speak() as a browser's does (readaloud.js's watch for speech that never starts is set just after speak())
-const READ_STUB = `(() => {
-  localStorage.setItem('sq.read', '1');
-  window.__said = []; window.__cancels = 0; window.__ttsMs = 30; window.__ended = [];
-  let q = [], timer = null;
-  const run = () => { if (timer || !q.length) return; const u0 = q[0]; setTimeout(() => u0.onstart?.({})); timer = setTimeout(() => { timer = null; const u = q.shift(); window.__ended.push(u.text); u?.onend?.({}); run(); }, window.__ttsMs); };
-  const synth = {
-    speak(u) { window.__said.push(u.text); q.push(u); run(); },
-    cancel() { window.__cancels++; clearTimeout(timer); timer = null; const was = q; q = []; was.forEach(u => u.onerror?.({ error: 'interrupted' })); },
-    resume() {}, pause() {},
-    getVoices: () => [{ name: 'Test Voice', lang: 'en-US', voiceURI: 'test', default: true }],
-    get speaking() { return q.length > 0; },
-    get pending() { return q.length > 1; },
-  };
-  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
-})();`;
+// Read aloud on, its Kokoro faked in the page (test/kokoro-page.js, as test/home-read-queue.test.js): each piece "speaks" for window.__ttsMs
+const READ_STUB = `localStorage.setItem('sq.read', '1');
+${KOKORO_PAGE}`;
 
 test('read aloud: a background message never cuts the reply being read; it is read only after Next', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   let stubbed = false;

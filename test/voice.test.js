@@ -18,7 +18,7 @@ import { join } from 'path';
 import { startServer } from '../server/index.js';
 import { whisperSetup, voiceState, cleanTranscript, isWav, createVoice, MAX_UTTERANCE_BYTES, SETUP_COMMAND } from '../server/voice.js';
 import { setupVoice, silentWav, modelUrl } from '../server/voice-setup.js';
-import { chooseEngine, encodeWav, TITLE_ON, TITLE_WHISPER, TITLE_UNSUPPORTED, TITLE_INSECURE } from '../public/voice.js';
+import { chooseEngine, encodeWav } from '../public/voice.js';
 import { NO_SKILLS } from './demo.js';
 
 // A config dir, and a bin dir holding the fakes asked for. The fake whisper logs its args and prints the WAV's size
@@ -166,16 +166,13 @@ test('the transcriber: one at a time, in order, a per-minute cap; a failing whis
   } finally { s.done(); }
 });
 
-test('the mic\'s engine: whisper when the server has it, else the browser\'s, else none and why', () => {
+test('the mic\'s engine: whisper when the server has it, else no mic (never the browser\'s dictation), and why', () => {
   const whisper = { stt: 'whisper' }, none = { stt: null, missing: 'x' };
-  assert.deepEqual(chooseEngine({ server: whisper, browser: true, secure: true, media: true }), { engine: 'whisper', title: TITLE_WHISPER });
-  assert.deepEqual(chooseEngine({ server: whisper, browser: false, secure: true, media: true }), { engine: 'whisper', title: TITLE_WHISPER }, 'Firefox dictates through whisper');
-  assert.deepEqual(chooseEngine({ server: none, browser: true, secure: true, media: true }), { engine: 'browser', title: TITLE_ON });
-  assert.deepEqual(chooseEngine({ server: null, browser: true, secure: true, media: true }), { engine: 'browser', title: TITLE_ON }, 'the server couldn\'t be asked');
-  assert.deepEqual(chooseEngine({ server: whisper, browser: true, secure: true, media: false }), { engine: 'browser', title: TITLE_ON }, 'no getUserMedia, no voice detector');
-  assert.deepEqual(chooseEngine({ server: none, browser: false, secure: true, media: true }), { engine: null, title: TITLE_UNSUPPORTED });
-  assert.match(TITLE_UNSUPPORTED, /npm start -- voice/);
-  assert.deepEqual(chooseEngine({ server: whisper, browser: true, secure: false, media: true }), { engine: null, title: TITLE_INSECURE });
+  assert.deepEqual(chooseEngine({ server: whisper, secure: true, media: true }), { engine: 'whisper', why: null });
+  assert.deepEqual(chooseEngine({ server: none, secure: true, media: true }), { engine: null, why: 'setup' });
+  assert.deepEqual(chooseEngine({ server: null, secure: true, media: true }), { engine: null, why: 'setup' }, 'the server couldn\'t be asked');
+  assert.deepEqual(chooseEngine({ server: whisper, secure: true, media: false }), { engine: null, why: 'media' }, 'no getUserMedia, no voice detector');
+  assert.deepEqual(chooseEngine({ server: whisper, secure: false, media: true }), { engine: null, why: 'insecure' });
 });
 
 // setupVoice's ctx, recording what it ran and said. fetch serves the model list and the model's bytes
