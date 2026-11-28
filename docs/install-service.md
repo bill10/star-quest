@@ -1,31 +1,34 @@
-# Run Star Quest as a service
+# Run Star Quest in the background
 
-To have Star Quest start when you log in and come back if it stops or crashes (macOS and Linux):
+A bare `star-quest` (or `npx star-quest`) runs in its terminal and leaves nothing behind. To have Star Quest run in the background instead, start when you log in and come back if it stops or crashes (macOS and Linux):
 
 ```sh
-npm start -- install             # or: node start.js install
-npm start -- install --dry-run   # prints what it would write and run, and changes nothing
+star-quest start                 # checks what it needs, then installs the service and starts it now
+star-quest start --dry-run       # prints what it would write and run, and changes nothing
 ```
+
+In a clone, use `npm start -- <command>` wherever this page says `star-quest <command>`. `install` and `uninstall`, Agent 007's names (and this page's before), still work as `start` and `stop`. `start` first checks Node, git and Claude Code (as `star-quest doctor` does) and installs nothing if one is missing. From `npx` it refuses: npx runs from a cache it clears, so install with `npm install -g star-quest` first.
 
 On macOS it writes a LaunchAgent, `~/Library/LaunchAgents/com.star-quest.server.plist` (RunAtLoad, KeepAlive), and loads it into your login session. On Linux it writes a systemd user unit, `~/.config/systemd/user/star-quest.service` (Restart=always), and turns on linger so it keeps running after you log out.
 
-The service runs this checkout's `start.js` with the absolute `node` you ran install with and your login shell's `PATH`, captured now, so it finds `claude`, `gh` and `git`. When `node` is a symlink that survives upgrades (Homebrew's `/opt/homebrew/bin/node`, say, rather than its versioned Cellar path), install uses the symlink. If you move node or a CLI, run install again.
+`npm install -g star-quest` installs only: nothing runs until you run `star-quest` or `star-quest start`. From a global npm install, the service runs the installed package's `start.js` (`<npm prefix>/lib/node_modules/star-quest/start.js`, which `npm install -g` replaces in place, so the path survives every update) in the config folder. From a clone, it runs the clone's `start.js` in the clone. One service per label: `star-quest start` over a service a clone installed (or the reverse) says so, takes the old one out (launchctl bootout, or systemd's restart on the new unit) and loads this copy's. The service runs this copy's `start.js` with the absolute `node` you ran install with and your login shell's `PATH`, captured now, so it finds `claude`, `gh` and `git`. When `node` is a symlink that survives upgrades (Homebrew's `/opt/homebrew/bin/node`, say, rather than its versioned Cellar path), install uses the symlink. If you move node or a CLI, run `star-quest start` again.
 
 `PORT`, `HOST`, `STAR_QUEST_DIR`, `BILLION`, `BILLION_MODEL` and `CLAUDE_CONFIG_DIR` go into the service when they're set in the terminal you install from ([configuration.md](configuration.md)). Secrets don't, because the plist is readable by anyone on the machine. Output goes to `~/.star-quest/logs/server.log`, capped at 5 MB plus one older copy.
 
-If a Star Quest is already running on the port (in a terminal, or started by Update), install says so and stops it with SIGTERM, as Ctrl-C would, so there are never two. Vega and the workers pick up again when the service starts it. Install refuses if another program holds the port.
+If a Star Quest is already running on the port (in a terminal, or started by Update), `start` says so and stops it with SIGTERM, as Ctrl-C would, so there are never two. Vega and the workers pick up again when the service starts it. `start` refuses if another program holds the port.
 
 ```sh
-npm start -- status       # running or not, as a service or in a terminal, pid, port, uptime, and the link to open
-npm start -- restart      # restarts the service (launchctl kickstart -k / systemctl --user restart)
-npm start -- logs [-f]    # the service's log; -f follows it
-npm start -- uninstall    # stops and removes the service; ~/.star-quest is kept
+star-quest status         # running or not, as a service or in a terminal, pid, port, uptime, and the link to open
+star-quest restart        # restarts the service (launchctl kickstart -k / systemctl --user restart)
+star-quest logs [-f]      # the service's log; -f follows it
+star-quest update         # updates (npm install -g, or git pull in a clone) and restarts the service
+star-quest stop           # stops it and takes it off login; ~/.star-quest is kept
 ```
 
-The link's token is new on every start. A server the service started prints its link to the log, and `status` shows it. Settings' Update works the same under the service: it pulls, runs `npm install` if needed, and stops the server, then launchd or systemd starts it again. Open pages keep their cookie through Update.
+The link's token is new on every start. A server the service started prints its link to the log, and `status` shows it. Settings' Update works the same under the service: it runs `npm install -g star-quest@<latest>` (in a clone, it pulls and runs `npm install` if needed) and stops the server, then launchd or systemd starts it again. Open pages keep their cookie through Update.
 
 ## launchd holding the start
 
-If `status` says "launchd is holding its start (pended nondemand spawn …)", your login session is in launchd's on-demand-only mode. That happens while a logout or an OS update is under way, and it can stick if one doesn't finish. Run `npm start -- restart` to start it now. It starts normally at your next login.
+If `status` says "launchd is holding its start (pended nondemand spawn …)", your login session is in launchd's on-demand-only mode. That happens while a logout or an OS update is under way, and it can stick if one doesn't finish. Run `star-quest restart` to start it now. It starts normally at your next login.
 
-On a Mac with no one logged in, `STAR_QUEST_LAUNCHD_DOMAIN=user/<uid> npm start -- install` loads it into launchd's Background session instead. Be aware that Claude Code and gh may not be able to read their sign-ins from the login keychain there.
+On a Mac with no one logged in, `STAR_QUEST_LAUNCHD_DOMAIN=user/<uid> star-quest start` loads it into launchd's Background session instead. Be aware that Claude Code and gh may not be able to read their sign-ins from the login keychain there.

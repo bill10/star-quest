@@ -111,7 +111,7 @@ test('refusals: local changes, another branch, a detached HEAD and a diverged ch
     assert.deepEqual(await u.start({ mode: 'now' }), { error: diverged.blocked });
     assert.equal(spawn.calls.length, 0, 'nothing was started');
 
-    const none = await createUpdater({ dir: s.root, configDir: config }).info();
+    const none = await createUpdater({ dir: s.root, configDir: config, kind: 'checkout' }).info();
     assert.match(none.blocked, /isn't running from a git checkout/);
     assert.equal(none.version, null);
   } finally { s.cleanup(); rmSync(config, { recursive: true, force: true }); }

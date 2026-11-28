@@ -17,7 +17,7 @@ import { join } from 'path';
 import { fileURLToPath } from 'url';
 import {
   main, plist, systemdUnit, parseServiceFile, serviceDefinition, mergePath, parseEtime, formatUptime, serviceFilePath, capLog,
-  writeHandoff, takeHandoff, lastLink, stableNode, parseServiceState, HANDOFF_FILE, LABEL,
+  writeHandoff, takeHandoff, lastLink, stableNode, parseServiceState, HANDOFF_FILE, LABEL, serviceCommand, SERVICE_COMMANDS,
 } from '../server/service.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -196,6 +196,58 @@ test('start.js runs the commands: status on a free port says it isn\'t running a
     try { out = execFileSync(process.execPath, [join(ROOT, 'start.js'), 'status'], { env: { ...process.env, STAR_QUEST_DIR: dir, PORT: '7199', STAR_QUEST_LABEL: 'com.star-quest.cli-test' }, encoding: 'utf8' }); } catch (err) { code = err.status; out = err.stdout; }
     assert.equal(code, 3, out);
     assert.match(out, /isn't running on port 7199/);
-    assert.match(out, /service: not installed \(npm start -- install runs it at login\)/);
+    assert.match(out, /service: not installed \(npm start -- start runs it in the background and at login\)/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// Value: protects=`star-quest install` from a global npm install replacing a service a clone installed (same label): one
+// service, pointing at the installed package's start.js (a path `npm install -g` replaces in place, so it survives updates),
+// run in the config dir, not the package folder npm swaps out; fails_when=the old service is left loaded beside the new one,
+// the plist still runs the clone, the running service is SIGTERMed as a stray, or the unit keeps the clone's folder;
+// why_new=npm installs are new; seam=ctx.run's fake launchctl, systemctl, lsof and ps; no_claim=the real launchd
+test('install from npm over a service a clone installed: the plist is rewritten to the package\'s start.js in the config dir, the old one booted out first; on Linux the unit restarted', async () => {
+  const NPM_ROOT = '/opt/sq/lib/node_modules/star-quest';
+  for (const platform of ['darwin', 'linux']) {
+    let loaded = false;
+    const m = machine({
+      platform,
+      fake: (cmd, args) => {
+        if (args[0] === '-ilc') return login(cmd, args);
+        if (cmd === 'lsof') return { stdout: '222\n' };
+        if (cmd === 'ps') return { stdout: ' 03:00 /opt/node/bin/node /src/star quest/start.js\n' };
+        if (cmd === 'launchctl' && args[0] === 'bootstrap') { loaded = true; return {}; }
+        if (cmd === 'launchctl' && args[0] === 'print') return loaded ? { stdout: 'state = running\npid = 222\n' } : { code: 113 };
+        if (cmd === 'systemctl' && args[1] === 'show') return { stdout: 'ActiveState=active\nMainPID=222\n' };
+      },
+    });
+    try {
+      assert.equal(await main('install', [], m.ctx), 0, m.text());
+      const file = platform === 'darwin' ? join(m.home, 'Library/LaunchAgents/com.star-quest.test.plist') : join(m.home, '.config/systemd/user/com.star-quest.test.service');
+      assert.equal(parseServiceFile(readFileSync(file, 'utf8')).args[1], '/src/star quest/start.js', 'the clone\'s service first');
+
+      // Now from a global npm install, the same label
+      Object.assign(m.ctx, { install: 'npm', root: NPM_ROOT, startJs: `${NPM_ROOT}/start.js`, cmd: sub => serviceCommand(sub, 'npm') });
+      m.calls.length = 0; m.out.length = 0; m.killed.length = 0; loaded = true;
+      assert.equal(await main('install', [], m.ctx), 0, m.text());
+      assert.match(m.text(), /Replacing the service that ran \/src\/star quest\/start\.js with this copy's/);
+      const text = readFileSync(file, 'utf8');
+      assert.deepEqual(parseServiceFile(text).args, ['/opt/node/bin/node', `${NPM_ROOT}/start.js`], 'the installed package, not the clone');
+      assert.doesNotMatch(text, /src\/star quest/, 'nothing of the clone is left');
+      if (platform === 'darwin') {
+        assert.match(text, /<key>WorkingDirectory<\/key><string>[^<]*\/\.sq<\/string>/, 'the config dir: npm replaces the package folder');
+        const bootout = m.calls.findIndex(c => c.join(' ') === 'launchctl bootout gui/501/com.star-quest.test');
+        assert.ok(bootout >= 0 && bootout < m.calls.findIndex(c => c[1] === 'bootstrap'), 'the old one taken out before the new one loads');
+      } else {
+        assert.match(text, /^WorkingDirectory=.*\/\.sq$/m);
+        assert.ok(m.calls.some(c => c.join(' ') === 'systemctl --user daemon-reload'));
+        assert.ok(m.calls.some(c => c.join(' ') === 'systemctl --user restart com.star-quest.test.service'), 'restarted on the new unit');
+      }
+      assert.deepEqual(m.killed, [], 'the running service is replaced by its manager, never SIGTERMed as a stray');
+      assert.match(m.text(), /Check on it with star-quest status; stop it and take it off login with star-quest stop/);
+      // Installing again from the same copy says nothing about replacing
+      m.out.length = 0;
+      assert.equal(await main('install', [], m.ctx), 0);
+      assert.doesNotMatch(m.text(), /Replacing/);
+    } finally { m.cleanup(); }
+  }
 });

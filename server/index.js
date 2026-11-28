@@ -22,6 +22,7 @@ import { createSkillPackages } from './skill-packages.js';
 import { readPlaces } from './map.js';
 import { createWake } from './wake.js';
 import { createUpdater } from './update.js';
+import { cliCommand, installKind } from './install.js';
 import { createWatcher } from './agent-watch.js';
 import { readConfig, remoteAccess } from './remote.js';
 import { BUILTIN_DIR, characterSvg, currentTheme, listThemes, readAccent, saveAccent, saveTheme, themeFile, themeScript, userThemesDir } from './theme.js';
@@ -50,6 +51,8 @@ import { homedir } from 'os';
 import { createRequire } from 'module';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// A clone's commands (npm start -- …) run in its folder, so Settings names it; an npm install's (star-quest …) run anywhere
+const folderCommands = installKind() === 'checkout';
 // Home's mic's voice detector (public/voice.js), served from this server, never a CDN: the Silero VAD bundle, its
 // worklet and model, and the onnxruntime-web build it runs on. As Agent 007's server/http.js VENDOR.
 const require = createRequire(import.meta.url);
@@ -284,7 +287,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   const remoteState = onThisMac => {
     const r = remote(), on = !!(r.origins.length && r.token);
     return { type: 'remote-state', on, urls: on ? r.origins.map(o => `${o}/`) : [], link: on && onThisMac ? `${r.origins[0]}/?t=${r.token}` : null,
-      command: 'npm start -- remote', offCommand: 'npm start -- remote --off', dir: root };
+      command: cliCommand('remote'), offCommand: cliCommand('remote --off'), dir: folderCommands ? root : null };
   };
   const refuse = (res, req) => res.status(401).type('text/plain').send(remoteOrigin(req)
     ? 'Sign this device in once with the remote link: Settings shows it on the computer running Star Quest.\n'
@@ -342,6 +345,10 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     try { svg = characterSvg(join(BUILTIN_DIR, theme, file), ownAccent(req.query.accent)); } catch { return next(); }
     res.set('Cache-Control', 'no-cache').type('image/svg+xml').send(svg);
   });
+  // And the backdrops mock.css falls back to (url(ship.svg)): docs/mocks has them only as symlinks, which npm leaves out of the package
+  for (const [file, theme] of [['ship.svg', 'space'], ['hall.svg', 'library']]) app.get(`/${file}`, (req, res, next) => {
+    res.set('Cache-Control', 'no-cache').type('image/svg+xml').sendFile(join(BUILTIN_DIR, theme, file), err => { if (err && !res.headersSent) next(); });
+  });
   app.get('/favicon.ico', (req, res) => res.status(204).end()); // none yet: not a 404 in every page's console
   for (const [route, file, names] of VENDOR) {
     let dir;
@@ -358,7 +365,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   app.get('/api/voice', (req, res) => {
     const t = tts.state();
     if (t.tts) tts.warm();
-    res.json({ ...voice.state(), ...t, dir: root });
+    res.json({ ...voice.state(), ...t, dir: folderCommands ? root : null });
   });
   const rawWav = express.raw({ type: 'audio/wav', limit: MAX_UTTERANCE_BYTES });
   app.post('/api/voice/utterance', (req, res, next) => {

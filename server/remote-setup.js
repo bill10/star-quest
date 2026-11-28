@@ -12,6 +12,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { homedir } from 'os';
 import { join } from 'path';
 import { editConfig, httpsOrigin, serveTargets, tailscaleBin, SERVE_HTTPS_PORTS, TOKEN_FILE, TOKEN_RE } from './remote.js';
+import { cliCommand } from './install.js';
 
 const TS_MS = 15_000;
 // `tailscale serve` waits for the user to enable Serve in the admin console; past this it gives up
@@ -46,7 +47,7 @@ export function defaultCtx({ configDir, port, env = process.env }) {
     run: (bin, args) => runCommand(bin, args),
     stream: (bin, args, opts) => runCommand(bin, args, opts),
     log: s => console.log(s), err: s => console.error(s), write: s => process.stdout.write(s),
-    cmd: 'npm start -- remote',
+    cmd: cliCommand('remote'),
   };
 }
 

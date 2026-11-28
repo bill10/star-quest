@@ -644,12 +644,15 @@ export function badges(state, doc = document) {
 //                 'updating', 'restarting' (the update was running and the server went away), 'failed' (log, command)
 //   blocked       why Update can't run (local changes, not on main, can't fast-forward); checkFailed, why the check didn't reach origin
 //   updatedFrom   the commit the update that started this server came from
+//   npm           an npm install (server/install.js): sha is the version, commits the newer releases, runs the command
+//                 Update runs (npm install -g star-quest@<latest>), null for a checkout or npx
 // local: { checking, started }: Check for updates was asked and hasn't come back; Update was pressed here
 export function version(state, local = {}) {
   const u = state.update, down = state.connected === false;
   const base = { loaded: !!u?.version, sha: u?.version?.sha ?? null, date: u?.version?.date ?? null, behind: u?.behind ?? 0, restartOnly: !!u?.behind && !u?.toPull, commits: u?.commits ?? [],
     blocked: u?.blocked ?? null, checkFailed: u?.checkFailed ?? null, workers: u?.workers ?? 0, log: u?.finished?.log ?? null,
-    command: u?.command ?? null, updatedFrom: u?.updatedFrom ?? null, error: u?.error ?? null, connected: !down };
+    command: u?.command ?? null, updatedFrom: u?.updatedFrom ?? null, error: u?.error ?? null, connected: !down,
+    npm: !!u?.kind && u.kind !== 'checkout', runs: u?.runs ?? null };
   const step = !u ? (down && local.started ? 'restarting' : 'loading')
     : (u.step === 'updating' || local.started) && down ? 'restarting'
     : u.step === 'updating' ? 'updating'

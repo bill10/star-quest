@@ -1,10 +1,47 @@
 {
   "name": "star-quest",
-  "private": true,
   "version": "0.1.0",
-  "description": "Star Quest: a game UI for talking to Vega, an agent that runs your work.",
+  "description": "Star Quest: a game UI for talking to Vega, an agent that runs your work with Claude Code: quests, a party of workers in git worktrees, a bulletin and a backpack.",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bill10/star-quest.git"
+  },
+  "homepage": "https://github.com/bill10/star-quest#readme",
+  "bugs": {
+    "url": "https://github.com/bill10/star-quest/issues"
+  },
+  "keywords": [
+    "claude-code",
+    "ai-agents",
+    "agent-orchestration",
+    "coding-agents",
+    "git-worktree",
+    "quest-log",
+    "game-ui",
+    "pixel-art",
+    "terminal",
+    "self-hosted",
+    "mcp",
+    "voice"
+  ],
+  "bin": {
+    "star-quest": "start.js"
+  },
+  "files": [
+    "start.js",
+    "server/",
+    "public/",
+    "templates/",
+    "themes/",
+    "scripts/make-theme.js",
+    "scripts/theme-maker.js",
+    "scripts/theme-image.swift",
+    "docs/mocks/*.css",
+    "docs/mocks/*.js",
+    "THIRD_PARTY.md"
+  ],
   "engines": {
     "node": ">=22.13"
   },

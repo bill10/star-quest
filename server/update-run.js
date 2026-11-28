@@ -11,6 +11,8 @@
 //    (Restart=always) starts it again as it stops, and a start here would make two. The token and the commit
 //    go in <config dir>/restart-handoff.json instead (0600, taken and removed by start.js at boot), written
 //    before the SIGTERM so the service's start can't miss it.
+// An npm install (job.kind 'npm', server/install.js) instead of 1 and 2: job.install, `npm install -g star-quest@<want>`,
+// run from the config dir (npm replaces job.dir), then package.json in job.dir must say job.want; then 3 and 4.
 // A failure before 3 exits non-zero with the server still up, which shows the log's tail.
 // The job comes from server/update.js only, never from a page.
 import { execFileSync, spawn } from 'child_process';
@@ -19,6 +21,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { GIT, BRANCH } from './update.js';
 import { writeHandoff } from './service.js';
+import { cliCommand } from './install.js';
 
 const job = JSON.parse(process.argv[2]);
 const say = s => console.log(`[${new Date().toISOString()}] ${s}`);
@@ -30,7 +33,23 @@ const git = (...args) => execFileSync('git', [...GIT, ...args], { cwd: job.dir, 
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-try {
+const installedVersion = () => { try { return JSON.parse(readFileSync(join(job.dir, 'package.json'), 'utf8')).version; } catch { return null; } };
+
+if (job.kind === 'npm') {
+  try {
+    say(`Updating Star Quest ${job.from} to ${job.want} in ${job.dir}`);
+    const [file, ...args] = job.install;
+    say(`Running: ${job.install.join(' ')}`);
+    execFileSync(file, args, { cwd: process.cwd(), stdio: ['ignore', 'inherit', 'inherit'], env: plain });
+    const got = installedVersion();
+    if (got !== job.want) throw Object.assign(new Error(), { why: `npm finished, but ${job.dir} has ${got ?? 'no readable version'}, not ${job.want}. Retry in a terminal: npm install -g star-quest@${job.want}` });
+    say(`Installed star-quest ${job.want}`);
+  } catch (err) {
+    if (err.why) say(err.why);
+    say(`The update failed${err.status ? ` (exit ${err.status})` : ''}. Star Quest is still running ${job.from}.`);
+    process.exit(1);
+  }
+} else try {
   say(`Updating Star Quest in ${job.dir}`);
   const from = git('rev-parse', '--short', 'HEAD'), lock = lockHash();
   git('fetch', '--quiet', '--no-tags', 'origin', BRANCH);
@@ -62,7 +81,7 @@ try {
 
 if (job.service) {
   try { writeHandoff(job.configDir, { token: STAR_QUEST_TOKEN, updatedFrom: process.env.STAR_QUEST_UPDATED_FROM }); } catch (err) {
-    say(`Couldn't leave the token for the restarted server (${err.message}): open pages will need its new link (npm start -- status).`);
+    say(`Couldn't leave the token for the restarted server (${err.message}): open pages will need its new link (${cliCommand('status')}).`);
   }
   say(`Stopping Star Quest: ${job.service} starts it again`);
 } else say('Restarting Star Quest…');

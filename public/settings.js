@@ -23,14 +23,14 @@ let asked = false, drawn = '', remoteAsked = false, remoteDrawn = '';
 function versionHtml(v) {
   const lines = [];
   lines.push(v.loaded
-    ? `<p class="ver-name"><b>Star Quest</b> <code>${esc(v.sha)}</code> · <time datetime="${esc(v.date)}">${esc(shortDate(v.date))}</time></p>`
+    ? `<p class="ver-name"><b>Star Quest</b> <code>${esc(v.sha)}</code>${v.date ? ` · <time datetime="${esc(v.date)}">${esc(shortDate(v.date))}</time>` : ''}</p>`
     : `<p class="ver-name"><b>Star Quest</b>${v.step === 'loading' ? ' <span class="dim">Reading the version…</span>' : ''}</p>`);
   if (v.updatedFrom && !v.step) lines.push(`<p class="ok"><i class="i i-tick"></i>Updated from <code>${esc(v.updatedFrom)}</code>.</p>`);
   if (v.error) lines.push(`<p class="bad">${esc(v.error)}</p>`);
   const acts = [];
   switch (v.step) {
     case 'updating':
-      lines.push(`<p class="busy"><i class="nib"></i>${v.restartOnly ? 'Updating… Star Quest restarts on the new code.' : 'Updating… Pulling the new commits, then a restart.'}</p>`);
+      lines.push(`<p class="busy"><i class="nib"></i>${v.npm ? 'Updating… npm installs the new version, then a restart.' : v.restartOnly ? 'Updating… Star Quest restarts on the new code.' : 'Updating… Pulling the new commits, then a restart.'}</p>`);
       break;
     case 'restarting':
       lines.push('<p class="busy"><i class="nib"></i>Restarting… This page reloads itself when Star Quest is back.</p>');
@@ -50,11 +50,12 @@ function versionHtml(v) {
       if (v.checkFailed) lines.push(`<p class="bad">${esc(v.checkFailed)}</p>`);
       if (v.behind) {
         lines.push(`<p class="new"><b>${n(v.behind, 'update')} available</b> · <button class="link" type="button" data-do="news" aria-haspopup="dialog">What's new</button></p>`);
-        if (v.restartOnly) lines.push('<p class="dim">The checkout already has them: a restart puts them to use.</p>');
+        if (v.npm && v.runs && !v.blocked) lines.push(`<p class="dim">Update runs <code>${esc(v.runs)}</code>, then restarts Star Quest.</p>`);
+        else if (v.restartOnly) lines.push('<p class="dim">The checkout already has them: a restart puts them to use.</p>');
         if (v.blocked) lines.push(`<p class="blocked">${esc(v.blocked)}</p>`);
         acts.push(v.restartOnly
           ? `<button class="btn send go" type="button" data-do="update"${v.blocked ? ' disabled' : ''} title="npm install if the packages changed, then Star Quest restarts">Restart to use ${n(v.behind, 'change')}</button>`
-          : `<button class="btn send go" type="button" data-do="update"${v.blocked ? ' disabled' : ''} title="git pull, npm install if the packages changed, then Star Quest restarts">Update</button>`);
+          : `<button class="btn send go" type="button" data-do="update"${v.blocked ? ' disabled' : ''} title="${v.npm ? `${esc(v.runs || 'npm install -g star-quest')}, then Star Quest restarts` : 'git pull, npm install if the packages changed, then Star Quest restarts'}">Update</button>`);
       } else if (!v.checkFailed && v.step !== 'checking') lines.push('<p>Up to date.</p>');
       if (local.error) lines.push(`<p class="bad">${esc(local.error)}</p>`);
       acts.push(v.step === 'checking' ? '<span class="dim checking">Checking…</span>' : '<button class="btn plain" type="button" data-do="check">Check for updates</button>');
@@ -71,7 +72,7 @@ function remoteHtml(r) {
   if (!r.on) {
     return [
       '<p><b>Off.</b> Open Star Quest from your phone or another computer over <a href="https://tailscale.com/download" target="_blank" rel="noopener">Tailscale</a>: your tailnet only, never the internet.</p>',
-      `<p>With Tailscale logged in on the computer running Star Quest and on the other device, run this in Star Quest's folder (<code>${esc(r.dir)}</code>), or ask Vega to:</p>`,
+      `<p>With Tailscale logged in on the computer running Star Quest and on the other device, run this ${r.dir ? `in Star Quest's folder (<code>${esc(r.dir)}</code>)` : 'in a terminal'}, or ask Vega to:</p>`,
       code(r.command),
       '<p class="dim">It prints the address to open, and a sign-in link each device opens once.</p>',
     ].join('');
@@ -251,8 +252,10 @@ let checkedFrom = null; // the update-state before Check for updates: a new one 
 engine.on(render);
 
 function news(v) {
-  $('#news .sub').textContent = `${n(v.behind, 'commit')} on origin/main since ${v.sha}${v.behind > v.commits.length ? `, the newest ${v.commits.length} here` : ''}.`;
-  $('#news .commits').innerHTML = v.commits.map(c => `<li><code>${esc(c.sha)}</code><span>${esc(c.subject)}</span></li>`).join('');
+  $('#news .sub').textContent = v.npm
+    ? `${n(v.behind, 'release')} on npm since ${v.sha}${v.behind > v.commits.length ? `, the newest ${v.commits.length} here` : ''}.`
+    : `${n(v.behind, 'commit')} on origin/main since ${v.sha}${v.behind > v.commits.length ? `, the newest ${v.commits.length} here` : ''}.`;
+  $('#news .commits').innerHTML = v.commits.map(c => `<li><code>${esc(c.sha)}</code><span>${esc(c.subject)}${v.npm && c.at ? ` · ${esc(shortDate(c.at))}` : ''}</span></li>`).join('');
 }
 
 async function update(mode) {

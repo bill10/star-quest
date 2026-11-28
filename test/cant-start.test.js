@@ -112,7 +112,7 @@ test('start.js: an older Node and a taken port each end in one plain sentence', 
     const env = { ...process.env, STAR_QUEST_DIR: dir, BILLION: '0', PORT: String(held.address().port) };
     const old = spawnSync(process.execPath, ['--import', 'data:text/javascript,Object.defineProperty(process.versions,"node",{value:"22.12.0"})', START], { env, encoding: 'utf8', timeout: 20_000 });
     assert.equal(old.status, 1);
-    assert.match(old.stderr.trim(), /^Star Quest needs Node\.js 22\.13 or later, and this is v[\d.]+\. Install a newer Node \(https:\/\/nodejs\.org\), then run npm install && npm start again\.$/);
+    assert.match(old.stderr.trim(), /^Star Quest needs Node\.js 22\.13 or later, and this is v[\d.]+\. Install a newer Node \(https:\/\/nodejs\.org\), then start Star Quest again\.$/);
     const taken = spawnSync(process.execPath, [START], { env, encoding: 'utf8', timeout: 20_000 });
     assert.equal(taken.status, 1);
     const lines = taken.stderr.trim().split('\n');
