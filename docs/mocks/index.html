@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screens · Star Quest mocks</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,700..900&family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<main class="index">
+<header>
+  <h1>Vega, the screens</h1>
+  <p>Star Quest mocks. Every name, PR and price is sample data.</p>
+</header>
+
+<section aria-labelledby="latest">
+  <h2 id="latest">Latest UI: start here</h2>
+  <div class="flows">
+    <a class="flow lead" href="flow.html?flow=chat">
+      <img src="screenshots/flow-chat-1-intro-desktop.png" alt="" width="1440" height="900">
+      <span class="name">Chat flow</span>
+      <span class="what">Vega introduces itself, takes your request, works while your notes wait in the queue, and asks you to merge.</span>
+      <span class="updated">Updated 11/8: your message stays while Vega works</span>
+    </a>
+    <a class="flow" href="flow.html?flow=briefing">
+      <img src="screenshots/flow-briefing-2-question-desktop.png" alt="" width="1440" height="900" loading="lazy">
+      <span class="name">Bulletin flow</span>
+      <span class="what">Vega walks you through the Morning Bulletin until it is clear.</span>
+    </a>
+  </div>
+  <p class="how">Type anything: Vega plays the next beat either way. With the input empty, Enter shows Vega's next page; with text, Enter sends.</p>
+  <h3 class="menu-h" id="menu">The game menu</h3>
+  <p class="how">One menu on every screen, like a game's: Home is the game, the rest are its menu screens. Keys: B Bulletin, Q Quests, K Skills, I Backpack, P Party, M Map, Esc or H back to Home. On a phone, Menu opens it whole. <span class="updated">New 11/8</span></p>
+  <ol class="states">
+    <li><a href="bulletin.html"><img src="screenshots/bulletin-desktop.png" alt="" loading="lazy"><span class="name">Bulletin</span><span class="what">Today's bulletin open, past bulletins folded.</span></a></li>
+    <li><a href="quests.html"><img src="screenshots/quests-desktop.png" alt="" loading="lazy"><span class="name">Quests</span><span class="what">The job board as a quest log: Schedules, then To do, In progress, Review; finished quests behind one link.</span></a></li>
+    <li><a href="skills.html"><img src="screenshots/skills-desktop.png" alt="" loading="lazy"><span class="name">Skills</span><span class="what">A star chart: each package is a star. Install one and it opens into a constellation of its skills; turn a skill off from its plate.</span><span class="updated">New 11/18: the star chart</span></a></li>
+    <li><a href="backpack.html"><img src="screenshots/backpack-desktop.png" alt="" loading="lazy"><span class="name">Backpack</span><span class="what">Your files in slots, the keys on a ring, never a secret.</span></a></li>
+    <li><a href="party.html"><img src="screenshots/party-desktop.png" alt="" loading="lazy"><span class="name">Party</span><span class="what">Vega and the workers on today's quests.</span></a></li>
+    <li><a href="map.html"><img src="screenshots/map-desktop.png" alt="" loading="lazy"><span class="name">Map</span><span class="what">Your projects as places, with what is open in each.</span></a></li>
+  </ol>
+</section>
+
+<section aria-labelledby="states">
+  <h2 id="states">States in the latest UI</h2>
+  <p class="how">Each opens the evidence page at that state. Press Enter for the next beat; number keys pick an option.</p>
+  <ol class="states">
+    <li><a href="evidence.html#quiet"><img src="screenshots/evidence-talk-desktop.png" alt="" loading="lazy"><span class="name">Plain line</span><span class="what">Vega talks, nothing to show.</span></a></li>
+    <li><a href="evidence.html#diff"><img src="screenshots/evidence-work-1-diff-desktop.png" alt="" loading="lazy"><span class="name">Working</span><span class="what">Status in the box, the work on paper.</span></a></li>
+    <li><a href="evidence.html#queue"><img src="screenshots/evidence-queue-1-waiting-desktop.png" alt="" loading="lazy"><span class="name">Queue</span><span class="what">Three notes wait by the input.</span></a></li>
+    <li><a href="evidence.html#queue-long"><img src="screenshots/evidence-queue-3-overflow-desktop.png" alt="" loading="lazy"><span class="name">Long queue</span><span class="what">Eleven notes: shows about three, scrolls.</span></a></li>
+    <li><a href="evidence.html#answer-2"><img src="screenshots/evidence-queue-2-answering-desktop.png" alt="" loading="lazy"><span class="name">Answering the queue</span><span class="what">Oldest first, one at a time.</span></a></li>
+    <li><a href="evidence.html#pr"><img src="screenshots/evidence-pr-desktop.png" alt="" loading="lazy"><span class="name">PR</span><span class="what">Before and after, diff, green CI.</span></a></li>
+    <li><a href="evidence.html#merged"><img src="screenshots/evidence-status-merged-desktop.png" alt="" loading="lazy"><span class="name">Merged</span><span class="what">Vega says what happened.</span></a></li>
+    <li><a href="evidence.html#mail"><img src="screenshots/evidence-email-desktop.png" alt="" loading="lazy"><span class="name">Email</span><span class="what">The email and Vega's draft.</span></a></li>
+    <li><a href="evidence.html#brief"><img src="screenshots/evidence-brief-desktop.png" alt="" loading="lazy"><span class="name">Bulletin on the stage</span><span class="what">The bulletin as the paper.</span></a></li>
+    <li><a href="evidence.html#long"><img src="screenshots/evidence-long-1-paged-desktop.png" alt="" loading="lazy"><span class="name">Long reply</span><span class="what">A paragraph a page.</span></a></li>
+    <li><a href="evidence.html#letter"><img src="screenshots/evidence-letter-desktop.png" alt="" loading="lazy"><span class="name">Rich reply</span><span class="what">A table and an image, on paper.</span></a></li>
+    <li><a href="evidence.html#compose"><img src="screenshots/evidence-compose-desktop.png" alt="" loading="lazy"><span class="name">Your long message</span><span class="what">The input grows, then scrolls.</span></a></li>
+    <li><a href="evidence.html#log"><img src="screenshots/evidence-log-desktop.png" alt="" loading="lazy"><span class="name">Log</span><span class="what">Every message, oldest first.</span></a></li>
+  </ol>
+  <p class="how">Not redrawn yet: <a href="voice.html">Talk to Vega</a>, the only voice mock, still in the older look. Also <a href="voice.html#muted">Muted</a> and <a href="voice.html#disconnected">Disconnected</a>.</p>
+</section>
+
+<details class="older">
+  <summary><h2>Older mocks (superseded)</h2></summary>
+  <p class="how">The first static screens, kept for reference. Their look predates the paragraph box.</p>
+  <ul>
+    <li><a href="archive/main.html">Main</a><span>Replaced by the Chat flow and the Plain line.</span></li>
+    <li><a href="archive/question.html">Question</a><span>Replaced by the options on the PR state.</span></li>
+    <li><a href="archive/briefing.html">Bulletin</a><span>Replaced by the Bulletin flow and the Bulletin state.</span></li>
+    <li><a href="archive/working.html">Working</a><span>Replaced by the Working state: status in the box, the ledger on paper.</span></li>
+    <li><a href="archive/skills-book.html">Skill book</a><span>Replaced by the talent board on Skills: groups by purpose, and a skill can be installed or turned off.</span></li>
+    <li><a href="archive/talents.html">Talent board</a><span>Replaced by the star chart on Skills: packages install as one star, and their skills open as a constellation.</span></li>
+  </ul>
+</details>
+</main>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulletin · Star Quest mock</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,700..900&family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="../mock.css">
+</head>
+<body>
+<main class="room bulletin">
+<img class="set" src="../hall.svg" alt="">
+<img class="portrait" src="../billion.svg" alt="Vega, an invented steward in a high-collared bottle-green coat, round glasses and a citron sash, holding a ledger">
+<img class="portrait talk" src="../billion.svg#talk" alt="">
+<nav class="bar" aria-label="Views"><div class="tabs">
+  <a class="tab" href="main.html" >Talk</a>
+  <a class="tab" href="briefing.html" aria-current="page">Bulletin <span class="count">4<span class="vh"> open</span></span></a>
+</div></nav>
+<section class="dlg" aria-labelledby="who">
+  <div class="plate">
+  <h2 class="tag" id="who">Vega</h2>
+  <div class="say" role="log" aria-live="polite">
+    <p class="line" data-type>Morning. Two things finished overnight. Four need you, and the merge is the one that can't wait.</p>
+  </div>
+<form class="reply" action="briefing.html">
+  <input id="say" name="say" aria-label="Say something to Vega" required autocomplete="off" placeholder="Type 1d to clear item 1">
+  <button class="btn send">Send</button>
+</form>
+  </div>
+</section>
+<article class="notice" aria-labelledby="bul">
+  <header class="notice-head">
+    <h1 id="bul">Morning bulletin</h1>
+    <p>Tuesday, 3 November, 08:30. Next at 15:30.</p>
+  </header>
+  <section class="quest"><h2>Needs you now: agent-007</h2>
+    <ol>
+      <li class="item"><b>1</b><div><p>Merge PR #42? It deploys to production.</p><small>Dark mode for the settings page. CI is green.</small><div class="opts"><a class="opt rec" href="working.html">Merge <em>Recommended</em></a><a class="opt" href="#">Wait</a></div></div><label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 1</span></label></li>
+    </ol>
+  </section>
+  <section class="quest"><h2>Star Quest</h2>
+    <ol>
+      <li class="item"><b>2</b><div><p>The UI mocks came back. Want to see them today?</p></div><label class="done"><input type="checkbox" checked><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 2</span></label></li>
+    </ol>
+  </section>
+  <section class="quest"><h2>questbook</h2>
+    <ol>
+      <li class="item"><b>3</b><div><p>questbook.app is free at $12 a year. Buy it?</p><small>It spends money, so it comes to you.</small><div class="opts"><a class="opt rec" href="#">Buy it <em>Recommended</em></a><a class="opt" href="#">Not yet</a></div></div><label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 3</span></label></li>
+    </ol>
+  </section>
+  <section class="quest"><h2>agent-007</h2>
+    <ol>
+      <li class="item"><b>4</b><div><p>The Telegram bot token runs out on Friday. Renew it in BotFather.</p><small>I can't do this one: it needs your login.</small></div><label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 4</span></label></li>
+      <li class="item"><b>5</b><div><p>Two tests are flaky on main. Fix them this week?</p><div class="opts"><a class="opt rec" href="#">Fix them <em>Recommended</em></a><a class="opt" href="#">Leave it</a></div></div><label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 5</span></label></li>
+    </ol>
+  </section>
+  <p class="foot">Tap Done, or type <code>1d</code> to clear an item. <code>1d 3d</code> clears two.</p>
+</article>
+</main>
+<script src="../mock.js"></script>
+</body>
+</html>

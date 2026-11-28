@@ -1,0 +1,714 @@
+{
+  "_about": "The packages the Skills page can install (server/skill-packages.js). Only these: the page never installs from a URL it is sent. kind git: cloned into <claude dir>/skills/<folder>, then its setup run there. kind skills: the skills CLI (npx skills add <source> -g -a claude-code -y), recorded in ~/.agents/.skill-lock.json. kind plugin: claude plugin install <plugin>. kind cli: a command that plugs into Claude Code as an MCP server: npm install -g <npm> (unless <bin> is already there), then <bin> <setup...> with env, checked with claude mcp get <mcp>; uninstall runs <bin> <remove...>, then npm uninstall -g when Install put the command there. It has no skills: its branches list its MCP tools, and removes says what Uninstall takes away. branches: how its skills cluster on the chart, with a line each for a package not installed yet. kind builtin: part of Star Quest itself, nothing downloaded (Finnamon): Install sets up the data it names (data: money is <config dir>/money, the money store) and Uninstall asks whether to keep or delete it; then, thenInstalled, facts and soon are the plate's words, and its branches list its tools.",
+  "packages": [
+    {
+      "id": "gstack",
+      "name": "gstack",
+      "from": "github.com/garrytan/gstack",
+      "region": "dev",
+      "about": "Ship a PR, review the code, chase a bug to its cause, plan before anyone builds and keep a change safe.",
+      "install": {
+        "kind": "git",
+        "repo": "https://github.com/garrytan/gstack.git",
+        "folder": "gstack",
+        "setup": [
+          "./setup"
+        ]
+      },
+      "branches": [
+        [
+          "Ship",
+          [
+            [
+              "ship",
+              "Runs the tests and a review, then opens the PR."
+            ],
+            [
+              "review",
+              "Reviews the diff before it lands."
+            ],
+            [
+              "land-and-deploy",
+              "Merges the PR and watches it reach production."
+            ],
+            [
+              "document-release",
+              "Brings the docs up to date with what shipped."
+            ],
+            [
+              "setup-deploy",
+              "Sets up how this project deploys, once."
+            ],
+            [
+              "canary",
+              "Watches production for errors after a deploy."
+            ]
+          ]
+        ],
+        [
+          "Debug and test",
+          [
+            [
+              "investigate",
+              "Finds the root cause before it fixes anything."
+            ],
+            [
+              "qa",
+              "Clicks through the site and fixes what breaks."
+            ],
+            [
+              "qa-only",
+              "Clicks through and reports what breaks, without fixing it."
+            ],
+            [
+              "browse",
+              "Opens a page in a real browser, reads it, clicks through."
+            ],
+            [
+              "setup-browser-cookies",
+              "Lets the browser sign in as you, from your own cookies."
+            ],
+            [
+              "benchmark",
+              "Measures page speed before and after a change."
+            ]
+          ]
+        ],
+        [
+          "Plan",
+          [
+            [
+              "office-hours",
+              "Asks the hard questions about an idea before anyone builds it."
+            ],
+            [
+              "plan-ceo-review",
+              "Pushes a plan to think bigger, or to cut scope."
+            ],
+            [
+              "plan-eng-review",
+              "Checks a plan’s architecture and tests before work starts."
+            ],
+            [
+              "plan-design-review",
+              "Rates a plan’s design before it’s built."
+            ],
+            [
+              "autoplan",
+              "Runs every plan review in one pass."
+            ]
+          ]
+        ],
+        [
+          "Guard",
+          [
+            [
+              "cso",
+              "A security audit of the change."
+            ],
+            [
+              "careful",
+              "Warns before a destructive command runs."
+            ],
+            [
+              "freeze",
+              "Keeps a worker’s edits inside one folder."
+            ],
+            [
+              "unfreeze",
+              "Lets the edits go anywhere again."
+            ],
+            [
+              "guard",
+              "Careful and freeze at once."
+            ]
+          ]
+        ],
+        [
+          "Design",
+          [
+            [
+              "design-review",
+              "Finds what looks off on a live page, then fixes it."
+            ],
+            [
+              "design-consultation",
+              "Builds a design system from nothing."
+            ],
+            [
+              "design-shotgun",
+              "Draws several design directions side by side."
+            ]
+          ]
+        ],
+        [
+          "Reflect",
+          [
+            [
+              "retro",
+              "A look back at the week from the git history."
+            ],
+            [
+              "codex",
+              "A second opinion on the change from another model."
+            ],
+            [
+              "learn",
+              "Keeps what it learned about this project for next time."
+            ],
+            [
+              "health",
+              "Checks the code’s health: types, lint, tests, dead code."
+            ]
+          ]
+        ],
+        [
+          "Upkeep",
+          [
+            [
+              "gstack-upgrade",
+              "Brings gstack up to its latest version."
+            ],
+            [
+              "context-save",
+              "Saves where the work is, to pick up later."
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "dietrichgebert/ponytail",
+      "name": "Ponytail",
+      "from": "github.com/dietrichgebert/ponytail",
+      "region": "dev",
+      "about": "Finds the smallest change that works, reviews a change for what isn't needed, and audits a repo for what to delete.",
+      "install": {
+        "kind": "skills",
+        "source": "dietrichgebert/ponytail"
+      },
+      "branches": [
+        [
+          "Write less",
+          [
+            [
+              "ponytail",
+              "The smallest change that fully solves the task."
+            ],
+            [
+              "ponytail-debt",
+              "Lists the shortcuts it left for later."
+            ]
+          ]
+        ],
+        [
+          "Review",
+          [
+            [
+              "ponytail-review",
+              "Reviews a change: right, safe, tested, and every line needed."
+            ],
+            [
+              "ponytail-audit",
+              "Audits a whole repo: bugs, risks, and what to delete."
+            ]
+          ]
+        ],
+        [
+          "Help",
+          [
+            [
+              "ponytail-help",
+              "Its levels, skills and commands."
+            ],
+            [
+              "ponytail-gain",
+              "What it saved, from its benchmark."
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "tt-a1i/archify",
+      "name": "Archify",
+      "from": "github.com/tt-a1i/archify",
+      "region": "dev",
+      "about": "Turns an idea, a plan or a codebase into an interactive diagram, or answers a question as a one-page explainer, as a single HTML file you can open, explore and share.",
+      "install": {
+        "kind": "skills",
+        "source": "tt-a1i/archify"
+      },
+      "branches": [
+        [
+          "Diagrams",
+          [
+            [
+              "archify",
+              "Architecture, flow, sequence, data and state diagrams, from a description or a repo, as explorable HTML."
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "vercel-labs/agent-browser",
+      "name": "agent-browser",
+      "from": "github.com/vercel-labs/agent-browser",
+      "region": "dev",
+      "about": "Drives a real Chrome window from the command line, for sites the Chrome extension can’t reach. It keeps logins per session or profile. This adds its skill; the agent-browser command itself comes from npm, and “agent-browser install” fetches its own Chrome.",
+      "next": "Sign in once in the window it opens.",
+      "install": {
+        "kind": "skills",
+        "source": "vercel-labs/agent-browser"
+      },
+      "removes": [
+        "Its skill, agent-browser, from Claude Code (the agent-browser command and its Chrome stay)"
+      ],
+      "branches": [
+        [
+          "Browser",
+          [
+            [
+              "agent-browser",
+              "Opens pages in a real Chrome, clicks, fills forms, takes screenshots and reads what’s on the page."
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "colbymchenry/codegraph",
+      "name": "CodeGraph",
+      "from": "github.com/colbymchenry/codegraph",
+      "region": "dev",
+      "about": "A map of your code that Claude Code asks instead of reading file after file: how something works, what calls what, what a change would touch. It runs on this computer; each repo needs “codegraph init” once to build its map. Claude Code sees one tool, codegraph_explore, which folds in the other seven.",
+      "next": "Run “codegraph init” in a repo once to build its map; Claude Code picks it up from its next session.",
+      "install": {
+        "kind": "cli",
+        "npm": "@colbymchenry/codegraph",
+        "bin": "codegraph",
+        "mcp": "codegraph",
+        "env": {
+          "CODEGRAPH_TELEMETRY": "0"
+        },
+        "setup": [
+          [
+            "telemetry",
+            "off"
+          ],
+          [
+            "install",
+            "--target=claude",
+            "--yes"
+          ]
+        ],
+        "remove": [
+          [
+            "uninstall",
+            "--target=claude",
+            "--yes",
+            "--keep-cli"
+          ]
+        ]
+      },
+      "removes": [
+        "Its MCP server in Claude Code’s config",
+        "Its section in your CLAUDE.md",
+        "Its auto-allow permission in Claude Code’s settings",
+        "The codegraph command, if installing put it there"
+      ],
+      "branches": [
+        [
+          "Explore",
+          [
+            [
+              "codegraph_explore",
+              "Answers how something works in one call: the code, the call paths, and what a change would touch."
+            ]
+          ]
+        ],
+        [
+          "Follow calls",
+          [
+            [
+              "codegraph_callers",
+              "What calls a function."
+            ],
+            [
+              "codegraph_callees",
+              "What a function calls."
+            ],
+            [
+              "codegraph_impact",
+              "What a change to a symbol would affect."
+            ]
+          ]
+        ],
+        [
+          "Look up",
+          [
+            [
+              "codegraph_node",
+              "One symbol’s source and its callers, or a file with line numbers."
+            ],
+            [
+              "codegraph_search",
+              "Finds symbols by name."
+            ],
+            [
+              "codegraph_files",
+              "The project’s files, as a tree."
+            ],
+            [
+              "codegraph_status",
+              "How big the map is and whether it’s up to date."
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "pbakaus/impeccable",
+      "name": "impeccable",
+      "from": "github.com/pbakaus/impeccable",
+      "region": "design",
+      "about": "A design pass against your house style, and the small fixes that make a page feel finished.",
+      "install": {
+        "kind": "skills",
+        "source": "pbakaus/impeccable"
+      },
+      "branches": [
+        [
+          "Review",
+          [
+            [
+              "impeccable",
+              "A design pass against the house style."
+            ],
+            [
+              "audit",
+              "Checks a page for accessibility, speed and layout faults."
+            ],
+            [
+              "critique",
+              "Says what works and what doesn’t, as a designer would."
+            ]
+          ]
+        ],
+        [
+          "Refine",
+          [
+            [
+              "polish",
+              "The last pass before shipping: spacing, alignment, states."
+            ],
+            [
+              "distill",
+              "Strips a page down to what it needs."
+            ],
+            [
+              "clarify",
+              "Rewrites labels and messages so they read plainly."
+            ]
+          ]
+        ],
+        [
+          "Tune",
+          [
+            [
+              "typeset",
+              "Fixes the type: sizes, weights, rhythm."
+            ],
+            [
+              "colorize",
+              "Adds colour, with a reason, to a page that’s too grey."
+            ],
+            [
+              "animate",
+              "Adds motion that means something."
+            ],
+            [
+              "bolder",
+              "Turns up a design that plays it too safe."
+            ],
+            [
+              "quieter",
+              "Calms a design that shouts."
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "coreyhaines31/marketingskills",
+      "name": "marketingskills",
+      "from": "github.com/coreyhaines31/marketingskills",
+      "region": "mkt",
+      "about": "Write the copy, get found in search, turn visitors into sign-ups and plan the launch.",
+      "install": {
+        "kind": "skills",
+        "source": "coreyhaines31/marketingskills"
+      },
+      "branches": [
+        [
+          "Copy",
+          [
+            [
+              "copywriting",
+              "Page copy in your voice."
+            ],
+            [
+              "copy-editing",
+              "Tightens copy you already have."
+            ],
+            [
+              "email-sequence",
+              "A run of emails for new sign-ups."
+            ],
+            [
+              "social-content",
+              "Posts for X, LinkedIn and the rest."
+            ]
+          ]
+        ],
+        [
+          "Search",
+          [
+            [
+              "seo-audit",
+              "What stops a page from being found."
+            ],
+            [
+              "programmatic-seo",
+              "Many pages from one template and a table of data."
+            ],
+            [
+              "schema-markup",
+              "Structured data that search engines read."
+            ]
+          ]
+        ],
+        [
+          "Convert",
+          [
+            [
+              "page-cro",
+              "Why a page doesn’t convert, and what to change."
+            ],
+            [
+              "signup-flow-cro",
+              "Fewer drop-offs between the visit and the account."
+            ],
+            [
+              "ab-test-setup",
+              "Plans a test, and what result would settle it."
+            ]
+          ]
+        ],
+        [
+          "Launch",
+          [
+            [
+              "launch-strategy",
+              "A launch plan with dates."
+            ],
+            [
+              "pricing-strategy",
+              "Tiers, and what goes in each."
+            ],
+            [
+              "paid-ads",
+              "Campaigns on Google, Meta and LinkedIn."
+            ],
+            [
+              "referral-program",
+              "A referral loop and what it pays."
+            ]
+          ]
+        ],
+        [
+          "Research",
+          [
+            [
+              "competitor-alternatives",
+              "You against each rival, page by page."
+            ],
+            [
+              "analytics-tracking",
+              "Tracking that answers the questions you actually ask."
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "heygen-com/hyperframes",
+      "name": "HyperFrames",
+      "from": "github.com/heygen-com/hyperframes",
+      "region": "video",
+      "about": "Write a video as a web page, animate it, and render it to a file.",
+      "install": {
+        "kind": "skills",
+        "source": "heygen-com/hyperframes"
+      },
+      "branches": [
+        [
+          "Make",
+          [
+            [
+              "hyperframes",
+              "Writes a video as an HTML page."
+            ],
+            [
+              "website-to-hyperframes",
+              "Turns a website into a launch video."
+            ]
+          ]
+        ],
+        [
+          "Animate",
+          [
+            [
+              "gsap",
+              "Timeline animation for a scene."
+            ],
+            [
+              "hyperframes-registry",
+              "Ready-made blocks and transitions for a scene."
+            ]
+          ]
+        ],
+        [
+          "Render",
+          [
+            [
+              "hyperframes-cli",
+              "Renders the page to a video file."
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "remotion-dev/skills",
+      "name": "Remotion",
+      "from": "github.com/remotion-dev/skills",
+      "region": "video",
+      "about": "Video in React, the Remotion way.",
+      "install": {
+        "kind": "skills",
+        "source": "remotion-dev/skills"
+      },
+      "branches": [
+        [
+          "React video",
+          [
+            [
+              "remotion-best-practices",
+              "Writes and renders a video as React components."
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "finance",
+      "name": "Finnamon",
+      "from": "Star Quest itself",
+      "region": "money",
+      "about": "Your money in the Backpack: a purse with your net worth that opens to Cash, Investments, Property and Liabilities and their trend, every account behind one Financial accounts key, alerts on the Bulletin, and answers from me on Home. Read only: nothing in it can move money.",
+      "then": "Asks for no keys. It sets up a locked money store on this computer, a Finnamon database, so one brought from another computer fits straight in, and gives me my money tools the moment it’s installed.",
+      "thenInstalled": "The money store is set up on this computer, locked, and my money tools are mine now. Uninstall asks whether to keep or delete the money data.",
+      "next": "The money store is set up on this computer, locked. My money tools are mine now; the finance skill joins them at my next restart.",
+      "facts": [
+        [
+          "Keys",
+          "None to install. Banks connect later, in the Backpack"
+        ],
+        [
+          "Who uses it",
+          "Vega only. Workers never get the money tools or the store"
+        ]
+      ],
+      "install": {
+        "kind": "builtin",
+        "data": "money"
+      },
+      "removes": [
+        "Finnamon from this chart: its star goes dim",
+        "My money tools, straight away, and the finance skill at my next restart"
+      ],
+      "branches": [
+        [
+          "Answer",
+          [
+            [
+              "finance",
+              "How I answer a money question: always from my tools, never a guess, general information not advice, no full account numbers."
+            ]
+          ]
+        ],
+        [
+          "Read",
+          [
+            [
+              "money_purse",
+              "The purse: net worth, its change this month, the four totals and trend, and each account with its balance and how fresh it is."
+            ],
+            [
+              "money_transactions",
+              "Finds transactions by merchant, category, account, amount or dates, with their totals."
+            ],
+            [
+              "money_spend",
+              "Spending by category or merchant over a period, against the period before."
+            ],
+            [
+              "money_recurring",
+              "Bills and subscriptions, and when each is due next."
+            ]
+          ]
+        ],
+        [
+          "Watch",
+          [
+            [
+              "money_alerts",
+              "Open alerts: a duplicate charge, a low balance, a new subscription, a bank that needs a new login."
+            ],
+            [
+              "money_resolve",
+              "Marks an alert fine this once, or normal from now on, and undoes either."
+            ],
+            [
+              "money_triage",
+              "Judges an unusual charge after a count: tell you about it, or let it pass."
+            ],
+            [
+              "money_lines",
+              "Sets your lines: low balance per account, the size of a big charge."
+            ]
+          ]
+        ],
+        [
+          "Tidy",
+          [
+            [
+              "money_account",
+              "Renames an account, or hides one you’re closing."
+            ],
+            [
+              "money_rename",
+              "Gives a merchant’s bank text one readable name everywhere."
+            ],
+            [
+              "money_categorize",
+              "Moves a charge, or every charge from a merchant, to another category."
+            ]
+          ]
+        ]
+      ]
+    }
+  ]
+}

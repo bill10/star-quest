@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1206" role="img" aria-label="Vega, the ship&#8217;s AI, as a small floating robot of light: a rounded square head with an LED-matrix face, a star on its antenna, a little body and hands, over a hover ring">
+<title>Vega</title>
+<!-- Mock (Cute C, stylish mascot) for the Space theme's Vega. Original illustration for Star Quest, on billion.svg's
+     canvas and framing (vega.svg's). A small hover-bot: a chunky rounded-square head with a thick bezel round a face
+     screen, ear pods, one short antenna with a four-point star on it (Vega is a star); a pebble of a body with two
+     floating hands; a hover ring under it. The face is an LED matrix: expressions are pixels on its grid, not drawn eyes.
+     idle: open eyes, a pixel smile (blinks to - -); #talk: the mouth opens in two frames; #work: - - eyes and three
+     dots counting; #listen: ^ ^ eyes and the ear pods sending out arcs.
+     Accent hook: every pixel of light is a white shape in a <mask> over a full-canvas plate, #coat (body, beam) or #hair
+     (head), each drawn in Space grey, the fills server/theme.js recolours; only the emitter's metal and the white cores
+     of the eye pixels stay fixed. -->
+<style>
+  .talk-only, .work-only, .listen-only, .shut { display: none; }
+  #talk:target ~ .fig .talk-only, #work:target ~ .fig .work-only, #listen:target ~ .fig .listen-only { display: inline; }
+  #talk:target ~ .fig .rest, #work:target ~ .fig .not-work, #listen:target ~ .fig .not-listen { display: none; }
+  #work:target ~ .fig .head { transform: rotate(-4deg) translate(-4px, 6px); }
+  #listen:target ~ .fig .head { transform: rotate(6deg) translate(6px, 0); }
+  .head { transform-origin: 450px 432px; transition: transform .4s; }
+  .lean { transform-origin: 450px 432px; }
+  .ring-p { transform-origin: 450px 578px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .shut { display: inline; }
+    .bot { animation: hover 3.2s ease-in-out infinite; }
+    .lean { animation: lean 6.4s ease-in-out infinite; }
+    .hand-l { animation: hand 3.2s -.4s ease-in-out infinite; }
+    .hand-r { animation: hand 3.2s -1.2s ease-in-out infinite; }
+    .open { animation: open 5.6s steps(1) infinite; }
+    .shut { animation: shut 5.6s steps(1) infinite; }
+    .tw { animation: twinkle 2.4s ease-in-out infinite; }
+    .ring-p { animation: pulse 1.6s ease-out infinite; }
+    .jaw-a { animation: jaw .36s steps(1) infinite; }
+    .jaw-b { animation: jaw .36s -.18s steps(1) infinite; }
+    .dot { animation: dot 1.2s steps(1) infinite; }
+    .dot:nth-child(2) { animation-delay: .2s; } .dot:nth-child(3) { animation-delay: .4s; }
+    .arc { animation: arc 1.3s ease-out infinite; }
+    .arc:nth-child(2) { animation-delay: .43s; } .arc:nth-child(3) { animation-delay: .86s; }
+    .sheen { animation: sheen 6s ease-in-out infinite; }
+    .mote { animation: mote 3.4s ease-in-out infinite; }
+    .mote:nth-child(2n) { animation-delay: -1.5s; } .mote:nth-child(3n) { animation-delay: -2.4s; }
+  }
+  @keyframes hover { 50% { transform: translateY(-12px); } }
+  @keyframes lean { 25% { transform: rotate(-1.5deg); } 75% { transform: rotate(1.5deg); } }
+  @keyframes hand { 50% { transform: translateY(-6px); } }
+  @keyframes open { 0% { opacity: 1; } 93% { opacity: 0; } 96% { opacity: 1; } }
+  @keyframes shut { 0% { opacity: 0; } 93% { opacity: 1; } 96% { opacity: 0; } }
+  @keyframes twinkle { 50% { opacity: .45; } }
+  @keyframes pulse { 0% { transform: scale(.7); opacity: 0; } 30% { opacity: .8; } 100% { transform: scale(1.4); opacity: 0; } }
+  @keyframes jaw { 0% { opacity: 1; } 50% { opacity: 0; } }
+  @keyframes dot { 0% { opacity: .25; } 33% { opacity: 1; } 66% { opacity: .25; } }
+  @keyframes arc { 0% { transform: translateX(0); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateX(var(--d)); opacity: 0; } }
+  @keyframes sheen { 0%, 70% { transform: translateX(-60px); opacity: 0; } 76% { opacity: .9; } 90%, 100% { transform: translateX(340px); opacity: 0; } }
+  @keyframes mote { 50% { transform: translateY(-12px); opacity: .3; } }
+</style>
+<defs>
+  <!-- the light plates the masks cut the hologram out of: never drawn bare -->
+  <rect id="coat" x="-100" y="-100" width="1100" height="1406"/>
+  <rect id="hair" x="-100" y="-100" width="1100" height="1406"/>
+  <rect id="skull" x="280" y="160" width="340" height="272" rx="92"/>
+  <rect id="screen" x="310" y="190" width="280" height="212" rx="64"/>
+  <rect id="pebble" x="396" y="456" width="108" height="92" rx="46"/>
+  <path id="star" d="M0 -10L2.4 -2.4L10 0L2.4 2.4L0 10L-2.4 2.4L-10 0L-2.4 -2.4Z"/>
+  <!-- the LED matrix: a 14px grid of 12px cells, lined up with the expression pixels -->
+  <pattern id="grid" x="325" y="205" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="12" height="12" rx="2" fill="#fff"/></pattern>
+  <pattern id="lines" width="12" height="7" patternUnits="userSpaceOnUse"><rect width="12" height="2" fill="#fff"/></pattern>
+  <linearGradient id="shell" x1="0" y1="160" x2="0" y2="432" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".6" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient>
+  <linearGradient id="thrust" x1="0" y1="548" x2="0" y2="600" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="beam-g" x1="0" y1="1150" x2="0" y2="596" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></linearGradient>
+  <linearGradient id="sweep-g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <filter id="bloom" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+
+<g id="idle"/><g id="talk"/><g id="work"/><g id="listen"/>
+
+<g class="fig">
+<!-- emitter and its beam -->
+<g>
+  <mask id="m-beam" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="1206">
+    <path d="M350 1146L550 1146L534 596L366 596Z" fill="url(#beam-g)"/>
+    <ellipse cx="450" cy="1146" rx="132" ry="22" fill="none" stroke="#fff" stroke-width="6"/>
+    <ellipse cx="450" cy="1146" rx="96" ry="14" fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".6"/>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-beam)"><use href="#coat" fill="#c4ccd6"/></g></g>
+  <path d="M300 1150C300 1132 372 1118 450 1118C528 1118 600 1132 600 1150V1206H300Z" fill="#232a3a"/>
+  <path d="M300 1150C300 1170 372 1182 450 1182C528 1182 600 1170 600 1150V1206H300Z" fill="#151a26"/>
+  <path d="M340 1194H560" stroke="#2f374a" stroke-width="5"/>
+</g>
+
+<g class="bot">
+<g class="upper">
+  <mask id="m-body" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <!-- the hover ring and the thrust under the body -->
+    <path d="M420 548H480L520 600H380Z" fill="url(#thrust)"/>
+    <ellipse cx="450" cy="578" rx="78" ry="15" fill="none" stroke="#fff" stroke-width="5"/>
+    <ellipse cx="450" cy="578" rx="50" ry="8" fill="none" stroke="#fff" stroke-width="2.5" stroke-opacity=".6"/>
+    <ellipse class="ring-p" cx="450" cy="578" rx="78" ry="15" fill="none" stroke="#fff" stroke-width="3"/>
+    <!-- the body: a pebble with a star on its chest -->
+    <use href="#pebble" fill="url(#shell)"/>
+    <use href="#pebble" fill="url(#lines)" opacity=".15"/>
+    <use href="#pebble" fill="none" stroke="#fff" stroke-width="5"/>
+    <path d="M416 476C424 466 436 462 448 462" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-opacity=".7"/>
+    <use class="tw" href="#star" fill="#fff" transform="translate(450 506) scale(1.3)"/>
+    <!-- the hands, floating free -->
+    <g class="hand-l"><rect x="344" y="466" width="34" height="50" rx="17" fill="#fff" fill-opacity=".28" stroke="#fff" stroke-width="5" transform="rotate(18 361 491)"/></g>
+    <g class="hand-r"><rect x="522" y="466" width="34" height="50" rx="17" fill="#fff" fill-opacity=".28" stroke="#fff" stroke-width="5" transform="rotate(-18 539 491)"/></g>
+    <g fill="#fff">
+      <rect class="mote" x="220" y="520" width="7" height="7" opacity=".6"/>
+      <rect class="mote" x="676" y="480" width="6" height="6" opacity=".5"/>
+      <rect class="mote" x="250" y="380" width="5" height="5" opacity=".45"/>
+      <rect class="mote" x="700" y="560" width="8" height="8" opacity=".5"/>
+    </g>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-body)"><use href="#coat" fill="#c4ccd6"/></g></g>
+</g>
+
+<g class="lean"><g class="head">
+  <mask id="m-head" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <!-- the antenna, and the star on it -->
+    <path d="M498 162L516 118" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="498" cy="162" r="10" fill="#fff" fill-opacity=".4" stroke="#fff" stroke-width="4"/>
+    <use class="tw" href="#star" fill="#fff" transform="translate(521 104) scale(2.1)"/>
+    <!-- ear pods -->
+    <g fill="#fff" fill-opacity=".3" stroke="#fff" stroke-width="5"><rect x="254" y="250" width="30" height="92" rx="15"/><rect x="616" y="250" width="30" height="92" rx="15"/></g>
+    <path d="M269 272V320M631 272V320" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-opacity=".8"/>
+    <!-- the head: a thick bright bezel round a dark screen -->
+    <use href="#skull" fill="url(#shell)"/>
+    <use href="#skull" fill="url(#lines)" opacity=".14"/>
+    <use href="#skull" fill="none" stroke="#fff" stroke-width="6"/>
+    <path d="M300 236C302 198 326 176 372 172" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-opacity=".8"/>
+    <use href="#screen" fill="#000"/>
+    <use href="#screen" fill="#fff" fill-opacity=".05"/>
+    <use href="#screen" fill="url(#grid)" opacity=".1"/>
+    <use href="#screen" fill="none" stroke="#fff" stroke-width="3" stroke-opacity=".7"/>
+    <g class="sheen"><path d="M300 190H340L300 402H260Z" fill="url(#sweep-g)" opacity=".18"/></g>
+    <!-- the face, pixel by pixel -->
+    <g fill="#fff">
+      <g class="not-work not-listen"><g class="open"><rect x="381" y="247" width="12" height="12" rx="2"/><rect x="381" y="261" width="12" height="12" rx="2"/><rect x="381" y="275" width="12" height="12" rx="2"/><rect x="381" y="289" width="12" height="12" rx="2"/><rect x="395" y="247" width="12" height="12" rx="2"/><rect x="395" y="261" width="12" height="12" rx="2"/><rect x="395" y="275" width="12" height="12" rx="2"/><rect x="395" y="289" width="12" height="12" rx="2"/><rect x="409" y="247" width="12" height="12" rx="2"/><rect x="409" y="261" width="12" height="12" rx="2"/><rect x="409" y="275" width="12" height="12" rx="2"/><rect x="409" y="289" width="12" height="12" rx="2"/><rect x="479" y="247" width="12" height="12" rx="2"/><rect x="479" y="261" width="12" height="12" rx="2"/><rect x="479" y="275" width="12" height="12" rx="2"/><rect x="479" y="289" width="12" height="12" rx="2"/><rect x="493" y="247" width="12" height="12" rx="2"/><rect x="493" y="261" width="12" height="12" rx="2"/><rect x="493" y="275" width="12" height="12" rx="2"/><rect x="493" y="289" width="12" height="12" rx="2"/><rect x="507" y="247" width="12" height="12" rx="2"/><rect x="507" y="261" width="12" height="12" rx="2"/><rect x="507" y="275" width="12" height="12" rx="2"/><rect x="507" y="289" width="12" height="12" rx="2"/></g><g class="shut"><rect x="381" y="275" width="12" height="12" rx="2"/><rect x="395" y="275" width="12" height="12" rx="2"/><rect x="409" y="275" width="12" height="12" rx="2"/><rect x="479" y="275" width="12" height="12" rx="2"/><rect x="493" y="275" width="12" height="12" rx="2"/><rect x="507" y="275" width="12" height="12" rx="2"/></g></g>
+      <g class="rest not-work"><rect x="409" y="317" width="12" height="12" rx="2"/><rect x="479" y="317" width="12" height="12" rx="2"/><rect x="423" y="331" width="12" height="12" rx="2"/><rect x="437" y="331" width="12" height="12" rx="2"/><rect x="451" y="331" width="12" height="12" rx="2"/><rect x="465" y="331" width="12" height="12" rx="2"/></g>
+      <g class="talk-only"><g class="jaw-a"><rect x="423" y="317" width="12" height="12" rx="2"/><rect x="423" y="331" width="12" height="12" rx="2"/><rect x="437" y="317" width="12" height="12" rx="2"/><rect x="437" y="331" width="12" height="12" rx="2"/><rect x="451" y="317" width="12" height="12" rx="2"/><rect x="451" y="331" width="12" height="12" rx="2"/><rect x="465" y="317" width="12" height="12" rx="2"/><rect x="465" y="331" width="12" height="12" rx="2"/><rect x="437" y="345" width="12" height="12" rx="2"/><rect x="451" y="345" width="12" height="12" rx="2"/></g><g class="jaw-b"><rect x="437" y="317" width="12" height="12" rx="2"/><rect x="437" y="331" width="12" height="12" rx="2"/><rect x="451" y="317" width="12" height="12" rx="2"/><rect x="451" y="331" width="12" height="12" rx="2"/></g></g>
+      <g class="work-only"><rect x="367" y="275" width="12" height="12" rx="2"/><rect x="381" y="275" width="12" height="12" rx="2"/><rect x="395" y="275" width="12" height="12" rx="2"/><rect x="409" y="275" width="12" height="12" rx="2"/><rect x="423" y="275" width="12" height="12" rx="2"/><rect x="465" y="275" width="12" height="12" rx="2"/><rect x="479" y="275" width="12" height="12" rx="2"/><rect x="493" y="275" width="12" height="12" rx="2"/><rect x="507" y="275" width="12" height="12" rx="2"/><rect x="521" y="275" width="12" height="12" rx="2"/><g><g class="dot"><rect x="395" y="331" width="12" height="12" rx="2"/><rect x="409" y="331" width="12" height="12" rx="2"/></g><g class="dot"><rect x="437" y="331" width="12" height="12" rx="2"/><rect x="451" y="331" width="12" height="12" rx="2"/></g><g class="dot"><rect x="479" y="331" width="12" height="12" rx="2"/><rect x="493" y="331" width="12" height="12" rx="2"/></g></g></g>
+      <g class="listen-only"><rect x="395" y="261" width="12" height="12" rx="2"/><rect x="381" y="275" width="12" height="12" rx="2"/><rect x="409" y="275" width="12" height="12" rx="2"/><rect x="367" y="289" width="12" height="12" rx="2"/><rect x="423" y="289" width="12" height="12" rx="2"/><rect x="493" y="261" width="12" height="12" rx="2"/><rect x="479" y="275" width="12" height="12" rx="2"/><rect x="507" y="275" width="12" height="12" rx="2"/><rect x="465" y="289" width="12" height="12" rx="2"/><rect x="521" y="289" width="12" height="12" rx="2"/></g>
+    </g>
+    <!-- listening: arcs going out from the ear pods -->
+    <g class="listen-only" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">
+      <g style="--d: -34px"><path class="arc" d="M240 262C226 282 226 310 240 330"/><path class="arc" d="M240 262C226 282 226 310 240 330"/><path class="arc" d="M240 262C226 282 226 310 240 330"/></g>
+      <g style="--d: 34px"><path class="arc" d="M660 262C674 282 674 310 660 330"/><path class="arc" d="M660 262C674 282 674 310 660 330"/><path class="arc" d="M660 262C674 282 674 310 660 330"/></g>
+    </g>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-head)"><use href="#hair" fill="#c4ccd6"/></g></g>
+  <!-- the hot white cores of the eye pixels: fixed, so they read on any accent -->
+  <g fill="#fff">
+    <g class="not-work not-listen"><g class="open"><rect x="384" y="250" width="6" height="6"/><rect x="384" y="264" width="6" height="6"/><rect x="384" y="278" width="6" height="6"/><rect x="384" y="292" width="6" height="6"/><rect x="398" y="250" width="6" height="6"/><rect x="398" y="264" width="6" height="6"/><rect x="398" y="278" width="6" height="6"/><rect x="398" y="292" width="6" height="6"/><rect x="412" y="250" width="6" height="6"/><rect x="412" y="264" width="6" height="6"/><rect x="412" y="278" width="6" height="6"/><rect x="412" y="292" width="6" height="6"/><rect x="482" y="250" width="6" height="6"/><rect x="482" y="264" width="6" height="6"/><rect x="482" y="278" width="6" height="6"/><rect x="482" y="292" width="6" height="6"/><rect x="496" y="250" width="6" height="6"/><rect x="496" y="264" width="6" height="6"/><rect x="496" y="278" width="6" height="6"/><rect x="496" y="292" width="6" height="6"/><rect x="510" y="250" width="6" height="6"/><rect x="510" y="264" width="6" height="6"/><rect x="510" y="278" width="6" height="6"/><rect x="510" y="292" width="6" height="6"/></g><g class="shut"><rect x="384" y="278" width="6" height="6"/><rect x="398" y="278" width="6" height="6"/><rect x="412" y="278" width="6" height="6"/><rect x="482" y="278" width="6" height="6"/><rect x="496" y="278" width="6" height="6"/><rect x="510" y="278" width="6" height="6"/></g></g>
+    <g class="work-only"><rect x="370" y="278" width="6" height="6"/><rect x="384" y="278" width="6" height="6"/><rect x="398" y="278" width="6" height="6"/><rect x="412" y="278" width="6" height="6"/><rect x="426" y="278" width="6" height="6"/><rect x="468" y="278" width="6" height="6"/><rect x="482" y="278" width="6" height="6"/><rect x="496" y="278" width="6" height="6"/><rect x="510" y="278" width="6" height="6"/><rect x="524" y="278" width="6" height="6"/></g>
+    <g class="listen-only"><rect x="398" y="264" width="6" height="6"/><rect x="384" y="278" width="6" height="6"/><rect x="412" y="278" width="6" height="6"/><rect x="370" y="292" width="6" height="6"/><rect x="426" y="292" width="6" height="6"/><rect x="496" y="264" width="6" height="6"/><rect x="482" y="278" width="6" height="6"/><rect x="510" y="278" width="6" height="6"/><rect x="468" y="292" width="6" height="6"/><rect x="524" y="292" width="6" height="6"/></g>
+  </g>
+</g></g>
+</g>
+</g>
+</svg>

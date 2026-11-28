@@ -1,0 +1,76 @@
+// Star Quest: its own server and its own Vega (docs/ARCHITECTURE.md).
+// Its own config dir and port, so it never shares either with an Agent 007.
+// `node start.js remote [--off]` sets up (or undoes) remote access over Tailscale instead (server/remote-setup.js).
+// `node start.js voice [--yes] [--mic | --read]` sets up voice on this computer: Home's mic (whisper.cpp, ffmpeg, a model) and Read aloud (Kokoro) (server/voice-setup.js).
+// `node start.js install [--dry-run] | uninstall | status | restart | logs [-f]` runs it as a login service
+// (server/service.js): a LaunchAgent on macOS, a systemd --user unit on Linux.
+import { homedir } from 'os';
+import { join } from 'path';
+
+// Before anything is imported: an older Node fails on node:sqlite with a stack trace a newcomer can't act on
+const [major, minor] = process.versions.node.split('.').map(Number);
+if (major < 22 || (major === 22 && minor < 13)) {
+  console.error(`Star Quest needs Node.js 22.13 or later, and this is ${process.version}. Install a newer Node (https://nodejs.org), then run npm install && npm start again.`);
+  process.exit(1);
+}
+
+const env = process.env;
+const configDir = env.STAR_QUEST_DIR || join(homedir(), '.star-quest');
+const port = Number(env.PORT) || 7077;
+
+if (process.argv[2] === 'remote') {
+  const { main } = await import('./server/remote-setup.js');
+  process.exit(await main(process.argv.slice(3), { configDir, port }));
+}
+if (process.argv[2] === 'voice') {
+  const { main } = await import('./server/voice-setup.js');
+  process.exit(await main(process.argv.slice(3), { configDir }));
+}
+const service = await import('./server/service.js');
+if (service.SERVICE_COMMANDS.includes(process.argv[2])) {
+  process.exit(await service.main(process.argv[2], process.argv.slice(3), service.defaultCtx({ configDir, port })));
+}
+
+const { startServer } = await import('./server/index.js');
+const off = /^(0|false|off|no)$/i.test(env.BILLION ?? '');
+// Set in the service's definition (server/service.js): launchd or systemd starts this server again when it stops,
+// so Settings' Update only stops it (server/update-run.js). Taken out, so no agent's own server inherits it.
+const underService = /^(launchd|systemd)$/.test(env.STAR_QUEST_SERVICE ?? '') ? env.STAR_QUEST_SERVICE : null;
+delete env.STAR_QUEST_SERVICE;
+// Set by Settings' Update (server/update-run.js) when it restarts Star Quest: the same token, so the open pages
+// keep their cookie, and the commit it came from. Taken out of the environment, so no agent inherits the token.
+// Under the service they come in a file update-run leaves just before it stops this server (takeHandoff).
+let { STAR_QUEST_TOKEN: token, STAR_QUEST_UPDATED_FROM: updatedFrom } = env;
+delete env.STAR_QUEST_TOKEN;
+delete env.STAR_QUEST_UPDATED_FROM;
+if (underService) {
+  ({ token, updatedFrom } = service.takeHandoff(configDir));
+  // Its log, kept to a size now and every hour
+  const log = service.logPath(configDir);
+  service.capLog(log);
+  setInterval(() => service.capLog(log), 3600_000).unref();
+}
+let app;
+try {
+  app = await startServer({
+    configDir,
+    port,
+    host: env.HOST || '127.0.0.1',
+    billion: off ? false : {},
+    token,
+    updatedFrom,
+    service: underService,
+  });
+} catch (err) {
+  // One plain sentence for what a newcomer hits, not a stack trace
+  if (err.code === 'EADDRINUSE') console.error(`Port ${port} is already in use: Star Quest may already be running (npm start -- status says), or start it on another port with PORT=${port + 1} npm start.`);
+  else if (err.code === 'EACCES' && err.syscall === 'listen') console.error(`Star Quest isn't allowed to listen on port ${port}: start it on another port, for example PORT=7078 npm start.`);
+  else if (/^HOST=/.test(err.message)) console.error(err.message);
+  else throw err;
+  process.exit(1);
+}
+console.log(`Star Quest: ${app.url}${off ? ' (Vega off)' : ''}`);
+if (app.remote) console.log(`Remote (Tailscale): ${app.remote}/`);
+const stop = () => app.close().then(() => process.exit(0));
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);

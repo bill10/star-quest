@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulletin with Money · Star Quest mock</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,700..900&family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="mock.css">
+<link rel="stylesheet" href="money-v2.css">
+<link rel="stylesheet" href="money-v2-2.css">
+</head>
+<body>
+<main class="room world">
+<img class="set" src="ship.svg" alt="">
+<nav class="bar" aria-label="Game menu">
+<div class="menu">
+  <button class="tab menu-open" type="button" popovertarget="menu"><i class="i i-menu"></i>Menu<span class="vh">: every destination</span></button>
+  <ul id="menu" popover>
+    <li class="menu-head"><b>Menu</b><button class="btn" type="button" popovertarget="menu" popovertargetaction="hide"><i class="i i-x"></i>Close</button></li>
+    <li><a class="tab" href="money-v2-home.html#letter" data-dest="home" aria-keyshortcuts="Escape H"><i class="i i-home"></i><span class="mn">Home</span><span class="what">Vega and you</span><kbd aria-hidden="true">Esc</kbd></a></li>
+    <li><a class="tab" href="bulletin.html" data-dest="bulletin" aria-keyshortcuts="B" aria-current="page"><i class="i i-bulletin"></i><span class="mn">Bulletin</span><span class="what">Open questions and notes</span><span class="count">7<span class="vh"> open</span></span><kbd aria-hidden="true">B</kbd></a></li>
+    <li><a class="tab" href="quests.html" data-dest="quests" aria-keyshortcuts="Q"><i class="i i-quests"></i><span class="mn">Quests</span><span class="what">What the workers are on</span><span class="count">2<span class="vh"> in review</span></span><kbd aria-hidden="true">Q</kbd></a></li>
+    <li><a class="tab" href="money-v2-skills.html" data-dest="skills" aria-keyshortcuts="K"><i class="i i-skills"></i><span class="mn">Skills</span><span class="what">What workers know</span><kbd aria-hidden="true">K</kbd></a></li>
+    <li><a class="tab" href="money-v2-backpack.html" data-dest="backpack" aria-keyshortcuts="I"><i class="i i-backpack"></i><span class="mn">Backpack</span><span class="what">Your files and keys</span><span class="count">1<span class="vh"> key to renew</span></span><kbd aria-hidden="true">I</kbd></a></li>
+    <li><a class="tab" href="party.html" data-dest="party" aria-keyshortcuts="P"><i class="i i-party"></i><span class="mn">Party</span><span class="what">Vega and the workers</span><kbd aria-hidden="true">P</kbd></a></li>
+    <li><a class="tab" href="map.html" data-dest="map" aria-keyshortcuts="M"><i class="i i-map"></i><span class="mn">Map</span><span class="what">Your projects</span><kbd aria-hidden="true">M</kbd></a></li>
+  </ul>
+</div>
+  <div class="tabs" aria-label="Mock only, not part of the product"><a class="tab" href="index.html">All screens</a></div>
+</nav>
+<div class="pane">
+<header class="screen-head">
+  <div>
+    <h1>Bulletin</h1>
+    <p class="meta">Today's bulletin, then the past ones, newest first. Friday 20 November.</p>
+  </div>
+  <aside class="word" aria-label="Vega says">
+    <span class="face"><img src="billion.svg" alt=""></span>
+    <div><b>Vega</b><p>Money has six things this morning. The charge on the Visa comes first: if it wasn't you, the card needs a call today.</p><p class="cta"><a class="btn send" href="money-v2-home.html#letter">Go through it with me</a></p></div>
+  </aside>
+</header>
+
+<div class="bulletins">
+  <article class="leaf" aria-labelledby="today">
+    <header class="notice-head">
+      <h2 id="today">Morning Bulletin</h2>
+      <p>Friday 20 November, 08:30. Next at 15:30.</p>
+    </header>
+    <section class="quest">
+      <h2>Money</h2>
+      <ol>
+        <li class="item"><b>1</b><div><span class="kind"><em class="new">New</em>Q1 · A big charge</span><div class="words"><p>$842.00 at Northline Electronics on the Harbor Visa, last night at 21:14. That’s three times your usual biggest charge, and the first time at this shop. Was it you?</p></div><small>You mentioned a new TV on 12 November, so I’d guess yes. If it wasn’t you, call the number on the back of the card: I can’t freeze it.</small><div class="opts"><a class="opt rec" href="#">It was me <em>Recommended</em></a><a class="opt" href="#">Not me</a><a class="opt" href="#">Not sure yet</a></div></div>
+          <label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 1</span></label></li>
+        <li class="item note"><b>2</b><div><span class="kind">Note · Low balance</span><div class="words"><p>Everyday checking is at $412.18, under your $500 line. Rent, $1,650, goes out on 1 December; pay usually lands the same morning by 06:00. Move money from savings yourself if you’d rather not cut it close: I can’t move it.</p></div></div>
+          <label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 2</span></label></li>
+        <li class="item note"><b>3</b><div><span class="kind">Note · A bill due</span><div class="words"><p>City Water, $68.20, is due on 24 November. Last month it came out of Everyday checking on the due date.</p></div></div>
+          <label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 3</span></label></li>
+        <li class="item"><b>4</b><div><span class="kind">Q2 · A bank needs a new login</span><div class="words"><p>Lumen Invest asked for a new login on 18 November, so its 5 accounts, the brokerage, both IRAs, the HSA and the cash sweep, are two days old. Reconnect it? It takes one login on Plaid’s page. (Tidewater asked too, yesterday; that one is fixed on SimpleFIN’s site.)</p></div><div class="opts"><a class="opt rec" href="money-v2-backpack.html?accounts=1&amp;add=renew">Reconnect <em>Recommended</em></a><a class="opt" href="#">Later</a></div></div>
+          <label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 4</span></label></li>
+        <li class="item note"><b>5</b><div><span class="kind"><em class="new">New</em>Note · Over budget</span><div class="words"><p>Shopping is $84 over its $600 for November, with 10 days to go: $684 so far, mostly Parcelhub ($268), Linen &amp; Co. ($171) and Paperleaf Books ($112). Overall you’re at $1,357 of $2,210, a little under an even pace.</p></div><small>The $842 TV is under Electronics, which has no budget, so it isn’t in that figure. Change its category in the Liabilities list if it should count. I won’t mention Shopping again this month.</small><p class="note-link"><a href="money-v2-backpack.html?budgets=1">All budgets</a></p></div>
+          <label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 5</span></label></li>
+        <li class="item note"><b>6</b><div><span class="kind"><em class="new">New</em>Note · A file to import</span><div class="words"><p>Coral Bank is 30 days old: import a new file, or ask me to fetch it while you’re signed in. Its last file came in on 21 October, so its 2 accounts show October’s balances in your net worth.</p></div><small>On Coral’s site it’s Accounts → Statements → Download → CSV. Any range is fine; rows I already have are skipped.</small><p class="note-link"><a href="money-v2-backpack.html?accounts=1&amp;import=file">Import a file</a> · <a href="money-v2-home.html#letter">Fetch it with me</a></p></div>
+          <label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 6</span></label></li>
+      </ol>
+    </section>
+    <section class="quest">
+      <h2>Star Quest</h2>
+      <ol>
+        <li class="item"><b>7</b><div><span class="kind">Q3</span><div class="words"><p>Kestrel added to the Money design: budgets in the purse, ledger rows that open their transactions, things you own or owe by hand, and banks by file. Read it before anything is built?</p></div><small>The plan is on the quest’s card, with screenshots.</small><div class="opts"><a class="opt rec" href="#">Read it now <em>Recommended</em></a><a class="opt" href="#">Tonight</a></div></div>
+          <label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"> item 7</span></label></li>
+      </ol>
+    </section>
+  </article>
+
+  <section class="earlier" aria-labelledby="earlier">
+    <h2 class="sec-dark" id="earlier">Past bulletins <span>2</span></h2>
+    <details class="leaf fold" open>
+      <summary><b>Evening Bulletin</b><time>Thu 19 Nov · 19:00</time><span>2 cleared</span></summary>
+      <div class="body">
+        <ol>
+          <li class="item"><b>1</b><div><p><s>Streamly went up from $12.99 to $15.99. Keep it?</s></p><small>You chose Keep it. I won't flag the new price again.</small></div></li>
+          <li class="item"><b>2</b><div><p><s>Pay landed: $2,570.00 from Northwind Payroll, as usual.</s></p><small>Cleared.</small></div></li>
+        </ol>
+      </div>
+    </details>
+    <details class="leaf fold">
+      <summary><b>Morning Bulletin</b><time>Thu 19 Nov · 08:30</time><span>1 cleared</span></summary>
+      <div class="body"><ol><li class="item"><b>1</b><div><p><s>Merge PR #58? It deploys the login fix.</s></p><small>You chose Merge.</small></div></li></ol></div>
+    </details>
+  </section>
+</div>
+</div>
+</main>
+<script src="mock.js"></script>
+</body>
+</html>

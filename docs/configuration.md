@@ -1,0 +1,36 @@
+# Configuration
+
+## Environment
+
+Star Quest reads its settings from the environment when it starts:
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PORT` | `7077` | The port. If it's taken, `npm start` says so. |
+| `HOST` | `127.0.0.1` | Must be loopback (`127.0.0.1`, `localhost` or `::1`): Vega runs without permission prompts, so anything else is refused. Use [Tailscale](remote-access.md) for other devices. |
+| `STAR_QUEST_DIR` | `~/.star-quest` | Star Quest's own folder: Vega's notes, the quest log, worktrees, logs, models, the money store. |
+| `BILLION_MODEL` | Claude Code's default | Vega's model, e.g. `haiku`. |
+| `BILLION` | on | `BILLION=0` runs without Vega. |
+| `CLAUDE_CONFIG_DIR` | Claude Code's default | Passed on to Vega and the workers. |
+| `WHISPER_MODEL`, `WHISPER_CPP_BIN` | found | Dictation's model and binary ([voice.md](voice.md)). |
+
+Star Quest keeps its own folder and its own port, so it never touches an [Agent 007](https://github.com/bill10/agent-007) that is already running.
+
+## The first start
+
+The first start takes about half a minute while Vega's Claude Code starts. Vega then introduces itself on Home and sets up with you, one question at a time: what to call you, the short list of things it always asks you about first, your mission, where your git repos live (it looks, shallowly, under your home folder), and whether to ask before merging a pull request that deploys. Its notes go in `~/.star-quest/billion`, a git repo you can read.
+
+The link `npm start` prints carries a token that is new on every start and is kept in a cookie, so the address bar loses it after the first load; a plain `http://localhost:7077` answers "Open Star Quest from the link printed when it started." After a restart, open the new link.
+
+## Settings
+
+The gear at the end of the menu (or S) opens Settings:
+
+- **Version**: the commit Star Quest runs, the updates `origin/main` has, What's new, and Update (it pulls, runs `npm install` if needed, and restarts).
+- **Theme**: the art behind every room and the Vega standing in it: **Space** (a ship's bridge, nearly all window onto a starry night, the default), **Library** (the hall of ledgers), or one of your own: a folder in `~/.star-quest/themes/` with a `theme.json` naming its background, its character's poses (still images or looping video) and its accent, listed in Settings on the next load with no code and no restart ([themes.md](themes.md)). Vega can make one from a background picture, a character picture and a colour (`node scripts/make-theme.js`). Saved in `~/.star-quest/config.json` as `"theme": "space"`, so this computer and every device over Tailscale show the same one, and every open page changes at once. Missing, unknown or broken is Space.
+- **Accent**: the UI's one glowing colour (name plates, the current tab, Send, focus rings, lit stars, Vega's outline): the theme's own (the default), **Citron**, **Ion blue**, **Space grey**, **Solar orange**, **Nebula violet**, **Rose**, or any colour of your own (lightened if it is too dark to read on the plates, and Settings says so). Saved in `config.json` as `"accent": "blue"` or `"accent": "#1e3a8a"`.
+- **Remote access** ([remote-access.md](remote-access.md)), **Read aloud** and **Dictation** ([voice.md](voice.md)), **Money** ([money.md](money.md)).
+
+## Bulletin times
+
+Vega releases each bulletin (the brief on top, what you answered folded away) at the end of its Daily routine, a schedule on the quest log you change like any other. For fixed times instead, set them in `~/.star-quest/config.json`: `{ "bulletinTimes": ["08:30", "15:30"] }` (`[]` turns the releases off; the Bulletin still lists everything open).

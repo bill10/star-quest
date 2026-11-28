@@ -1,0 +1,313 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1206" role="img" aria-label="Vega, the ship&#8217;s AI, as a star-born being: a faceted crystal head with two angled bars of light for eyes, a corona of rays and a star&#8217;s diffraction spikes, over a body of constellation lines that dissolves into light">
+<title>Vega</title>
+<!-- Mock (Cool B, star-themed being) for the Space theme's Vega. Original illustration for Star Quest, on billion.svg's
+     canvas and framing (vega.svg's). Vega is a star: the head is a cut crystal with a core of light for a face and two
+     angled light bars for eyes; behind it a star's four diffraction spikes and a crown of corona rays; no neck and no
+     shoulders, a body of constellation lines (the chest carries Lyra, Vega's own constellation, with Vega as the heart)
+     that dissolves downward into motes and falling streaks.
+     Poses are picked with a fragment, as vega.svg: #work (thinking), #talk (two frames), #listen (default: idle).
+     Accent hook: every pixel of light is a white shape in a <mask> over a full-canvas plate, #coat (body, beam) or #hair
+     (head, corona), each drawn in Space grey, the fills server/theme.js recolours; only the emitter's metal and the white
+     cores of the eyes stay fixed. -->
+<style>
+  .talk-only, .work-only, .listen-only { display: none; }
+  #talk:target ~ .fig .talk-only, #work:target ~ .fig .work-only, #listen:target ~ .fig .listen-only { display: inline; }
+  #talk:target ~ .fig .rest { display: none; }
+  #work:target ~ .fig .head { transform: rotate(-3deg) translate(-3px, 6px); }
+  #work:target ~ .fig .look { transform: scaleY(.4); }
+  #listen:target ~ .fig .head { transform: rotate(4deg) translate(4px, 2px); }
+  #listen:target ~ .fig .look { transform: scaleY(1.45); }
+  #talk:target ~ .fig .crown { transform: scale(1.06); }
+  .head { transform-origin: 450px 296px; transition: transform .4s; }
+  .look { transform-origin: 450px 300px; transition: transform .3s; }
+  .crown { transform-origin: 450px 296px; transition: transform .3s; }
+  .orbit, .sway { transform-origin: 450px 296px; }
+  .heart { transform-origin: 450px 588px; }
+  .ring { transform-origin: 450px 296px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .upper { animation: hover 7s ease-in-out infinite; }
+    .head-wrap { animation: float 7s -1.6s ease-in-out infinite; }
+    .sway { animation: sway 11s ease-in-out infinite; }
+    .spikes { animation: shimmer 3.3s ease-in-out infinite; }
+    .eyes { animation: blink 7.1s linear infinite; transform-origin: 450px 300px; }
+    .heart { animation: beat 2.6s ease-in-out infinite; }
+    .tw { animation: twinkle 2.8s ease-in-out infinite; }
+    .tw:nth-of-type(2n) { animation-delay: -1.2s; } .tw:nth-of-type(3n) { animation-delay: -2s; }
+    .mote { animation: rise 4.2s ease-in-out infinite; }
+    .mote:nth-child(2n) { animation-delay: -1.4s; } .mote:nth-child(3n) { animation-delay: -2.8s; } .mote:nth-child(5n) { animation-delay: -.7s; }
+    .jaw-a { animation: jaw .44s steps(1) infinite; }
+    .jaw-b { animation: jaw .44s -.22s steps(1) infinite; }
+    .orbit { animation: spin 1.6s linear infinite; }
+    .work-only .sway-fast { animation: spin 9s linear infinite; transform-origin: 450px 296px; }
+    .ring { animation: ring 1.8s ease-out infinite; }
+    .ring:nth-child(2) { animation-delay: .6s; } .ring:nth-child(3) { animation-delay: 1.2s; }
+  }
+  @keyframes hover { 50% { transform: translateY(-6px); } }
+  @keyframes float { 50% { transform: translateY(-10px); } }
+  @keyframes sway { 50% { transform: rotate(4deg); } }
+  @keyframes shimmer { 50% { opacity: .6; } }
+  @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 96.5% { transform: scaleY(.1); } }
+  @keyframes beat { 50% { transform: scale(1.25); } }
+  @keyframes twinkle { 50% { opacity: .25; } }
+  @keyframes rise { 50% { transform: translateY(-14px); opacity: .15; } }
+  @keyframes jaw { 0% { opacity: 1; } 50% { opacity: 0; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes ring { 0% { transform: scale(.85); opacity: 0; } 25% { opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }
+</style>
+<defs>
+  <!-- the light plates the masks cut the hologram out of: never drawn bare -->
+  <rect id="coat" x="-100" y="-100" width="1100" height="1406"/>
+  <rect id="hair" x="-100" y="-100" width="1100" height="1406"/>
+  <!-- the head: a cut gem, crown above the girdle, a long pavilion to the point -->
+  <path id="gem" d="M450 124L528 178L558 272L538 364L450 470L362 364L342 272L372 178Z"/>
+  <!-- a four-point star, unit size 10 -->
+  <path id="star" d="M0 -10L2.2 -2.2L10 0L2.2 2.2L0 10L-2.2 2.2L-10 0L-2.2 -2.2Z"/>
+  <pattern id="lines" width="12" height="7" patternUnits="userSpaceOnUse"><rect width="12" height="2" fill="#fff"/></pattern>
+  <linearGradient id="fade" x1="0" y1="620" x2="0" y2="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-opacity="0"/><stop offset="1"/></linearGradient>
+  <linearGradient id="streak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="beam-g" x1="0" y1="1150" x2="0" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="facet" x1="342" y1="124" x2="558" y2="470" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".55" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient>
+  <radialGradient id="core" cx="450" cy="302" r="96" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="glow" cx="450" cy="588" r="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <filter id="bloom" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+
+<g id="idle"/><g id="talk"/><g id="work"/><g id="listen"/>
+
+<g class="fig">
+<!-- emitter and its beam -->
+<g>
+  <mask id="m-beam" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="1206">
+    <path d="M350 1146L550 1146L700 640L200 640Z" fill="url(#beam-g)"/>
+    <ellipse cx="450" cy="1146" rx="132" ry="22" fill="none" stroke="#fff" stroke-width="6"/>
+    <ellipse cx="450" cy="1146" rx="96" ry="14" fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".6"/>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-beam)"><use href="#coat" fill="#c4ccd6"/></g></g>
+  <path d="M300 1150C300 1132 372 1118 450 1118C528 1118 600 1132 600 1150V1206H300Z" fill="#232a3a"/>
+  <path d="M300 1150C300 1170 372 1182 450 1182C528 1182 600 1170 600 1150V1206H300Z" fill="#151a26"/>
+  <path d="M340 1194H560" stroke="#2f374a" stroke-width="5"/>
+</g>
+
+<g class="upper">
+  <mask id="m-body" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <!-- the constellation that draws the figure: a kite of stars, the gem's shape again, with Lyra on the chest -->
+    <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M450 506L352 534L258 586L302 666L376 746L450 802L524 746L598 666L642 586L548 534Z" stroke-width="2.5" stroke-opacity=".7"/>
+      <path d="M352 534L404 604L450 588L496 604L548 534M258 586L404 604L302 666M642 586L496 604L598 666M376 746L442 672M524 746L490 670" stroke-width="1.6" stroke-opacity=".35"/>
+      <path d="M450 588L474 570M450 588L470 624L490 670L466 718L442 672L470 624" stroke-width="2" stroke-opacity=".65"/>
+    </g>
+    <g fill="#fff">
+      <use class="tw" href="#star" transform="translate(450 506) scale(.7)"/>
+      <use class="tw" href="#star" transform="translate(352 534) scale(.8)"/>
+      <use class="tw" href="#star" transform="translate(548 534) scale(.8)"/>
+      <use class="tw" href="#star" transform="translate(258 586) scale(1.1)"/>
+      <use class="tw" href="#star" transform="translate(642 586) scale(1.1)"/>
+      <use class="tw" href="#star" transform="translate(302 666) scale(.7)"/>
+      <use class="tw" href="#star" transform="translate(598 666) scale(.7)"/>
+      <use class="tw" href="#star" transform="translate(376 746) scale(.6)"/>
+      <use class="tw" href="#star" transform="translate(524 746) scale(.6)"/>
+      <use class="tw" href="#star" transform="translate(450 802) scale(.5)"/>
+      <circle cx="404" cy="604" r="3"/><circle cx="496" cy="604" r="3"/>
+      <circle cx="474" cy="570" r="3.5"/><circle cx="470" cy="624" r="3.5"/><circle cx="490" cy="670" r="3"/><circle cx="466" cy="718" r="3"/><circle cx="442" cy="672" r="3"/>
+    </g>
+    <!-- the heart: Vega itself -->
+    <g class="heart">
+      <circle cx="450" cy="588" r="60" fill="url(#glow)" opacity=".7"/>
+      <use href="#star" fill="#fff" transform="translate(450 588) scale(2.4)"/>
+    </g>
+    <!-- the body coming apart into light -->
+    <g fill="#fff">
+      <rect x="257" y="604" width="2" height="70" fill="url(#streak)"/>
+      <rect x="641" y="604" width="2" height="70" fill="url(#streak)"/>
+      <rect x="301" y="684" width="2" height="90" fill="url(#streak)"/>
+      <rect x="597" y="684" width="2" height="90" fill="url(#streak)"/>
+      <rect x="375" y="764" width="2" height="60" fill="url(#streak)"/>
+      <rect x="523" y="764" width="2" height="60" fill="url(#streak)"/>
+    </g>
+    <g fill="#fff">
+      <rect class="mote" x="307.1" y="649.5" width="5.2" height="5.2" opacity="0.3"/>
+      <rect class="mote" x="333.2" y="848.5" width="3.4" height="3.4" opacity="0.1"/>
+      <rect class="mote" x="305.8" y="723" width="3.2" height="3.2" opacity="0.4"/>
+      <rect class="mote" x="473.2" y="616.3" width="1.8" height="1.8" opacity="0.6"/>
+      <rect class="mote" x="337.3" y="569.5" width="5.7" height="5.7" opacity="0.6"/>
+      <rect class="mote" x="473.7" y="544.7" width="2" height="2" opacity="0.8"/>
+      <rect class="mote" x="537.8" y="538.6" width="2.9" height="2.9" opacity="0.6"/>
+      <rect class="mote" x="470.9" y="736.3" width="3.9" height="3.9" opacity="0.4"/>
+      <rect class="mote" x="489.6" y="592.3" width="5.6" height="5.6" opacity="0.4"/>
+      <rect class="mote" x="524.6" y="559" width="4.8" height="4.8" opacity="0.4"/>
+      <rect class="mote" x="535.1" y="602.4" width="3.7" height="3.7" opacity="0.6"/>
+      <rect class="mote" x="591.4" y="706.2" width="2.4" height="2.4" opacity="0.3"/>
+      <rect class="mote" x="506.3" y="837.8" width="2" height="2" opacity="0.2"/>
+      <rect class="mote" x="447.9" y="640.1" width="2.6" height="2.6" opacity="0.6"/>
+      <rect class="mote" x="655.7" y="635.2" width="1.8" height="1.8" opacity="0.5"/>
+      <rect class="mote" x="372" y="586" width="3.7" height="3.7" opacity="0.5"/>
+      <rect class="mote" x="317.7" y="904.8" width="3.1" height="3.1" opacity="0.1"/>
+      <rect class="mote" x="394.6" y="870.2" width="3.9" height="3.9" opacity="0.2"/>
+      <rect class="mote" x="544.3" y="718.7" width="1.6" height="1.6" opacity="0.5"/>
+      <rect class="mote" x="442" y="897.9" width="3.7" height="3.7" opacity="0.1"/>
+      <rect class="mote" x="398.3" y="812.5" width="3.5" height="3.5" opacity="0.3"/>
+      <rect class="mote" x="388" y="848.8" width="2.7" height="2.7" opacity="0.3"/>
+      <rect class="mote" x="625" y="658.8" width="2.6" height="2.6" opacity="0.4"/>
+      <rect class="mote" x="276.6" y="566.8" width="2.9" height="2.9" opacity="0.4"/>
+      <rect class="mote" x="400.9" y="619" width="3.6" height="3.6" opacity="0.4"/>
+      <rect class="mote" x="466.9" y="699.7" width="2.5" height="2.5" opacity="0.5"/>
+      <rect class="mote" x="384.5" y="865.6" width="2.6" height="2.6" opacity="0.2"/>
+      <rect class="mote" x="418.6" y="793.1" width="2.2" height="2.2" opacity="0.2"/>
+      <rect class="mote" x="319.3" y="590.5" width="2.8" height="2.8" opacity="0.4"/>
+      <rect class="mote" x="358" y="852.4" width="2" height="2" opacity="0.1"/>
+      <rect class="mote" x="403.1" y="687.6" width="4.2" height="4.2" opacity="0.4"/>
+      <rect class="mote" x="597.5" y="570.2" width="4.7" height="4.7" opacity="0.6"/>
+      <rect class="mote" x="438.2" y="815.9" width="4.2" height="4.2" opacity="0.3"/>
+      <rect class="mote" x="412.3" y="677" width="1.7" height="1.7" opacity="0.4"/>
+      <rect class="mote" x="335.9" y="680.2" width="2.5" height="2.5" opacity="0.4"/>
+      <rect class="mote" x="488.1" y="564" width="1.9" height="1.9" opacity="0.4"/>
+      <rect class="mote" x="264.7" y="580.5" width="2.8" height="2.8" opacity="0.6"/>
+      <rect class="mote" x="363.9" y="548.1" width="3.9" height="3.9" opacity="0.5"/>
+      <rect class="mote" x="381.7" y="620.9" width="2.7" height="2.7" opacity="0.5"/>
+      <rect class="mote" x="445.4" y="566.1" width="3.8" height="3.8" opacity="0.6"/>
+      <rect class="mote" x="302.1" y="644.7" width="5.3" height="5.3" opacity="0.4"/>
+      <rect class="mote" x="594.9" y="625.9" width="2.7" height="2.7" opacity="0.5"/>
+      <rect class="mote" x="663.5" y="602.1" width="2.8" height="2.8" opacity="0.4"/>
+      <rect class="mote" x="311.5" y="737.3" width="3.9" height="3.9" opacity="0.3"/>
+      <rect class="mote" x="345.4" y="777.2" width="2.2" height="2.2" opacity="0.3"/>
+      <rect class="mote" x="406.2" y="883.3" width="1.9" height="1.9" opacity="0.2"/>
+      <rect class="mote" x="402.3" y="831.6" width="2.1" height="2.1" opacity="0.2"/>
+      <rect class="mote" x="522.8" y="835.4" width="2.1" height="2.1" opacity="0.3"/>
+      <rect class="mote" x="518.9" y="847.3" width="2" height="2" opacity="0.2"/>
+      <rect class="mote" x="523.8" y="717.1" width="1.6" height="1.6" opacity="0.5"/>
+      <rect class="mote" x="348.7" y="708.9" width="4.1" height="4.1" opacity="0.5"/>
+      <rect class="mote" x="600.3" y="698.9" width="2.5" height="2.5" opacity="0.5"/>
+      <rect class="mote" x="341.6" y="665.9" width="2.6" height="2.6" opacity="0.4"/>
+      <rect class="mote" x="443" y="655.1" width="4.3" height="4.3" opacity="0.6"/>
+      <rect class="mote" x="500" y="711.8" width="4.8" height="4.8" opacity="0.3"/>
+      <rect class="mote" x="556.1" y="784.2" width="4.4" height="4.4" opacity="0.3"/>
+      <rect class="mote" x="344.7" y="711.2" width="4.9" height="4.9" opacity="0.3"/>
+      <rect class="mote" x="584" y="840.3" width="2.7" height="2.7" opacity="0.2"/>
+      <rect class="mote" x="336.3" y="817.3" width="2.1" height="2.1" opacity="0.2"/>
+      <rect class="mote" x="305.6" y="570.8" width="3.8" height="3.8" opacity="0.7"/>
+      <rect class="mote" x="598.3" y="578.5" width="3.8" height="3.8" opacity="0.6"/>
+      <rect class="mote" x="469.2" y="660.2" width="2.6" height="2.6" opacity="0.3"/>
+      <rect class="mote" x="514.3" y="839.7" width="1.4" height="1.4" opacity="0.2"/>
+      <rect class="mote" x="429.6" y="893.4" width="1.9" height="1.9" opacity="0.2"/>
+      <rect class="mote" x="333.5" y="604.4" width="2.7" height="2.7" opacity="0.5"/>
+      <rect class="mote" x="401.7" y="825.5" width="3.5" height="3.5" opacity="0.2"/>
+      <rect class="mote" x="623.2" y="572.4" width="2.8" height="2.8" opacity="0.7"/>
+      <rect class="mote" x="531.7" y="785" width="3.7" height="3.7" opacity="0.3"/>
+      <rect class="mote" x="450.5" y="887.1" width="3.2" height="3.2" opacity="0.1"/>
+      <rect class="mote" x="565.6" y="724.2" width="2.4" height="2.4" opacity="0.4"/>
+      <rect class="mote" x="352.1" y="830.4" width="2.1" height="2.1" opacity="0.2"/>
+      <rect class="mote" x="465.3" y="810.1" width="2.1" height="2.1" opacity="0.3"/>
+      <rect class="mote" x="444.8" y="732.3" width="1.6" height="1.6" opacity="0.5"/>
+      <rect class="mote" x="367.7" y="542.7" width="2" height="2" opacity="0.7"/>
+      <rect class="mote" x="469.2" y="723.1" width="1.6" height="1.6" opacity="0.4"/>
+      <rect class="mote" x="451.4" y="765" width="3.8" height="3.8" opacity="0.3"/>
+      <rect class="mote" x="453.5" y="630.9" width="3.6" height="3.6" opacity="0.5"/>
+      <rect class="mote" x="460.4" y="619.1" width="2.7" height="2.7" opacity="0.7"/>
+      <rect class="mote" x="360.6" y="877.1" width="2.6" height="2.6" opacity="0.1"/>
+      <rect class="mote" x="426.7" y="568.6" width="1.9" height="1.9" opacity="0.6"/>
+      <rect class="mote" x="348.3" y="691.3" width="2.5" height="2.5" opacity="0.5"/>
+      <rect class="mote" x="345.8" y="878.8" width="3.8" height="3.8" opacity="0.2"/>
+      <rect class="mote" x="354.5" y="666.5" width="2.6" height="2.6" opacity="0.6"/>
+      <rect class="mote" x="660.3" y="607.8" width="3.6" height="3.6" opacity="0.7"/>
+      <rect class="mote" x="532.1" y="585.1" width="2.8" height="2.8" opacity="0.4"/>
+      <rect class="mote" x="455.5" y="692.6" width="2.5" height="2.5" opacity="0.4"/>
+      <rect class="mote" x="290.2" y="662.6" width="2.6" height="2.6" opacity="0.3"/>
+      <rect class="mote" x="432.9" y="741.6" width="1.6" height="1.6" opacity="0.3"/>
+      <rect class="mote" x="387.3" y="727" width="1.6" height="1.6" opacity="0.3"/>
+      <rect class="mote" x="367.1" y="887.4" width="1.3" height="1.3" opacity="0.1"/>
+      <rect class="mote" x="627.3" y="628.8" width="2.7" height="2.7" opacity="0.4"/>
+      <rect class="mote" x="417.4" y="571.8" width="5.7" height="5.7" opacity="0.7"/>
+      <rect class="mote" x="294.3" y="623.4" width="4.5" height="4.5" opacity="0.5"/>
+      <rect class="mote" x="340.8" y="800.2" width="1.4" height="1.4" opacity="0.3"/>
+      <rect class="mote" x="641.3" y="593.3" width="2.8" height="2.8" opacity="0.7"/>
+      <rect class="mote" x="526.7" y="773.8" width="1.5" height="1.5" opacity="0.3"/>
+      <rect class="mote" x="340.9" y="609" width="1.8" height="1.8" opacity="0.5"/>
+      <rect class="mote" x="471.3" y="655.7" width="2.6" height="2.6" opacity="0.5"/>
+      <rect class="mote" x="499.9" y="537.3" width="2" height="2" opacity="0.8"/>
+      <rect class="mote" x="309" y="624.8" width="2.7" height="2.7" opacity="0.5"/>
+      <rect class="mote" x="362" y="732.4" width="3.2" height="3.2" opacity="0.4"/>
+      <rect class="mote" x="375.5" y="591.2" width="1.9" height="1.9" opacity="0.7"/>
+      <rect class="mote" x="341.7" y="534.8" width="4.9" height="4.9" opacity="0.6"/>
+      <rect class="mote" x="437.9" y="595.8" width="3.7" height="3.7" opacity="0.4"/>
+      <rect class="mote" x="430.5" y="847.6" width="2.7" height="2.7" opacity="0.2"/>
+      <rect class="mote" x="591.1" y="875.5" width="1.9" height="1.9" opacity="0.2"/>
+      <rect class="mote" x="400.2" y="913" width="3.6" height="3.6" opacity="0.1"/>
+      <rect class="mote" x="665.7" y="575.9" width="1.9" height="1.9" opacity="0.7"/>
+      <rect class="mote" x="472.2" y="525.7" width="3" height="3" opacity="0.6"/>
+      <rect class="mote" x="493.5" y="542.2" width="3.9" height="3.9" opacity="0.8"/>
+    </g>
+    <rect x="-100" y="620" width="1100" height="700" fill="url(#fade)"/>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-body)"><use href="#coat" fill="#c4ccd6"/></g></g>
+</g>
+
+<g class="head-wrap"><g class="head">
+  <mask id="m-head" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <!-- the star's diffraction spikes and the corona's crown of rays, behind the gem -->
+    <g class="sway"><g class="crown">
+      <g class="spikes" fill="#fff">
+        <path d="M444 296L450 4L456 296Z"/>
+        <path d="M450 290L106 296L450 302Z"/><path d="M450 290L794 296L450 302Z"/>
+        <g opacity=".55"><path d="M447 296L450 90L453 296Z" transform="rotate(45 450 296)"/><path d="M447 296L450 90L453 296Z" transform="rotate(-45 450 296)"/></g>
+      </g>
+      <g fill="none" stroke="#fff" stroke-linecap="round">
+      <path d="M284.6 235.8L269.6 230.3" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M294.6 213.4L273.4 202.1" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M307.6 192.5L297.9 185.5" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M323.4 173.7L291.7 143.2" stroke-width="3" stroke-opacity="0.9"/>
+      <path d="M341.6 157.3L331.8 144.7" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M362 143.6L348 119.3" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M384.1 132.8L379.6 121.7" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M407.4 125.2L399.2 92.2" stroke-width="3" stroke-opacity="0.9"/>
+      <path d="M480.6 122.7L482.6 110.9" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M504.4 128.6L518 86.8" stroke-width="3" stroke-opacity="0.9"/>
+      <path d="M527.2 137.8L534.2 123.4" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M548.4 150.1L564.1 126.9" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M567.8 165.2L575.8 156.3" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M584.8 182.9L610.9 161" stroke-width="3" stroke-opacity="0.9"/>
+      <path d="M599.3 202.7L612.8 194.3" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M610.8 224.4L632.7 214.7" stroke-width="2" stroke-opacity="0.55"/>
+      <path d="M619.2 247.5L630.7 244.2" stroke-width="2" stroke-opacity="0.55"/>
+      </g>
+      <circle cx="450" cy="296" r="164" fill="none" stroke="#fff" stroke-width="1.5" stroke-opacity=".4" stroke-dasharray="560 470" transform="rotate(158 450 296)"/>
+    </g></g>
+    <!-- thinking: a light running round the corona -->
+    <g class="work-only">
+      <circle class="orbit" cx="450" cy="296" r="164" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="60 970"/>
+    </g>
+    <!-- listening: rings of signal closing in -->
+    <g class="listen-only" fill="none" stroke="#fff" stroke-width="3">
+      <g><circle class="ring" cx="450" cy="296" r="170"/><circle class="ring" cx="450" cy="296" r="170"/><circle class="ring" cx="450" cy="296" r="170"/></g>
+    </g>
+    <!-- nothing of the rays inside the gem -->
+    <use href="#gem" fill="#000" stroke="#000" stroke-width="18" stroke-linejoin="round"/>
+    <!-- the gem: a gradient over its facets, a scan, a bright girdle and edge -->
+    <use href="#gem" fill="url(#facet)"/>
+    <use href="#gem" fill="url(#lines)" opacity=".12"/>
+    <use href="#gem" fill="url(#core)"/>
+    <g fill="none" stroke="#fff" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M372 178L410 232L450 124L490 232L528 178M342 272L410 232H490L558 272" stroke-width="2.2" stroke-opacity=".55"/>
+      <path d="M362 364L414 376L450 470L486 376L538 364M414 376H486" stroke-width="2" stroke-opacity=".4"/>
+      <path d="M342 272L362 364M558 272L538 364" stroke-width="2" stroke-opacity=".3"/>
+    </g>
+    <use href="#gem" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+    <!-- the eyes: two angled light bars, tapering outward -->
+    <g class="look"><g class="eyes" fill="#fff">
+      <path d="M380 286L436 299L434 312L394 302Z"/><path d="M520 286L464 299L466 312L506 302Z"/>
+    </g></g>
+    <!-- the voice: a glint of light under the eyes, two shapes when talking -->
+    <g class="talk-only" fill="#fff">
+      <g class="jaw-a"><rect x="404" y="354" width="92" height="2.5" opacity=".7"/><path d="M450 342L455 355L450 368L445 355Z"/><path d="M426 348L430 355L426 362L422 355Z" opacity=".8"/><path d="M474 348L478 355L474 362L470 355Z" opacity=".8"/></g>
+      <g class="jaw-b"><rect x="420" y="354" width="60" height="2.5" opacity=".7"/><path d="M450 348L454 355L450 362L446 355Z"/><path d="M434 351L436 355L434 359L432 355Z" opacity=".8"/><path d="M466 351L468 355L466 359L464 355Z" opacity=".8"/></g>
+    </g>
+    <!-- a crest star on the crown point -->
+    <use class="tw" href="#star" fill="#fff" transform="translate(450 124) scale(1.4)"/>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-head)"><use href="#hair" fill="#c4ccd6"/></g></g>
+  <!-- the hot white cores of the eyes: fixed, so they read on any accent -->
+  <g class="look"><g class="eyes" stroke="#fff" stroke-width="3" stroke-linecap="round">
+    <path d="M394 292L428 300M506 292L472 300"/>
+  </g></g>
+</g></g>
+</g>
+</svg>

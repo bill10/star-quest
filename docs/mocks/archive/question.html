@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Question · Star Quest mock</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,700..900&family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="../mock.css">
+</head>
+<body>
+<main class="room">
+<img class="set" src="../hall.svg" alt="">
+<img class="portrait" src="../billion.svg" alt="Vega, an invented steward in a high-collared bottle-green coat, round glasses and a citron sash, holding a ledger">
+<img class="portrait talk" src="../billion.svg#talk" alt="">
+<nav class="bar" aria-label="Views"><div class="tabs">
+  <a class="tab" href="main.html" aria-current="true">Talk</a>
+  <a class="tab" href="briefing.html" >Bulletin <span class="count">4<span class="vh"> open</span></span></a>
+</div></nav>
+<section class="dlg" aria-labelledby="who">
+  <div class="plate">
+  <h1 class="tag" id="who">Vega</h1>
+<div class="tools">
+  <a class="tool" href="../evidence.html#log"><i class="i i-log"></i><span>Log</span><span class="vh">Conversation log</span></a>
+  <button class="tool" type="button" aria-pressed="false"><i class="i i-speak"></i><span>Read aloud</span><span class="vh">Read new messages aloud</span></button>
+</div>
+  <div class="say fit" role="log" aria-live="polite">
+    <p class="line" data-type>Merge PR #42? It deploys to production.</p>
+    <p class="sub">Dark mode for the settings page. I read the diff and CI is green.</p>
+  </div>
+  <ol class="choices" aria-label="Your answer">
+    <li><a class="choice rec" href="working.html"><kbd>1</kbd><strong>Merge <em class="rec-mark">Recommended</em></strong><span>Goes to production now.</span></a></li>
+    <li><a class="choice" href="main.html"><kbd>2</kbd><strong>Wait</strong><span>Stays open. I'll ask again at 15:30.</span></a></li>
+  </ol>
+  <div class="also">
+    <a class="btn" href="main.html">Reply in your own words</a>
+    <a class="btn" href="main.html">Dismiss</a>
+  </div>
+  </div>
+</section>
+</main>
+<script src="../mock.js"></script>
+</body>
+</html>

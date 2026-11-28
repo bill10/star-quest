@@ -1,0 +1,35 @@
+{
+  "name": "star-quest",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Star Quest: a game UI for talking to Vega, an agent that runs your work.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node start.js",
+    "test": "npm run test:fast && npm run test:chrome",
+    "test:fast": "node --test $(grep -L 'chrome()' test/*.test.js)",
+    "test:chrome": "node --test --test-concurrency=1 $(grep -l 'chrome()' test/*.test.js)",
+    "demo": "node test/demo.js"
+  },
+  "dependencies": {
+    "@ricky0123/vad-web": "0.0.31",
+    "@xterm/headless": "6.0.0",
+    "express": "^4.22.3",
+    "kokoro-js": "1.2.1",
+    "node-pty": "^1.2.0-beta.12",
+    "onnxruntime-web": "1.30.0",
+    "ws": "^8.22.2"
+  },
+  "allowScripts": {
+    "node-pty": true,
+    "onnxruntime-node": false,
+    "protobufjs": false
+  },
+  "overrides": {
+    "sharp": "^0.35.5"
+  }
+}

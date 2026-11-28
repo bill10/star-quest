@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulletin · Star Quest</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,700..900&family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="mock.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<!-- Bulletin: the mock (docs/mocks/bulletin.html), live on Star Quest's server (server/bulletin.js, billion.js bulletin()). mock.css and mock.js are the mocks' own files, served from docs/mocks. -->
+<main class="room world">
+<div class="set" aria-hidden="true"></div>
+<nav class="bar" aria-label="Game menu">
+<div class="menu">
+  <button class="tab menu-open" type="button" popovertarget="menu"><i class="i i-menu"></i>Menu<span class="vh">: every destination</span></button>
+  <ul id="menu" popover>
+    <li class="menu-head"><b>Menu</b><button class="btn" type="button" popovertarget="menu" popovertargetaction="hide"><i class="i i-x"></i>Close</button></li>
+    <li><a class="tab" href="/" data-dest="home" aria-keyshortcuts="Escape H"><span class="mn">Home</span><span class="what">Vega and you</span><kbd aria-hidden="true">Esc</kbd></a></li>
+    <li><a class="tab" href="bulletin.html" data-dest="bulletin" aria-keyshortcuts="B" aria-current="page"><span class="mn">Bulletin</span><span class="what">Open questions and notes</span><span class="count" hidden></span><kbd aria-hidden="true">B</kbd></a></li>
+    <li><a class="tab" href="quests.html" data-dest="quests" aria-keyshortcuts="Q"><span class="mn">Quests</span><span class="what">What the workers are on</span><span class="count" hidden></span><kbd aria-hidden="true">Q</kbd></a></li>
+    <li><a class="tab" href="skills.html" data-dest="skills" aria-keyshortcuts="K"><span class="mn">Skills</span><span class="what">What workers know</span><kbd aria-hidden="true">K</kbd></a></li>
+    <li><a class="tab" href="backpack.html" data-dest="backpack" aria-keyshortcuts="I"><span class="mn">Backpack</span><span class="what">Your files and keys</span><kbd aria-hidden="true">I</kbd></a></li>
+    <li><a class="tab" href="party.html" data-dest="party" aria-keyshortcuts="P"><span class="mn">Party</span><span class="what">Vega and the workers</span><kbd aria-hidden="true">P</kbd></a></li>
+    <li><a class="tab" href="map.html" data-dest="map" aria-keyshortcuts="M"><span class="mn">Map</span><span class="what">Your projects</span><kbd aria-hidden="true">M</kbd></a></li>
+    <li class="gear"><a class="tab" href="settings.html" data-dest="settings" aria-keyshortcuts="S"><i class="i i-gear"></i><span class="mn">Settings</span><span class="what">Version and updates</span><span class="dot" hidden><span class="vh">Updates available</span></span><kbd aria-hidden="true">S</kbd></a></li>
+  </ul>
+</div>
+</nav>
+<div class="pane">
+<header class="screen-head">
+  <div>
+    <h1>Bulletin</h1>
+    <p class="meta">Everything Vega has asked or told you that's still open: the new questions first, then the ones still waiting, then notes; what you've answered or cleared folds away at the bottom. Answer a question, reply to a note, or clear either.<span class="date"></span></p>
+  </div>
+  <aside class="word" aria-label="Vega says">
+    <span class="face"><img src="billion.svg" alt=""></span>
+    <div><b>Vega</b><div class="brief" aria-live="polite"><p>One moment.</p></div><p class="cta" hidden><button class="btn start" type="button" hidden>Release a new bulletin now</button></p><p class="started" role="status"></p>
+    </div>
+  </aside>
+</header>
+
+<div class="bulletins">
+  <article class="leaf today" aria-labelledby="today">
+    <header class="notice-head">
+      <h2 id="today">Bulletin</h2>
+      <p class="when"></p>
+    </header>
+    <div class="projects">
+      <section class="part" data-part="asked" aria-labelledby="asked" hidden><h3 class="sec" id="asked">New questions <span></span></h3><p class="hint" hidden>Nothing new since the last bulletin.</p><div class="groups"></div></section>
+      <section class="part" data-part="waiting" aria-labelledby="waiting" hidden><h3 class="sec" id="waiting">Still open <span></span></h3><p class="hint">Asked before the last bulletin and not answered yet.</p><div class="groups"></div></section>
+      <section class="part" data-part="notes" aria-labelledby="notes" hidden><h3 class="sec" id="notes">Notes <span></span></h3><div class="groups"></div></section>
+      <p class="hint empty" hidden></p>
+    </div>
+    <details class="since" hidden><summary><b></b></summary><div class="groups"></div></details>
+  </article>
+
+  <section class="earlier" aria-labelledby="earlier" hidden>
+    <h2 class="sec-dark" id="earlier">Past bulletins <span></span></h2>
+    <p class="hint">What you answered or cleared, under the bulletin it closed in.</p>
+    <div class="recent"></div>
+    <button class="past-older" type="button" aria-expanded="false" aria-controls="past-older-list" hidden></button>
+    <div class="leaf past-older-list" id="past-older-list" hidden><ol></ol><button class="past-more" type="button" hidden></button></div>
+  </section>
+</div>
+</div>
+<template id="item"><li class="item"><b></b><div><span class="kind"><em class="new" hidden>New</em></span><div class="words"></div><button class="more" type="button" hidden aria-expanded="false">Show all</button><small hidden></small>
+  <div class="item-acts"><label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"></span></label></div><p class="err" role="alert" hidden></p></div></li></template>
+<template id="answer"><form class="answer"><textarea rows="2" autocomplete="off" enterkeyhint="send"></textarea><p class="acts"><button class="opt rec go">Send <kbd>Enter</kbd></button><button class="opt cancel" type="button">Cancel <kbd>Esc</kbd></button></p></form></template>
+</main>
+<script src="mock.js"></script>
+<script type="module" src="bulletin.js"></script>
+</body>
+</html>

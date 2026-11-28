@@ -1,0 +1,232 @@
+// Recurring streams worked out from the stored transactions (server/money/recurring.js), in place of Plaid's paid
+// /transactions/recurring/get. Made-up household and merchants only; scratch folders only (never ~/.star-quest or
+// ~/.finnamon). The dates are relative to today, because money_recurring and budgets.STREAM_ENDED read the real clock.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import * as store from '../server/money/store.js';
+import * as detect from '../server/money/detect.js';
+import * as budgets from '../server/money/budgets.js';
+import * as recurring from '../server/money/recurring.js';
+import * as timer from '../server/money/timer.js';
+import * as imports from '../server/money/imports.js';
+import { createMoneyTools } from '../server/money/tools.js';
+
+// --- dates ---------------------------------------------------------------------------------------
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+const local = new Date();
+const TODAY = new Date(Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()));
+const days = k => iso(new Date(TODAY.getTime() + k * 864e5));
+function months(k, from = TODAY) { // k months on (negative: back), clamped to the month's end
+  const y = from.getUTCFullYear(), m = from.getUTCMonth() + k, last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(from.getUTCDate(), last)));
+}
+const AS_OF = `${iso(TODAY)} 12:00:00`;
+
+// --- the store -------------------------------------------------------------------------------------
+function setup() {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'sq-money-recurring-')));
+  writeFileSync(join(dir, 'skill-installs.json'), JSON.stringify({ finance: { kind: 'builtin' } }));
+  store.ensureMoneyDir(store.moneyDir(dir));
+  const db = store.connect(store.dbPath(dir));
+  db.exec("INSERT OR IGNORE INTO owners (owner, telegram_user_id, display_name) VALUES ('sam', 111, 'Sam')");
+  db.prepare("INSERT INTO items (item_id, institution_id, institution, owner, first_synced_at, last_synced_at, created_at) VALUES ('item1','ins_1','Harbor Bank','sam',?,?,?)")
+    .run(`${days(-1500)} 00:00:00`, AS_OF, `${days(-1500)} 00:00:00`);
+  db.exec("INSERT INTO accounts (account_id, item_id, name, type, subtype, mask, owner) VALUES ('chk','item1','Harbor Checking','depository','checking','1111','sam')");
+  db.exec("INSERT INTO accounts (account_id, item_id, name, type, subtype, mask, owner) VALUES ('cc','item1','Harbor Card','credit','credit card','2222','sam')");
+  return { dir, db, cleanup: () => { try { db.close(); } catch {} rmSync(dir, { recursive: true, force: true }); } };
+}
+let seq = 0;
+const txn = (db, account, date, amount, name, merchant = null, entity = null, cat = ['GENERAL_MERCHANDISE', 'GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE']) => db.prepare(
+  'INSERT INTO transactions (transaction_id, account_id, date, amount, name, merchant_name, merchant_entity_id, pfc_primary, pfc_detailed, pfc_confidence, pending, raw_json) '
+  + "VALUES (?,?,?,?,?,?,?,?,?,'HIGH',0,'{}')").run(`t${++seq}`, account, date, amount, name, merchant, entity, cat[0], cat[1]);
+const TV = ['ENTERTAINMENT', 'ENTERTAINMENT_TV_AND_MOVIES'];
+
+// The household's history: every case the detector must get right
+const STREAMLY_LAST = days(-2);
+function household(db) {
+  // a monthly subscription, 12.99 for eight months, then 14.99 (two days ago)
+  const last = new Date(`${STREAMLY_LAST}T00:00:00Z`);
+  for (let k = 8; k >= 1; k--) txn(db, 'cc', iso(months(-k, last)), 12.99, 'STREAMLY.TV', 'Streamly', null, TV);
+  txn(db, 'cc', STREAMLY_LAST, 14.99, 'STREAMLY.TV', 'Streamly', null, TV);
+  // a yearly charge, three years running (a few days' drift), the last two months ago
+  const y = months(-2);
+  for (const [k, drift, amt] of [[-24, 3, 18], [-12, -2, 18], [0, 0, 20]]) txn(db, 'cc', days((months(k, y) - TODAY) / 864e5 + drift), amt, 'NORTHWIND DOMAINS', 'Northwind Domains', 'ent_northwind');
+  // a biweekly paycheck (money in), one a day early for a holiday
+  for (let k = 10; k >= 0; k--) txn(db, 'chk', days(-3 - 14 * k - (k === 4 ? 1 : 0)), -2100, 'ACME WIDGETS PAYROLL', null, null, ['INCOME', 'INCOME_WAGES']);
+  // an irregular merchant: nothing regular about it
+  let d = -200;
+  for (const [gap, amt] of [[3, 4.5], [9, 5.25], [1, 4.75], [15, 6], [6, 4.5], [22, 5], [2, 5.5], [11, 4.25], [5, 6.25], [30, 5], [4, 4.75], [17, 5.5]]) txn(db, 'cc', days(d += gap), amt, 'CORNER CAFE', 'Corner Cafe');
+  // a cancelled subscription: six charges, the last five months ago
+  for (let k = 10; k >= 5; k--) txn(db, 'cc', iso(months(-k, new Date(`${days(-3)}T00:00:00Z`))), 30, 'FITBOX MONTHLY', 'FitBox');
+  // near-duplicate merchants: one merchant worded two ways (one stream), and two merchants that read alike (two streams)
+  for (let k = 6; k >= 0; k--) txn(db, 'chk', iso(months(-k, new Date(`${days(-6)}T00:00:00Z`))), 9.99, k % 2 ? 'SPOTLIGHT MUSIC #1234 NY' : 'Spotlight Music 5678');
+  for (let k = 5; k >= 0; k--) txn(db, 'chk', iso(months(-k, new Date(`${days(-9)}T00:00:00Z`))), 40, 'ACME GYM');
+  for (let k = 5; k >= 0; k--) txn(db, 'chk', iso(months(-k, new Date(`${days(-11)}T00:00:00Z`))), 25, 'ACME GYM KIDS CLUB');
+}
+const streams = db => db.prepare('SELECT * FROM recurring ORDER BY merchant_name, description').all();
+const byName = db => Object.fromEntries(streams(db).map(r => [r.merchant_name ?? r.description, r]));
+
+// Value: protects=the detection rules; fails_when=a regular stream is missed, an irregular one is found, a cancelled one stays active, or near-duplicates split or merge wrongly; why_new=recurring.js is new; seam=refresh on a real store; no_claim=Plaid's own detection
+test('the streams: monthly with a price change, yearly, a biweekly paycheck, a cancelled one, near-duplicates; not the irregular cafe', () => {
+  const { db, cleanup } = setup();
+  try {
+    household(db);
+    const r = recurring.refresh(db, AS_OF);
+    const s = byName(db);
+    assert.deepEqual(Object.keys(s).sort(), ['ACME GYM', 'ACME GYM KIDS CLUB', 'ACME WIDGETS PAYROLL', 'FitBox', 'Northwind Domains', 'Spotlight Music 5678', 'Streamly'], 'the cafe is not a stream; Spotlight is one');
+    assert.deepEqual([r.streams, r.active], [7, 6]);
+    const st = s.Streamly;
+    assert.deepEqual([st.direction, st.frequency, st.last_amount, st.last_date, st.status, st.is_active, st.account_id], ['outflow', 'MONTHLY', 14.99, STREAMLY_LAST, 'MATURE', 1, 'cc']);
+    assert.equal(st.avg_amount, Math.round(((12.99 * 8 + 14.99) / 9) * 100) / 100);
+    assert.equal(st.predicted_next_date, iso(months(1, new Date(`${STREAMLY_LAST}T00:00:00Z`))));
+    assert.match(st.stream_id, /^sq:[0-9a-f]{20}$/);
+    assert.deepEqual([s['Northwind Domains'].frequency, s['Northwind Domains'].merchant_entity_id, s['Northwind Domains'].last_amount], ['ANNUALLY', 'ent_northwind', 20]);
+    const pay = s['ACME WIDGETS PAYROLL'];
+    assert.deepEqual([pay.direction, pay.frequency, pay.last_amount, pay.is_active, pay.first_date], ['inflow', 'BIWEEKLY', -2100, 1, days(-143)]);
+    assert.deepEqual([s.FitBox.is_active, s.FitBox.status, s.FitBox.frequency], [0, 'TOMBSTONED', 'MONTHLY']);
+    assert.deepEqual([s['Spotlight Music 5678'].frequency, s['Spotlight Music 5678'].first_date], ['MONTHLY', iso(months(-6, new Date(`${days(-6)}T00:00:00Z`)))]);
+    assert.notEqual(s['ACME GYM'].stream_id, s['ACME GYM KIDS CLUB'].stream_id);
+
+    // the same transactions, the same streams and ids; first_seen_at never moves
+    const before = streams(db);
+    recurring.refresh(db, `${days(1)} 12:00:00`);
+    assert.deepEqual(streams(db).map(x => [x.stream_id, x.first_seen_at]), before.map(x => [x.stream_id, x.first_seen_at]));
+  } finally { cleanup(); }
+});
+
+// Value: protects=the frequency table's edges; fails_when=weekly, semi-monthly or quarterly is misread, two charges a year apart count as yearly, or a big jump stays one stream; why_new=new; seam=streamOf; no_claim=none
+test('weekly, semi-monthly, quarterly and the minimum count', () => {
+  const at = n => ({ day: n, amount: 10 });
+  const asOf = 20000;
+  assert.equal(recurring.streamOf([at(19958), at(19965), at(19972), at(19979), at(19987)], asOf).frequency, 'WEEKLY');
+  // the 1st and the 15th
+  const semi = ['2026-07-01', '2026-07-15', '2026-08-01', '2026-08-14', '2026-09-01', '2026-09-15'].map(d => ({ day: Date.parse(d) / 864e5, amount: 1500 }));
+  const s = recurring.streamOf(semi, Date.parse('2026-09-20') / 864e5);
+  assert.deepEqual([s.frequency, s.predicted_next_date, s.active], ['SEMI_MONTHLY', '2026-10-01', true]);
+  const q = ['2026-01-10', '2026-04-12', '2026-07-09', '2026-10-10'].map(d => ({ day: Date.parse(d) / 864e5, amount: 80 }));
+  assert.equal(recurring.streamOf(q, Date.parse('2026-11-01') / 864e5).frequency, 'QUARTERLY');
+  const two = ['2025-03-01', '2026-03-02'].map(d => ({ day: Date.parse(d) / 864e5, amount: 99 }));
+  assert.equal(recurring.streamOf(two, Date.parse('2026-04-01') / 864e5), null, 'two yearly charges are not enough');
+  const jump = ['2026-06-05', '2026-07-05', '2026-08-05'].map((d, i) => ({ day: Date.parse(d) / 864e5, amount: i === 2 ? 40 : 10 }));
+  assert.equal(recurring.streamOf(jump, Date.parse('2026-08-10') / 864e5), null, 'a charge four times the size is not the same bill');
+  // a skipped month inside a run is allowed; a one-off purchase after the last bill does not hide it
+  const skip = ['2026-03-05', '2026-04-05', '2026-06-05', '2026-07-05'].map(d => ({ day: Date.parse(d) / 864e5, amount: 10 }));
+  assert.equal(recurring.streamOf(skip, Date.parse('2026-07-10') / 864e5).count, 4);
+  const extra = [...skip, { day: Date.parse('2026-07-09') / 864e5, amount: 63 }];
+  assert.equal(recurring.streamOf(extra, Date.parse('2026-07-10') / 864e5).last_date, '2026-07-05');
+  // a one-off charge of about the bill's size, off its day, between two bills: passed over, the bill stays monthly
+  const stray = ['2026-03-05', '2026-04-05', '2026-04-20', '2026-05-05', '2026-06-05'].map(d => ({ day: Date.parse(d) / 864e5, amount: 10 }));
+  const m = recurring.streamOf(stray, Date.parse('2026-06-06') / 864e5);
+  assert.deepEqual([m.frequency, m.last_date, m.predicted_next_date, m.count], ['MONTHLY', '2026-06-05', '2026-07-05', 4]);
+  assert.equal(recurring.merchantKey('NETFLIX.COM 866-555-0100 CA'), recurring.merchantKey('Netflix.com #4821'));
+  assert.notEqual(recurring.merchantKey('BP #1234 SPRINGFIELD'), recurring.merchantKey('QT 55 SPRINGFIELD'), 'the leading short word is the merchant');
+  assert.equal(recurring.merchantKey('電気  料金'), '電気 料金', 'never an empty key');
+  assert.notEqual(recurring.merchantKey('電気'), recurring.merchantKey('ガス'));
+  assert.notEqual(recurring.merchantKey('Acme Gym'), recurring.merchantKey('Acme Gym Kids'));
+});
+
+// Value: protects=the readers; fails_when=money_recurring lists the wrong streams, new_recurring is silent or fires twice, recurring_price misses the price change, or budget pace counts a bill twice; why_new=the streams come from here now; seam=the real tools module, detect.runOne on the copied detectors, budgets.budgetList; no_claim=the Bulletin's wording (unchanged)
+test('the readers: money_recurring, new_recurring once, recurring_price on the change, budget pace counts the bill once', () => {
+  const { dir, db, cleanup } = setup();
+  try {
+    household(db);
+    recurring.refresh(db, AS_OF);
+    const money = createMoneyTools({ configDir: dir });
+    const answer = r => (typeof r === 'string' ? JSON.parse(r.slice(r.indexOf('\n') + 1)) : r);
+    const live = answer(money.call('money_recurring', {}));
+    assert.deepEqual(live.recurring.map(r => r.merchant).sort(), ['ACME GYM', 'ACME GYM KIDS CLUB', 'Northwind Domains', 'Spotlight Music 5678', 'Streamly'], 'outflows only; the paycheck and the ended one are not bills');
+    assert.deepEqual([live.active, live.ended], [5, 1]);
+    const streamly = live.recurring.find(r => r.merchant === 'Streamly');
+    assert.deepEqual([streamly.every, streamly.amount, streamly.last], ['monthly', 14.99, STREAMLY_LAST]);
+    assert.ok(answer(money.call('money_recurring', { include_ended: true })).recurring.some(r => r.merchant === 'FitBox' && r.ended));
+
+    const rule = name => detect.detectors().find(f => f.endsWith(`/${name}.sql`));
+    const alerts = kind => db.prepare('SELECT key, payload_json FROM alerts WHERE kind=? ORDER BY id').all(kind).map(r => ({ key: r.key, ...JSON.parse(r.payload_json) }));
+    // the first refresh is the switch-over: nothing reads as new
+    detect.runOne(db, rule('new_recurring'), AS_OF);
+    assert.deepEqual(alerts('new_recurring'), []);
+    // the price change, on the charge two days ago
+    detect.runOne(db, rule('recurring_price'), AS_OF);
+    const price = alerts('recurring_price');
+    assert.deepEqual(price.map(p => [p.merchant, p.old_amount, p.amount, p.date]), [['Streamly', 12.99, 14.99, STREAMLY_LAST]]);
+    // a new subscription: its third charge makes it a stream, and new_recurring says so once
+    for (const k of [-60, -30, -1]) txn(db, 'cc', days(k), 7.5, 'PIXEL CLOUD STORAGE', 'Pixel Cloud');
+    recurring.refresh(db, AS_OF);
+    for (let i = 0; i < 2; i++) { detect.runOne(db, rule('new_recurring'), AS_OF); recurring.refresh(db, AS_OF); }
+    const fresh = alerts('new_recurring');
+    assert.deepEqual(fresh.map(a => [a.merchant, a.amount, a.frequency]), [['Pixel Cloud', 7.5, 'MONTHLY']]);
+    assert.equal(fresh[0].key, `recurring:${byName(db)['Pixel Cloud'].stream_id}`);
+    // a cancelled subscription never reads as skipped
+    detect.runOne(db, rule('recurring_changed'), AS_OF);
+    assert.ok(!alerts('anomaly:recurring_changed').some(a => a.merchant === 'FitBox'));
+
+    // budget pace: the bill counts once and is never projected; the rest is
+    budgets.budgetSet(db, 'shows', 40, { categories: 'ENTERTAINMENT_TV_AND_MOVIES' });
+    txn(db, 'cc', STREAMLY_LAST, 6, 'MOVIE RENTAL', 'Reel Rentals', null, TV);
+    const b = budgets.budgetList(db, `${STREAMLY_LAST} 23:00:00`)[0];
+    assert.deepEqual([b.spent, b.recurring], [20.99, 14.99]);
+  } finally { cleanup(); }
+});
+
+// Value: protects=the switch from Plaid's streams; fails_when=a Plaid stream survives (shown twice), a carried stream announces itself again, or an "I cancelled it" rule is lost; why_new=new; seam=refresh on a store holding Plaid rows; no_claim=none
+test('Plaid\'s old streams are replaced: first_seen_at and suppressions carried to the local stream, the rest deleted', () => {
+  const { db, cleanup } = setup();
+  try {
+    household(db);
+    const ins = db.prepare('INSERT INTO recurring (stream_id, account_id, direction, merchant_entity_id, merchant_name, description, frequency, avg_amount, last_amount, first_date, last_date, predicted_next_date, status, is_active, first_seen_at) '
+      + "VALUES (?,?,?,?,?,?,'MONTHLY',?,?,?,?,?,'MATURE',1,?)");
+    ins.run('PlaidStreamA1', 'cc', 'outflow', null, 'Streamly', 'STREAMLY.TV', 12.99, 12.99, days(-200), days(-32), days(-2), '2025-01-01 09:00:00');
+    ins.run('PlaidStreamB2', 'cc', 'outflow', null, 'Lost Magazine', 'LOST MAG', 5, 5, days(-300), days(-100), days(-70), '2025-02-01 09:00:00');
+    db.prepare("INSERT INTO suppressions (kind, canonical, stream_id, created_at) VALUES ('anomaly:recurring_changed', 'Streamly', 'PlaidStreamA1', ?)").run(AS_OF);
+    const r = recurring.refresh(db, AS_OF);
+    assert.deepEqual([r.plaid_replaced, r.carried], [2, 1]);
+    assert.equal(db.prepare("SELECT count(*) n FROM recurring WHERE stream_id NOT LIKE 'sq:%'").get().n, 0);
+    const s = byName(db);
+    assert.equal(s.Streamly.first_seen_at, '2025-01-01 09:00:00', 'the oldest first_seen_at');
+    assert.equal(db.prepare('SELECT stream_id FROM suppressions').get().stream_id, s.Streamly.stream_id);
+    assert.equal(s['ACME GYM'].first_seen_at, `${s['ACME GYM'].first_date} 00:00:00`, 'a stream Plaid never had counts as seen since its first charge');
+    assert.equal(db.prepare("SELECT count(*) n FROM recurring WHERE merchant_name='Streamly'").get().n, 1, 'shown once');
+    // a merchant alias added later changes the stream's id: the new one keeps first_seen_at and the "I cancelled it"
+    const gym = s['ACME GYM'];
+    db.prepare("INSERT INTO suppressions (kind, canonical, stream_id, created_at) VALUES ('anomaly:recurring_changed', 'ACME GYM', ?, ?)").run(gym.stream_id, AS_OF);
+    db.prepare("INSERT INTO merchant_alias (name, canonical, created_at) VALUES ('ACME GYM', 'Acme Fitness', ?)").run(`${days(-1)} 00:00:00`);
+    assert.equal(recurring.refresh(db, AS_OF).carried, 1);
+    const moved = db.prepare("SELECT * FROM recurring WHERE description='ACME GYM'").get();
+    assert.notEqual(moved.stream_id, gym.stream_id);
+    assert.equal(moved.first_seen_at, gym.first_seen_at);
+    assert.deepEqual(Object.values(db.prepare("SELECT stream_id, canonical FROM suppressions WHERE kind='anomaly:recurring_changed' AND canonical<>'Streamly'").get()), [moved.stream_id, 'ACME GYM']);
+    // a Plaid stream's suppression naming its merchant follows the heir's merchant
+    db.exec("DELETE FROM recurring WHERE merchant_name='Streamly'");
+    db.prepare("INSERT INTO recurring (stream_id, account_id, direction, merchant_name, description, frequency, first_seen_at, status) VALUES ('PlaidStreamC3','cc','outflow','STREAMLY INC','STREAMLY.TV','MONTHLY','2025-01-01 09:00:00','MATURE')").run();
+    db.prepare("INSERT INTO suppressions (kind, canonical, stream_id, created_at) VALUES ('anomaly:recurring_changed', 'STREAMLY INC', 'PlaidStreamC3', ?)").run(AS_OF);
+    recurring.refresh(db, AS_OF);
+    const heir = byName(db).Streamly;
+    assert.deepEqual(Object.values(db.prepare("SELECT stream_id, canonical FROM suppressions WHERE id=(SELECT max(id) FROM suppressions)").get()), [heir.stream_id, 'Streamly']);
+    // refreshIfStale: nothing to do now; a Plaid row coming back (an old backup) or a day passing runs it again
+    assert.equal(recurring.refreshIfStale(db, AS_OF), null);
+    assert.notEqual(recurring.refreshIfStale(db, `${days(2)} 12:00:00`), null);
+  } finally { cleanup(); }
+});
+
+// Value: protects=running after every count and after a file import, for banks by file too; fails_when=the cycle or an import leaves the table stale; why_new=new; seam=timer.cycle with no Plaid bank, imports.commitImport; no_claim=the startup run (createMoneyTimer.ensure, same refreshIfStale)
+test('the count and a file import both work the streams out, for a bank by file too', async () => {
+  const { dir, db, cleanup } = setup();
+  try {
+    db.exec("PRAGMA foreign_keys=OFF; DELETE FROM accounts; DELETE FROM items; PRAGMA foreign_keys=ON");
+    db.exec("INSERT INTO items (item_id, institution, owner, source, created_at) VALUES ('import:harbor', 'Harbor Bank', 'sam', 'manual', '2024-01-01 00:00:00')");
+    db.exec("INSERT INTO accounts (account_id, item_id, name, type, subtype, mask, owner) VALUES ('fchk','import:harbor','Harbor Checking','depository','checking','3333','sam')");
+    for (let k = 4; k >= 0; k--) txn(db, 'fchk', iso(months(-k, new Date(`${days(-4)}T00:00:00Z`))), 55, 'CITY WATER UTILITY');
+    const res = await timer.cycle(db, { configDir: dir, plaid: { env: 'sandbox', post: () => { throw new Error('no Plaid call'); } } });
+    assert.equal(res.error, null);
+    assert.deepEqual(streams(db).map(s => [s.description, s.frequency]), [['CITY WATER UTILITY', 'MONTHLY']]);
+
+    const csv = ['Date,Description,Amount', ...[3, 2, 1].map(k => `${iso(months(-k, new Date(`${days(-8)}T00:00:00Z`)))},HILLTOP INTERNET,-60.00`)].join('\n');
+    const s = imports.commitImport(db, 'import:harbor', 'fchk', imports.parse(csv), { name: 'harbor.csv', sha256: 'x', format: 'csv' });
+    assert.equal(s.added, 3);
+    assert.deepEqual(streams(db).map(x => x.description).sort(), ['CITY WATER UTILITY', 'HILLTOP INTERNET']);
+  } finally { cleanup(); }
+});

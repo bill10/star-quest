@@ -1,0 +1,188 @@
+{
+ "made_by": "Finnamon 0.58.0.1 (61b4cd7) imports.add_account, parse, apply",
+ "files": [
+  {
+   "file": "coral-checking.csv",
+   "account": {
+    "account_id": "manual:coral-bank:coral-everyday",
+    "item_id": "manual:coral-bank",
+    "name": "Coral Everyday",
+    "institution": "Coral Bank",
+    "type": "depository",
+    "subtype": "checking",
+    "owner": "me"
+   },
+   "flip": false,
+   "columns": {
+    "date": "Posting Date",
+    "name": "Details",
+    "debit": "Paid Out",
+    "credit": "Paid In",
+    "balance": "Balance"
+   },
+   "skipped": 1,
+   "summary": {
+    "rows": 10,
+    "added": 10,
+    "already": 0,
+    "skipped": 1,
+    "from": "2026-10-19",
+    "to": "2026-10-25",
+    "money_out": 384.65,
+    "money_in": 2329.99,
+    "balance": 5445.34
+   },
+   "balance": [
+    5445.34,
+    5445.34
+   ],
+   "transactions": [
+    {
+     "transaction_id": "import:049b7507a9e53fb26c3b",
+     "date": "2026-10-23",
+     "amount": 0.0,
+     "name": "FEE REVERSAL",
+     "pfc_primary": null,
+     "raw_json": "[\"10/23/2026\", \"FEE REVERSAL\", \"0.00\", \"\", \"5,453.84\"]"
+    },
+    {
+     "transaction_id": "import:06c1660e2463df2420f9",
+     "date": "2026-10-19",
+     "amount": 4.6,
+     "name": "TIDEPOOL COFFEE",
+     "pfc_primary": null,
+     "raw_json": "[\"10/19/2026\", \"TIDEPOOL COFFEE\", \"4.60\", \"\", \"3,436.60\"]"
+    },
+    {
+     "transaction_id": "import:39423f8ca0e12ed1f2ee",
+     "date": "2026-10-20",
+     "amount": 300.0,
+     "name": "CORAL XFER, REF 88213",
+     "pfc_primary": null,
+     "raw_json": "[\"10/20/2026\", \"CORAL XFER, REF 88213\", \"300.00\", \"\", \"3,136.60\"]"
+    },
+    {
+     "transaction_id": "import:497fca46017a01e00330",
+     "date": "2026-10-19",
+     "amount": 4.6,
+     "name": "TIDEPOOL COFFEE",
+     "pfc_primary": null,
+     "raw_json": "[\"10/19/2026\", \"TIDEPOOL COFFEE\", \"4.60\", \"\", \"3,441.20\"]"
+    },
+    {
+     "transaction_id": "import:6164e6fa41b51f9c66e8",
+     "date": "2026-10-22",
+     "amount": 12.75,
+     "name": "Café Lumière Downtown",
+     "pfc_primary": null,
+     "raw_json": "[\"10/22/2026\", \"Caf\\u00e9 Lumi\\u00e8re   Downtown\", \"12.75\", \"\", \"5,433.85\"]"
+    },
+    {
+     "transaction_id": "import:74e539dbe28c27d76716",
+     "date": "2026-10-24",
+     "amount": 8.5,
+     "name": "PAPERLEAF \"BOOKS\"",
+     "pfc_primary": null,
+     "raw_json": "[\"10/24/2026\", \"PAPERLEAF \\\"BOOKS\\\"\", \"(8.50)\", \"\", \"5,445.34\"]"
+    },
+    {
+     "transaction_id": "import:9410d522feb262d96630",
+     "date": "2026-10-21",
+     "amount": -2310.0,
+     "name": "PAYROLL NORTHWIND",
+     "pfc_primary": null,
+     "raw_json": "[\"10/21/2026\", \"PAYROLL NORTHWIND\", \"\", \"2,310.00\", \"5,446.60\"]"
+    },
+    {
+     "transaction_id": "import:9e1d10fb596afc554479",
+     "date": "2026-10-19",
+     "amount": 54.2,
+     "name": "HARBOURSIDE MKT 0412",
+     "pfc_primary": null,
+     "raw_json": "[\"10/19/2026\", \"HARBOURSIDE MKT 0412\", \"54.20\", \"\", \"3,445.80\"]"
+    },
+    {
+     "transaction_id": "import:9e619d67f8545c46ea5e",
+     "date": "2026-10-23",
+     "amount": -19.99,
+     "name": "REFUND PARCELHUB",
+     "pfc_primary": null,
+     "raw_json": "[\"10/23/2026\", \"REFUND PARCELHUB\", \"\", \"19.99\", \"5,453.84\"]"
+    },
+    {
+     "transaction_id": "import:be902f46f041af74af04",
+     "date": "2026-10-25",
+     "amount": 0.0,
+     "name": "HARBOURSIDE MKT 0412",
+     "pfc_primary": null,
+     "raw_json": "[\"10/25/2026\", \"HARBOURSIDE MKT 0412\", \"0.10\", \"0.10\", \"5,445.34\"]"
+    }
+   ]
+  },
+  {
+   "file": "coral-card.csv",
+   "account": {
+    "account_id": "manual:coral-bank:coral-card",
+    "item_id": "manual:coral-bank",
+    "name": "Coral Card",
+    "institution": "Coral Bank",
+    "type": "credit",
+    "subtype": "credit card",
+    "owner": "me"
+   },
+   "flip": true,
+   "columns": {
+    "date": "Date",
+    "name": "Description",
+    "amount": "Amount"
+   },
+   "skipped": 0,
+   "summary": {
+    "rows": 4,
+    "added": 4,
+    "already": 0,
+    "skipped": 0,
+    "from": "2026-10-30",
+    "to": "2026-11-02",
+    "money_out": 500.0,
+    "money_in": 357.49,
+    "balance": null
+   },
+   "balance": null,
+   "transactions": [
+    {
+     "transaction_id": "import:17e2bfbc1edb2c14eb0e",
+     "date": "2026-10-30",
+     "amount": -171.0,
+     "name": "LINEN & CO",
+     "pfc_primary": null,
+     "raw_json": "[\"10/30/2026\", \"LINEN & CO\", \"-171.00\"]"
+    },
+    {
+     "transaction_id": "import:5d9b1da76f13abeee8b6",
+     "date": "2026-11-01",
+     "amount": 500.0,
+     "name": "AUTOPAY THANK YOU",
+     "pfc_primary": null,
+     "raw_json": "[\"11/01/2026\", \"AUTOPAY THANK YOU\", \"500.00\"]"
+    },
+    {
+     "transaction_id": "import:6c914d6e81870ddfa529",
+     "date": "2026-11-02",
+     "amount": -15.49,
+     "name": "STREAMLY SUBSCRIPTION",
+     "pfc_primary": null,
+     "raw_json": "[\"11/02/2026\", \"STREAMLY SUBSCRIPTION\", \"-15.49\"]"
+    },
+    {
+     "transaction_id": "import:d90059329493d1a15b54",
+     "date": "2026-11-01",
+     "amount": -171.0,
+     "name": "LINEN & CO",
+     "pfc_primary": null,
+     "raw_json": "[\"11/01/2026\", \"LINEN & CO\", \"-171.00\"]"
+    }
+   ]
+  }
+ ]
+}

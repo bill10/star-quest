@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1206" role="img" aria-label="Vega, the ship&#8217;s AI, as a hologram: a translucent bust drawn in lines of light and scanlines, with glowing eyes and a smile, projected from a small emitter">
+<title>Vega (AI option 1: hologram)</title>
+<!-- Vega, non-human option 1 of 3 for the Space theme: the hologram. Original illustration for Star Quest, on billion.svg's
+     canvas and framing. Poses are picked with a fragment, as billion.svg: #work (thinking), #talk, #listen (default: idle).
+     Accent hook: every pixel of light is a white shape in a <mask> over a full-canvas plate, <use href="#coat" fill="#c4ccd6"/>
+     (body, beam) or <use href="#hair" fill="#c4ccd6"/> (head). Those are the exact strings server/theme.js recolours, so the
+     whole hologram takes the accent; only the emitter's metal and the white sparks in the eyes stay fixed. -->
+<style>
+  .talk-only, .work-only, .listen-only { display: none; }
+  #talk:target ~ .fig .talk-only, #work:target ~ .fig .work-only, #listen:target ~ .fig .listen-only { display: inline; }
+  #talk:target ~ .fig .smile, #work:target ~ .fig .smile { display: none; }
+  #work:target ~ .fig .head { transform: rotate(-4deg) translate(-6px, 10px); }
+  #work:target ~ .fig .look { transform: translate(-12px, -14px) scaleY(.62); }
+  #work:target ~ .fig .brow-l { transform: translateY(-4px); }
+  #work:target ~ .fig .brow-r { transform: translateY(-16px) rotate(-6deg); }
+  #listen:target ~ .fig .head { transform: rotate(5deg) translate(4px, 6px); }
+  #listen:target ~ .fig .look { transform: scale(1.1); }
+  #listen:target ~ .fig .brows { transform: translateY(-10px); }
+  .head { transform-origin: 450px 520px; transition: transform .4s; }
+  .look, .brows, .brow-l, .brow-r { transition: transform .3s; }
+  .look { transform-origin: 450px 330px; }
+  .brow-r { transform-origin: 496px 278px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .upper { animation: hover 5.2s ease-in-out infinite; }
+    .head-wrap { animation: nod 5.2s -.6s ease-in-out infinite; transform-origin: 450px 520px; }
+    .eyes { animation: blink 6.3s linear infinite; transform-origin: 450px 330px; }
+    .jaw-a { animation: jaw .42s steps(1) infinite; }
+    .jaw-b { animation: jaw .42s -.21s steps(1) infinite; }
+    .glitch { animation: glitch 3.7s steps(1) infinite; }
+    .scan { animation: scan 2.4s linear infinite; }
+    .dot { animation: dot 1.2s ease-in-out infinite; }
+    .dot:nth-child(2) { animation-delay: .2s; } .dot:nth-child(3) { animation-delay: .4s; }
+    .wave { animation: wave 1.6s ease-out infinite; }
+    .wave:nth-child(2) { animation-delay: .25s; } .wave:nth-child(3) { animation-delay: .5s; }
+    .mote { animation: mote 3s ease-in-out infinite; }
+    .mote:nth-child(2n) { animation-delay: -1.4s; } .mote:nth-child(3n) { animation-delay: -2.2s; }
+  }
+  @keyframes hover { 50% { transform: translateY(-8px); } }
+  @keyframes nod { 50% { transform: rotate(.9deg) translateY(2px); } }
+  @keyframes blink { 0%, 95.5%, 100% { transform: scaleY(1); } 97.2% { transform: scaleY(.06); } }
+  @keyframes jaw { 0% { opacity: 1; } 50% { opacity: 0; } }
+  @keyframes glitch { 0%, 100% { transform: none; opacity: 0; } 62% { transform: translateX(-18px); opacity: 1; } 64% { transform: translateX(10px); opacity: .7; } 66% { opacity: 0; } }
+  @keyframes scan { from { transform: translateY(-40px); } to { transform: translateY(380px); } }
+  @keyframes dot { 50% { opacity: .25; } }
+  @keyframes wave { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes mote { 50% { transform: translateY(-14px); opacity: .3; } }
+</style>
+<defs>
+  <!-- the light plates the masks cut the hologram out of: never drawn bare -->
+  <rect id="coat" x="-100" y="-100" width="1100" height="1406"/>
+  <rect id="hair" x="-100" y="-100" width="1100" height="1406"/>
+  <path id="torso" d="M412 516L410 556C360 572 262 590 212 614C162 640 142 700 130 780C110 900 98 1060 94 1206H806C802 1060 790 900 770 780C758 700 738 640 688 614C638 590 540 572 490 556L488 516Z"/>
+  <path id="skull" d="M450 150C536 150 588 214 588 306C588 382 556 440 512 474C490 490 470 496 450 496C430 496 410 490 388 474C344 440 312 382 312 306C312 214 364 150 450 150Z"/>
+  <path id="bob" d="M302 336C288 230 342 128 452 124C566 120 622 210 606 330C598 296 586 266 566 246C516 266 436 264 378 236C352 262 334 300 322 362C310 360 304 350 302 336Z"/>
+  <pattern id="lines" width="12" height="9" patternUnits="userSpaceOnUse"><rect width="12" height="3" fill="#fff"/></pattern>
+  <linearGradient id="fade" x1="0" y1="700" x2="0" y2="1060" gradientUnits="userSpaceOnUse"><stop offset="0" stop-opacity="0"/><stop offset="1"/></linearGradient>
+  <linearGradient id="beam-g" x1="0" y1="1150" x2="0" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <filter id="bloom" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+
+<g id="idle"/><g id="talk"/><g id="work"/><g id="listen"/>
+
+<g class="fig">
+<!-- emitter and its beam, below the bust -->
+<g>
+  <mask id="m-beam" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="1206">
+    <path d="M350 1146L550 1146L720 660L180 660Z" fill="url(#beam-g)"/>
+    <ellipse cx="450" cy="1146" rx="132" ry="22" fill="none" stroke="#fff" stroke-width="7"/>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-beam)"><use href="#coat" fill="#c4ccd6"/></g></g>
+  <path d="M300 1150C300 1132 372 1118 450 1118C528 1118 600 1132 600 1150V1206H300Z" fill="#232a3a"/>
+  <path d="M300 1150C300 1170 372 1182 450 1182C528 1182 600 1170 600 1150V1206H300Z" fill="#151a26"/>
+  <path d="M340 1194H560" stroke="#2f374a" stroke-width="5"/>
+</g>
+
+<g class="upper">
+  <mask id="m-body" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <use href="#torso" fill="#fff" fill-opacity=".13"/>
+    <use href="#torso" fill="url(#lines)" opacity=".26"/>
+    <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#torso" stroke-width="6"/>
+      <!-- collar, seams and chest contours -->
+      <path d="M364 560C388 622 418 662 450 684C482 662 512 622 536 560" stroke-width="5"/>
+      <path d="M392 580C410 618 428 640 450 654C472 640 490 618 508 580" stroke-width="3" stroke-opacity=".6"/>
+      <path d="M212 614C252 662 272 724 278 810M688 614C648 662 628 724 622 810" stroke-width="3.5" stroke-opacity=".6"/>
+      <path d="M290 770C370 800 530 800 610 770M276 860C366 892 534 892 624 860" stroke-width="3" stroke-opacity=".4"/>
+      <path d="M450 684V1120" stroke-width="3" stroke-opacity=".45"/>
+    </g>
+    <!-- insignia: a four-point star -->
+    <path d="M598 676L606 700L630 708L606 716L598 740L590 716L566 708L590 700Z" fill="#fff"/>
+    <!-- data motes -->
+    <g fill="#fff">
+      <rect class="mote" x="168" y="560" width="10" height="10" opacity=".7"/>
+      <rect class="mote" x="736" y="520" width="8" height="8" opacity=".6"/>
+      <rect class="mote" x="120" y="690" width="7" height="7" opacity=".5"/>
+      <rect class="mote" x="780" y="660" width="11" height="11" opacity=".55"/>
+      <rect class="mote" x="250" y="500" width="6" height="6" opacity=".5"/>
+      <rect class="mote" x="670" y="470" width="7" height="7" opacity=".45"/>
+    </g>
+    <!-- the projection thins out toward the emitter -->
+    <rect x="-100" y="680" width="1100" height="600" fill="url(#fade)"/>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-body)"><use href="#coat" fill="#c4ccd6"/></g></g>
+</g>
+
+<g class="head-wrap"><g class="head">
+  <mask id="m-head" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <!-- neck -->
+    <path d="M412 470L410 560H490L488 470Z" fill="#fff" fill-opacity=".1"/>
+    <path d="M414 476L411 556M486 476L489 556" stroke="#fff" stroke-width="4" stroke-opacity=".8"/>
+    <!-- head: a thin fill, scanlines, a bright outline -->
+    <use href="#skull" fill="#fff" fill-opacity=".14"/>
+    <use href="#skull" fill="url(#lines)" opacity=".24"/>
+    <use href="#skull" fill="none" stroke="#fff" stroke-width="6"/>
+    <!-- a sweep of scan, down the face -->
+    <g class="scan"><rect x="300" y="160" width="300" height="10" fill="#fff" opacity=".22"/></g>
+    <!-- ears -->
+    <path d="M314 300C296 300 292 336 300 356C306 370 316 374 322 370M586 300C604 300 608 336 600 356C594 370 584 374 578 370" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    <!-- bob of light, drawn in strands -->
+    <use href="#bob" fill="#fff" fill-opacity=".2"/>
+    <use href="#bob" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+    <g fill="none" stroke="#fff" stroke-width="3" stroke-opacity=".6" stroke-linecap="round">
+      <path d="M330 300C330 226 376 166 446 154"/>
+      <path d="M364 226C384 186 426 162 476 158C536 156 580 196 594 262"/>
+      <path d="M396 240C440 206 504 196 560 226"/>
+    </g>
+    <!-- a circuit trace at the temple -->
+    <g fill="none" stroke="#fff" stroke-width="3" stroke-opacity=".7" stroke-linecap="round"><path d="M326 360L344 382H366L378 396"/><path d="M334 334H352L362 346"/></g>
+    <g fill="#fff"><circle cx="382" cy="400" r="5"/><circle cx="366" cy="350" r="4"/></g>
+    <!-- nose -->
+    <path d="M450 350L444 384L456 388" fill="none" stroke="#fff" stroke-width="4" stroke-opacity=".55" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- brows -->
+    <g class="brows" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round">
+      <path class="brow-l" d="M378 284C392 274 412 272 428 278"/>
+      <path class="brow-r" d="M472 278C488 272 508 274 522 284"/>
+    </g>
+    <!-- eyes -->
+    <g class="look"><g class="eyes" fill="#fff">
+      <ellipse cx="404" cy="330" rx="23" ry="31"/>
+      <ellipse cx="496" cy="330" rx="23" ry="31"/>
+    </g></g>
+    <!-- mouth -->
+    <path class="smile" d="M412 412C436 434 466 434 490 412" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+    <g class="talk-only" fill="#fff">
+      <path class="jaw-a" d="M410 406C436 414 466 414 492 406C488 446 470 458 450 458C430 458 414 446 410 406Z"/>
+      <path class="jaw-b" d="M416 410C440 416 462 416 486 410C482 430 468 438 450 438C434 438 420 430 416 410Z"/>
+    </g>
+    <path class="work-only" d="M432 424C450 422 466 418 484 408" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+    <!-- thinking: three dots rising off the head -->
+    <g class="work-only" fill="#fff"><circle class="dot" cx="610" cy="196" r="9"/><circle class="dot" cx="642" cy="166" r="12"/><circle class="dot" cx="680" cy="132" r="15"/></g>
+    <!-- listening: sound coming in at the ear -->
+    <g class="listen-only" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round">
+      <path class="wave" d="M622 306C634 326 634 350 622 370"/>
+      <path class="wave" d="M646 290C664 318 664 358 646 386"/>
+      <path class="wave" d="M670 274C694 312 694 364 670 402"/>
+    </g>
+    <!-- glitch: a slice of the head slips sideways now and then -->
+    <g class="glitch" fill="#fff"><rect x="520" y="236" width="112" height="6" opacity=".7"/><rect x="560" y="248" width="60" height="3" opacity=".5"/></g>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-head)"><use href="#hair" fill="#c4ccd6"/></g></g>
+  <!-- the hot white sparks in the eyes: fixed, so they read on any accent -->
+  <g class="look"><g class="eyes" fill="#fff">
+    <ellipse cx="410" cy="320" rx="8" ry="10"/><ellipse cx="502" cy="320" rx="8" ry="10"/>
+  </g></g>
+</g></g>
+</g>
+</svg>

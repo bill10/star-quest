@@ -1,0 +1,196 @@
+// The look of every room, one for every device, so both choices live in config.json beside the other settings the server keeps.
+// A theme is data, not code (docs/themes.md): a folder with a theme.json naming its background, its veil (the vignette's
+// tint), its character (one file per pose, still or moving, with alt text and where it stands in each layout), its own
+// accent and, optionally, a thumbnail. Two ship with the app in themes/ (Space, the default, and Library); the user's own
+// live in <config dir>/themes/<id>/. Both are read again on every request, so a folder added, or a file in one replaced,
+// shows on the next page load with no restart. A folder whose theme.json is broken, or names a file that isn't there, is
+// skipped with a message (Settings shows it, the log says it once) and never breaks a page.
+// Accent (Settings → Accent): the one glowing colour of the UI, any colour (public/accent.js derives its tokens). config.json
+// holds a preset's name ("grey"), a hex ("#3fa7d6"), or nothing, which is the theme's own accent.
+// GET /theme.js hands every page its theme and accent before it paints (public/theme-boot.js applies them), and
+// theme-state / accent-state on the socket change them live.
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'fs';
+import { dirname, extname, join, sep } from 'path';
+import { fileURLToPath } from 'url';
+import { editConfig, readConfig } from './remote.js';
+import { accentValue, DEFAULT_ACCENT, hexOf, PRESETS, tokensOf } from '../public/accent.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+export const BUILTIN_DIR = join(root, 'themes');
+export const BUILTIN = ['space', 'library']; // Settings' order: the built-ins first, then the user's by name
+export const DEFAULT_THEME = 'space';
+export const userThemesDir = configDir => join(configDir, 'themes');
+export const POSES = ['idle', 'talk', 'work', 'listen'];
+// A still raster character can breathe: "portrait" is mock.css's gentle motion on its still, non-SVG poses (breathing at
+// idle, a bob while talking, a soft pulse while working), off under prefers-reduced-motion. "none", the default, is still
+export const MOTIONS = ['portrait', 'none'];
+// layout → the fields it takes, and the CSS variables (mock.css) they set. aside's x, and voice's, belong to the layout
+// (where the paper leaves room); a phone's Voice is its phone placement, 1.2× as tall
+export const LAYOUTS = {
+  desktop: { height: '--t-desk-h', x: '--t-desk-x', y: '--t-desk-y' },
+  aside: { height: '--t-aside-h', y: '--t-aside-y' },
+  phone: { height: '--t-phone-h', x: '--t-phone-x', y: '--t-phone-y' },
+  voice: { height: '--t-voice-h', y: '--t-voice-y' },
+};
+const IMAGE = { '.svg': 'image/svg+xml', '.png': 'image/png', '.apng': 'image/apng', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif' };
+const VIDEO = { '.webm': 'video/webm', '.mp4': 'video/mp4' };
+export const typeOf = file => IMAGE[extname(file).toLowerCase()] ?? VIDEO[extname(file).toLowerCase()] ?? null;
+const ID = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+const LENGTH = /^-?\d{1,4}(\.\d{1,3})?(svh|vh|dvh|lvh|vw|rem|em|px|%)$/;
+const FILE = /^[\w][\w .()-]*(\/[\w][\w .()-]*)*$/; // a path inside the folder: no dot files, no .., no absolute path
+
+const str = (v, max) => typeof v === 'string' && v.trim() && v.length <= max;
+
+// A file a manifest names, checked: { rel, abs, type, mtime } or throws why not. kinds: the extensions it may have
+function fileIn(dir, rel, what, kinds) {
+  if (typeof rel !== 'string' || !FILE.test(rel) || rel.split('/').includes('..')) throw new Error(`${what}: ${JSON.stringify(String(rel)).slice(0, 60)} is not a file name in the theme's folder`);
+  const ext = extname(rel).toLowerCase();
+  if (!kinds[ext]) throw new Error(`${what}: ${rel} is a ${ext || 'file with no extension'}; it can be ${Object.keys(kinds).join(' ')}`);
+  const abs = join(dir, rel);
+  let st, real;
+  try { st = statSync(abs); real = realpathSync(abs); } catch { throw new Error(`${what}: ${rel} is not in the folder`); }
+  if (!st.isFile()) throw new Error(`${what}: ${rel} is not a file`);
+  if (!real.startsWith(realpathSync(dir) + sep)) throw new Error(`${what}: ${rel} points outside the theme's folder`);
+  return { rel, abs, type: kinds[ext], mtime: Math.floor(st.mtimeMs) };
+}
+
+const veilOf = hex => hexOf(hex).match(/[0-9a-f]{2}/g).map(h => parseInt(h, 16)).join(' ');
+
+// One theme folder: { theme } or { error }. theme: what the pages get (no paths on disk) plus files, the served ones
+export function readTheme(dir, id, builtin = false) {
+  let m;
+  try { m = JSON.parse(readFileSync(join(dir, 'theme.json'), 'utf8')); } catch (err) {
+    return { error: err.code === 'ENOENT' ? 'it has no theme.json' : `its theme.json is not valid JSON (${err.message.slice(0, 80)})` };
+  }
+  try {
+    if (!m || typeof m !== 'object' || Array.isArray(m)) throw new Error('theme.json is not a JSON object');
+    if (!str(m.name, 40)) throw new Error('name: a display name is needed (up to 40 characters)');
+    if (m.description != null && !str(m.description, 120)) throw new Error('description: a line of up to 120 characters');
+    const files = new Map();
+    const url = f => { files.set(f.rel, f); return `/themes/${id}/${f.rel.split('/').map(encodeURIComponent).join('/')}?v=${f.mtime}`; };
+    const bg = typeof m.background === 'string' ? { file: m.background } : m.background;
+    if (!bg || typeof bg !== 'object') throw new Error('background: the file of the room\'s art is needed');
+    const bgFile = fileIn(dir, bg.file, 'background', IMAGE);
+    if (bg.veil != null && !hexOf(bg.veil)) throw new Error('background.veil: a colour as a hex, like "#14110e"');
+    if (bg.menuVeil != null && !(typeof bg.menuVeil === 'number' && bg.menuVeil >= 0 && bg.menuVeil <= 1)) throw new Error('background.menuVeil: a number from 0 to 1');
+    if (m.accent != null && !accentValue(m.accent)) throw new Error(`accent: a colour as a hex, like "#4fc3ff", or one of ${Object.keys(PRESETS).join(', ')}`);
+    const thumb = m.thumbnail == null ? null : fileIn(dir, m.thumbnail, 'thumbnail', IMAGE);
+    const ch = m.character;
+    if (!ch || typeof ch !== 'object' || !ch.poses || typeof ch.poses !== 'object') throw new Error('character.poses: at least the idle pose is needed');
+    if (ch.alt != null && !str(ch.alt, 400)) throw new Error('character.alt: a sentence describing the character (up to 400 characters)');
+    for (const k of Object.keys(ch.poses)) if (!POSES.includes(k)) throw new Error(`character.poses: ${k} is not a pose; they are ${POSES.join(', ')}`);
+    if (ch.poses.idle == null) throw new Error('character.poses.idle: the idle pose is needed, the others fall back to it');
+    if (ch.motion != null && !MOTIONS.includes(ch.motion)) throw new Error(`character.motion: ${JSON.stringify(String(ch.motion)).slice(0, 40)} is not a motion; it is ${MOTIONS.join(' or ')}`);
+    const poses = {};
+    for (const pose of POSES) {
+      const v = ch.poses[pose] ?? ch.poses.idle;
+      const [rel, frag = ''] = typeof v === 'string' ? v.split('#') : [v];
+      if (frag && !/^[\w-]{1,40}$/.test(frag)) throw new Error(`character.poses.${pose}: #${frag} is not a fragment`);
+      const f = fileIn(dir, rel, `character.poses.${pose}`, { ...IMAGE, ...VIDEO });
+      f.pose = true; // an SVG pose takes the accent in its rim light (characterSvg)
+      poses[pose] = { src: url(f), frag: frag ? `#${frag}` : '', video: !!VIDEO[extname(rel).toLowerCase()], svg: f.type === 'image/svg+xml' };
+    }
+    const vars = {};
+    const place = ch.placement ?? {};
+    if (typeof place !== 'object' || Array.isArray(place)) throw new Error('character.placement: an object of layouts');
+    for (const [layout, at] of Object.entries(place)) {
+      const fields = LAYOUTS[layout];
+      if (!fields) throw new Error(`character.placement: ${layout} is not a layout; they are ${Object.keys(LAYOUTS).join(', ')}`);
+      if (!at || typeof at !== 'object') throw new Error(`character.placement.${layout}: an object of ${Object.keys(fields).join(', ')}`);
+      for (const [k, v] of Object.entries(at)) {
+        if (!fields[k]) throw new Error(`character.placement.${layout}: ${k} is not set here; it takes ${Object.keys(fields).join(', ')}`);
+        if (typeof v !== 'string' || !LENGTH.test(v)) throw new Error(`character.placement.${layout}.${k}: a CSS length, like "112svh", "50%" or "2.5rem"`);
+        vars[fields[k]] = v;
+      }
+    }
+    const theme = {
+      id, builtin, name: m.name.trim(), description: m.description?.trim() ?? '',
+      background: url(bgFile), veil: veilOf(bg.veil ?? '#14110e'), menuVeil: bg.menuVeil ?? 0,
+      accent: accentValue(m.accent) ?? DEFAULT_ACCENT, thumbnail: thumb && url(thumb),
+      alt: ch.alt?.trim() || 'Vega', poses, vars, motion: ch.motion ?? 'none',
+    };
+    Object.defineProperty(theme, 'files', { value: files }); // not sent to the pages
+    return { theme };
+  } catch (err) { return { error: err.message }; }
+}
+
+// Every theme there is, read now: { themes: [theme], skipped: [{ id, where, error }] }
+const told = new Set();
+export function listThemes(configDir) {
+  const themes = [], skipped = [];
+  const take = (dir, id, builtin) => {
+    const r = readTheme(dir, id, builtin);
+    if (r.theme) return themes.push(r.theme);
+    skipped.push({ id, where: builtin ? 'built in' : 'your themes folder', error: r.error });
+    const line = `Theme ${id} (${dir}) skipped: ${r.error}`;
+    if (!told.has(line)) { told.add(line); console.warn(line); }
+  };
+  for (const id of BUILTIN) take(join(BUILTIN_DIR, id), id, true);
+  const mine = userThemesDir(configDir);
+  let names = [];
+  try { names = readdirSync(mine, { withFileTypes: true }).filter(d => d.isDirectory() || d.isSymbolicLink()).map(d => d.name).filter(n => !n.startsWith('.')).sort(); } catch {}
+  for (const id of names) {
+    if (!ID.test(id)) { skipped.push({ id, where: 'your themes folder', error: 'its folder name can only have lower-case letters, digits, - and _ (up to 40)' }); continue; }
+    if (BUILTIN.includes(id)) { skipped.push({ id, where: 'your themes folder', error: `a built-in theme is already called ${id}; rename the folder` }); continue; }
+    take(join(mine, id), id, false);
+  }
+  return { themes, skipped };
+}
+
+// The theme config.json names, if there is one by that name; else Space (and if even Space is broken, the first that works)
+export function currentTheme(configDir, list = listThemes(configDir).themes) {
+  const id = readConfig(configDir).theme;
+  return list.find(t => t.id === id) ?? list.find(t => t.id === DEFAULT_THEME) ?? list[0] ?? null;
+}
+
+// { theme } or { error }: a name with no theme is refused, and so is a config.json that isn't an object (never overwritten)
+export function saveTheme(configDir, id) {
+  const { themes } = listThemes(configDir);
+  if (typeof id !== 'string' || !themes.some(t => t.id === id)) return { error: `There is no theme called ${JSON.stringify(String(id)).slice(0, 40)}: ${themes.map(t => t.name).join(', ')}.` };
+  try { editConfig(configDir, c => { c.theme = id; }); } catch (err) { return { error: err.message }; }
+  return { theme: id };
+}
+
+// The accent in use: { value, tokens }. value: config.json's (a preset's name or a hex), or null for the theme's own.
+// An old config.json's name ("blue") is a preset still; anything unreadable is the theme's
+export function accentOf(cfg, theme) {
+  const value = accentValue(cfg?.accent);
+  return { value, tokens: tokensOf(value ?? theme?.accent ?? DEFAULT_ACCENT) };
+}
+export const readAccent = (configDir, theme = currentTheme(configDir)) => accentOf(readConfig(configDir), theme);
+
+// { accent } or { error }, as saveTheme. A preset is stored by its name, a colour as #rrggbb, and null ('theme') takes
+// the key out, so the theme's own accent shows
+export function saveAccent(configDir, accent) {
+  const own = accent == null || accent === 'theme';
+  const value = own ? null : accentValue(accent);
+  if (!own && !value) return { error: `${JSON.stringify(String(accent)).slice(0, 40)} is not a colour: a hex like #4fc3ff, or ${Object.values(PRESETS).map(a => a.name).join(', ')}.` };
+  try { editConfig(configDir, c => { if (own) delete c.accent; else c.accent = value; }); } catch (err) { return { error: err.message }; }
+  return { accent: value };
+}
+
+// The script every page loads in its <head> (GET /theme.js): public/theme-boot.js, then its start with the theme and the
+// accent, so <html> has them before the first paint and every <img> of Vega the HTML names billion.svg turns into the
+// theme's character as the parser adds it
+const BOOT = join(root, 'public/theme-boot.js');
+const json = v => JSON.stringify(v).replace(/[<\u2028\u2029]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+export function themeScript(theme, accent) {
+  return `${readFileSync(BOOT, 'utf8')}\nstarQuestTheme.start(${json(theme)}, ${json(accent)});\n`;
+}
+
+// A theme's file, for GET /themes/:id/<file>: only one its theme.json names, of a theme that is fine now. { abs, type } or null
+export function themeFile(configDir, id, rel) {
+  const theme = listThemes(configDir).themes.find(t => t.id === id);
+  const f = theme?.files.get(rel);
+  return f && existsSync(f.abs) ? { abs: f.abs, type: f.type, builtin: theme.builtin, rim: !!f.pose && f.type === 'image/svg+xml' } : null;
+}
+
+// An SVG character is an <img>, out of reach of the page's CSS: its rim light, the fills marked
+// <use href="#coat" fill="#c4ccd6"/> and <use href="#hair" fill="#c4ccd6"/> (Space grey, the default's colour), is drawn
+// here in the accent's --c. Library's steward keeps his citron sash; Space's hologram is all light, so all of it follows.
+// A raster or video character has no such fills, and keeps its own colours.
+const RIM = new RegExp(`(<use href="#(?:coat|hair)" fill=")${PRESETS[DEFAULT_ACCENT].c}("/>)`, 'g');
+export const rimOf = accent => tokensOf(accent)?.c ?? PRESETS[DEFAULT_ACCENT].c;
+export function characterSvg(file, accent) {
+  return readFileSync(file, 'utf8').replace(RIM, `$1${rimOf(accent)}$2`);
+}

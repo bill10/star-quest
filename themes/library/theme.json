@@ -1,0 +1,16 @@
+{
+  "name": "Library",
+  "description": "The hall of ledgers, an arched window of light",
+  "background": { "file": "hall.svg", "veil": "#14110e", "menuVeil": 0 },
+  "accent": "#c4ccd6",
+  "character": {
+    "alt": "Vega, an invented steward in a high-collared bottle-green coat, round glasses and a citron sash, holding a ledger",
+    "poses": { "idle": "billion.svg", "talk": "billion.svg#talk", "work": "billion.svg#work", "listen": "billion.svg#listen" },
+    "placement": {
+      "desktop": { "height": "112svh", "x": "50%", "y": "7svh" },
+      "aside": { "height": "92svh", "y": "11svh" },
+      "phone": { "height": "80svh", "x": "50%", "y": "2.5rem" },
+      "voice": { "height": "118svh", "y": "3svh" }
+    }
+  }
+}

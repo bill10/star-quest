@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1206" role="img" aria-label="Vega, the ship&#8217;s AI, as a floating core: a dark glass sphere with one big glowing eye and a voice line, circled by orbit rings and data motes, above a pedestal">
+<title>Vega (AI option 3: ship core)</title>
+<!-- Vega, non-human option 3 of 3 for the Space theme: the ship's core. Original illustration for Star Quest, on
+     billion.svg's canvas and framing. Poses are picked with a fragment, as billion.svg: #work (thinking: a spinner rings
+     the eye), #talk (the voice line becomes a waveform), #listen (the eye widens, sound comes in) (default: idle).
+     Accent hook: the rim light and every light are white shapes in a <mask> over a full-canvas plate,
+     <use href="#coat" fill="#c4ccd6"/> (pedestal) or <use href="#hair" fill="#c4ccd6"/> (core). Those are the exact strings
+     server/theme.js recolours, so they all take the accent; the glass and graphite stay. -->
+<style>
+  .talk-only, .work-only, .listen-only { display: none; }
+  #talk:target ~ .fig .talk-only, #work:target ~ .fig .work-only, #listen:target ~ .fig .listen-only { display: inline; }
+  #talk:target ~ .fig .smile, #work:target ~ .fig .smile, #listen:target ~ .fig .smile { display: none; }
+  #work:target ~ .fig .head { transform: rotate(-5deg) translate(-4px, 8px); }
+  #work:target ~ .fig .pupil { transform: translate(18px, -6px) scale(.8); }
+  #work:target ~ .fig .lid { transform: translateY(46px); }
+  #work:target ~ .fig .brow { transform: translate(6px, 4px) rotate(8deg); }
+  #listen:target ~ .fig .head { transform: rotate(5deg) translate(4px, 4px); }
+  #listen:target ~ .fig .look { transform: scale(1.1); }
+  #listen:target ~ .fig .brow { transform: translateY(-14px); }
+    .head { transform-origin: 450px 360px; transition: transform .4s; }
+  .look, .pupil, .brow, .lid { transition: transform .3s; }
+  .look { transform-origin: 450px 350px; }
+  .brow { transform-origin: 450px 262px; }
+  .pupil { transform-origin: 450px 350px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .float { animation: float 4.6s ease-in-out infinite; }
+    .eyes { animation: blink 6.3s linear infinite; transform-origin: 450px 350px; }
+    .jaw-a { animation: jaw .42s steps(1) infinite; }
+    .jaw-b { animation: jaw .42s -.21s steps(1) infinite; }
+    .data { animation: data 3s linear infinite; }
+    .spin { animation: spin 1.1s linear infinite; transform-origin: 450px 350px; }
+    .wave { animation: wave 1.6s ease-out infinite; }
+    .wave:nth-child(2) { animation-delay: .25s; } .wave:nth-child(3) { animation-delay: .5s; }
+    .mote { animation: mote 3s ease-in-out infinite; }
+    .mote:nth-child(2n) { animation-delay: -1.4s; } .mote:nth-child(3n) { animation-delay: -2.2s; }
+    #work:target ~ .fig .data { animation-duration: 1s; }
+  }
+  @keyframes float { 50% { transform: translateY(-12px); } }
+  @keyframes blink { 0%, 95.5%, 100% { transform: scaleY(1); } 97.2% { transform: scaleY(.06); } }
+  @keyframes jaw { 0% { opacity: 1; } 50% { opacity: 0; } }
+  @keyframes data { to { stroke-dashoffset: -400; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes wave { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes mote { 50% { transform: translateY(-14px); opacity: .3; } }
+</style>
+<defs>
+  <!-- the light plates the masks cut the accent out of: never drawn bare -->
+  <rect id="coat" x="-100" y="-100" width="1100" height="1406"/>
+  <rect id="hair" x="-100" y="-100" width="1100" height="1406"/>
+  <path id="cradle" d="M112 1206C124 990 196 846 296 786C336 764 384 756 450 756C516 756 564 764 604 786C704 846 776 990 788 1206Z"/>
+  <circle id="orb" cx="450" cy="360" r="166"/>
+  <clipPath id="cradle-clip"><use href="#cradle"/></clipPath>
+  <clipPath id="orb-clip"><use href="#orb"/></clipPath>
+  <radialGradient id="aura" cx="450" cy="360" r="300" gradientUnits="userSpaceOnUse"><stop offset=".45" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <filter id="bloom" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+
+<g id="idle"/><g id="talk"/><g id="work"/><g id="listen"/>
+
+<g class="fig">
+<!-- the pedestal the core floats above -->
+<g class="upper">
+  <mask id="m-rim" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406"><use href="#cradle" fill="#fff"/></mask>
+  <g mask="url(#m-rim)"><use href="#coat" fill="#c4ccd6"/></g>
+  <g clip-path="url(#cradle-clip)">
+    <use href="#cradle" x="13" y="5" fill="#232b3c"/>
+    <path d="M580 790C664 850 728 1000 744 1206H604C620 1030 616 900 580 790Z" fill="#2d3649"/>
+    <path d="M210 840C178 950 166 1080 166 1206H116C124 1060 150 940 210 840Z" fill="#181e2b"/>
+    <!-- the dock, under the core -->
+    <ellipse cx="450" cy="786" rx="150" ry="30" fill="#0f1420"/>
+    <path d="M450 790V1206" stroke="#181e2b" stroke-width="6"/>
+    <path d="M254 920C340 956 560 956 646 920M222 1030C320 1070 580 1070 678 1030" stroke="#181e2b" stroke-width="5" fill="none"/>
+  </g>
+  <mask id="m-cradle" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <!-- the dock ring, and the core's glow pooling on it -->
+    <g fill="none" stroke="#fff" stroke-linecap="round" stroke-width="6">
+      <ellipse cx="450" cy="786" rx="150" ry="30"/>
+    </g>
+    <ellipse cx="450" cy="770" rx="150" ry="40" fill="url(#aura)" opacity=".8"/>
+    <g fill="#fff"><circle cx="450" cy="852" r="10"/><rect x="380" y="882" width="140" height="8" rx="4" opacity=".6"/></g>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-cradle)"><use href="#coat" fill="#c4ccd6"/></g></g>
+</g>
+
+<g class="head-wrap"><g class="head"><g class="float">
+  <!-- behind the core: its aura, the far side of the rings, motes -->
+  <mask id="m-back" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <circle cx="450" cy="360" r="300" fill="url(#aura)"/>
+    <g fill="none" stroke="#fff">
+      <ellipse cx="450" cy="420" rx="300" ry="66" stroke-width="5" stroke-opacity=".55" transform="rotate(-12 450 420)"/>
+      <ellipse cx="450" cy="340" rx="250" ry="70" stroke-width="3" stroke-opacity=".6" transform="rotate(24 450 340)"/>
+      <ellipse class="data" cx="450" cy="340" rx="250" ry="70" stroke-width="7" stroke-dasharray="6 60 14 120" transform="rotate(24 450 340)"/>
+    </g>
+    <g fill="#fff">
+      <rect class="mote" x="180" y="200" width="10" height="10"/><rect class="mote" x="716" y="246" width="8" height="8" opacity=".7"/>
+      <rect class="mote" x="150" y="470" width="7" height="7" opacity=".6"/><rect class="mote" x="760" y="520" width="11" height="11" opacity=".7"/>
+      <rect class="mote" x="250" y="120" width="6" height="6" opacity=".6"/><rect class="mote" x="650" y="110" width="7" height="7" opacity=".6"/>
+    </g>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-back)"><use href="#hair" fill="#c4ccd6"/></g></g>
+
+  <!-- the core: rim light, then dark glass set in from it -->
+  <mask id="m-orb-rim" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406"><use href="#orb" fill="#fff"/></mask>
+  <g mask="url(#m-orb-rim)"><use href="#hair" fill="#c4ccd6"/></g>
+  <g clip-path="url(#orb-clip)">
+    <use href="#orb" transform="translate(12 6)" fill="#161c2c"/>
+    <path d="M620 300C640 420 560 540 420 540C520 520 590 440 600 330Z" fill="#202a3f"/>
+    <circle cx="456" cy="352" r="112" fill="#0d111c"/>
+    <path d="M344 262C380 214 436 196 490 204C430 214 384 244 360 290Z" fill="#fff" opacity=".14"/>
+  </g>
+
+  <!-- the face: one eye, a brow, a voice line; and the near side of the rings -->
+  <mask id="m-face" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <g class="look"><g class="eyes">
+      <circle cx="450" cy="350" r="62" fill="#fff" fill-opacity=".2"/>
+      <circle cx="450" cy="350" r="62" fill="none" stroke="#fff" stroke-width="11"/>
+      <g class="pupil"><circle cx="450" cy="350" r="30" fill="#fff"/></g>
+      <!-- the upper lid: a dark sweep that drops over the top of the eye when thinking -->
+      <path class="lid" d="M376 240H524V276C490 268 410 268 376 276Z" fill="#000"/>
+    </g></g>
+    <path class="brow" d="M398 264C428 248 472 248 502 264" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+    <path class="work-only spin" d="M450 266A84 84 0 0 1 534 350" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+    <!-- voice line: a smile at rest, a waveform talking, a small o listening -->
+    <path class="smile" d="M414 452C436 470 464 470 486 452" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+    <g class="talk-only" fill="#fff">
+      <g class="jaw-a"><rect x="400" y="446" width="12" height="20" rx="6"/><rect x="420" y="434" width="12" height="44" rx="6"/><rect x="440" y="426" width="12" height="60" rx="6"/><rect x="460" y="438" width="12" height="36" rx="6"/><rect x="480" y="430" width="12" height="52" rx="6"/><rect x="500" y="446" width="12" height="20" rx="6"/></g>
+      <g class="jaw-b"><rect x="400" y="440" width="12" height="32" rx="6"/><rect x="420" y="444" width="12" height="24" rx="6"/><rect x="440" y="436" width="12" height="40" rx="6"/><rect x="460" y="428" width="12" height="56" rx="6"/><rect x="480" y="442" width="12" height="28" rx="6"/><rect x="500" y="448" width="12" height="16" rx="6"/></g>
+    </g>
+    <path class="work-only" d="M428 460H472" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+    <circle class="listen-only" cx="450" cy="460" r="11" fill="none" stroke="#fff" stroke-width="8"/>
+    <g class="listen-only" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round">
+      <g><path class="wave" d="M646 310C660 336 660 370 646 396"/><path class="wave" d="M672 290C694 326 694 380 672 416"/><path class="wave" d="M698 270C728 318 728 388 698 436"/></g>
+      <g><path class="wave" d="M254 310C240 336 240 370 254 396"/><path class="wave" d="M228 290C206 326 206 380 228 416"/><path class="wave" d="M202 270C172 318 172 388 202 436"/></g>
+    </g>
+    <!-- the near side of the big ring, across the bottom of the core -->
+    <g transform="rotate(-12 450 420)" fill="none" stroke="#fff">
+      <path d="M150 420A300 66 0 0 0 750 420" stroke-width="6"/>
+      <path class="data" d="M150 420A300 66 0 0 0 750 420" stroke-width="9" stroke-dasharray="4 50 12 90" stroke-linecap="round"/>
+    </g>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-face)"><use href="#hair" fill="#c4ccd6"/></g></g>
+  <!-- the white spark in the eye, fixed -->
+  <g class="look"><g class="eyes"><g class="pupil"><circle cx="462" cy="336" r="10" fill="#fff"/></g></g></g>
+</g></g></g>
+</g>
+</svg>

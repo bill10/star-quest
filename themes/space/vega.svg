@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1206" role="img" aria-label="Vega, the ship&#8217;s AI, as a hologram interface: a domed cylindrical head drawn in grid lines of light, with a big visor and a glowing strip across it, hovering over the shoulders with no neck, with two angled slits of light for eyes and a segmented bar for a mouth, inside a thin ring of readouts, projected from a small emitter">
+<title>Vega</title>
+<!-- Vega, the Space theme's character: the hologram interface face (docs/mocks/vega-holo-b.svg) with the contour grid of
+     variant A's head (docs/mocks/vega-holo-a.svg) in place of B's faceted mesh, on head, shoulders and body alike, and no
+     vertex dots. 11/19 (user): the head is an abstract domed cylinder, its sides leaning in slightly toward the chin, with a big visor band
+     wrapped round it and one glowing light strip across the visor for eyes; no neck, and the head hovers
+     42px lower over the body. Original illustration for Star Quest, on billion.svg's canvas and framing; the Library theme keeps billion.svg.
+     Poses are picked with a fragment, as billion.svg: #work (thinking), #talk, #listen (default: idle).
+     Accent hook: every pixel of light is a white shape in a <mask> over a full-canvas plate, the #coat plate (body, beam)
+     or the #hair plate (head, ring, readouts), each drawn in Space grey. Those are the fills server/theme.js recolours
+     (GET /vega.svg?accent=), so the whole hologram takes the accent; only the emitter's metal and the white core of the
+     visor strip stay fixed. -->
+<style>
+  .talk-only, .work-only, .listen-only { display: none; }
+  #talk:target ~ .fig .talk-only, #work:target ~ .fig .work-only, #listen:target ~ .fig .listen-only { display: inline; }
+  #talk:target ~ .fig .rest { display: none; }
+  #work:target ~ .fig .head { transform: rotate(-2deg) translate(-3px, 6px); }
+  #work:target ~ .fig .look { transform: scaleY(.4); }
+  #listen:target ~ .fig .head { transform: rotate(3deg) translate(3px, 3px); }
+  #listen:target ~ .fig .look { transform: scaleY(1.8); }
+  .head { transform-origin: 450px 540px; transition: transform .4s; }
+  .look { transform-origin: 450px 308px; transition: transform .3s; }
+  .orbit { transform-origin: 450px 306px; }
+  .glitch, .scan { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .glitch, .scan { display: inline; }
+    .upper { animation: hover 6s ease-in-out infinite; }
+    .head-wrap { animation: nod 6s -.8s ease-in-out infinite; transform-origin: 450px 540px; }
+    .eyes { animation: blink 6.7s linear infinite; transform-origin: 450px 308px; }
+    .jaw-a { animation: jaw .42s steps(1) infinite; }
+    .jaw-b { animation: jaw .42s -.21s steps(1) infinite; }
+    .glitch { animation: glitch 4.1s steps(1) infinite; }
+    .scan { animation: scan 3.2s linear infinite; }
+    .sweep { animation: sweep 1.1s ease-in-out infinite alternate; }
+    .orbit { animation: spin 2.4s linear infinite; }
+    .fill { animation: fill 2.2s ease-in-out infinite; transform-origin: 644px 446px; }
+    .tick { animation: tick 1.2s steps(1) infinite; }
+    .tick:nth-child(2) { animation-delay: .3s; } .tick:nth-child(3) { animation-delay: .6s; } .tick:nth-child(4) { animation-delay: .9s; }
+    .wave-r { animation: wave-r 1.5s ease-in infinite; }
+    .wave-l { animation: wave-l 1.5s ease-in infinite; }
+    .wave-r:nth-child(2), .wave-l:nth-child(2) { animation-delay: .3s; } .wave-r:nth-child(3), .wave-l:nth-child(3) { animation-delay: .6s; }
+    .mote { animation: mote 3.4s ease-in-out infinite; }
+    .mote:nth-child(2n) { animation-delay: -1.5s; } .mote:nth-child(3n) { animation-delay: -2.4s; }
+  }
+  @keyframes hover { 50% { transform: translateY(-7px); } }
+  @keyframes nod { 50% { transform: rotate(.5deg) translateY(2px); } }
+  @keyframes blink { 0%, 96%, 100% { transform: scaleY(1); } 97.4% { transform: scaleY(.1); } }
+  @keyframes jaw { 0% { opacity: 1; } 50% { opacity: 0; } }
+  @keyframes glitch { 0%, 100% { transform: none; opacity: 0; } 70% { transform: translateX(-16px); opacity: 1; } 72% { transform: translateX(9px); opacity: .6; } 74% { opacity: 0; } }
+  @keyframes scan { from { transform: translateY(-20px); } to { transform: translateY(370px); } }
+  @keyframes sweep { from { transform: translateX(0); } to { transform: translateX(212px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fill { 0% { transform: scaleX(.05); } 80%, 100% { transform: scaleX(1); } }
+  @keyframes tick { 50% { opacity: .2; } }
+  @keyframes wave-r { 0% { opacity: 0; transform: translateX(44px); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateX(-16px); } }
+  @keyframes wave-l { 0% { opacity: 0; transform: translateX(-44px); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateX(16px); } }
+  @keyframes mote { 50% { transform: translateY(-12px); opacity: .3; } }
+</style>
+<defs>
+  <!-- the light plates the masks cut the hologram out of: never drawn bare -->
+  <rect id="coat" x="-100" y="-100" width="1100" height="1406"/>
+  <rect id="hair" x="-100" y="-100" width="1100" height="1406"/>
+  <path id="torso" d="M412 556L300 584L200 616C164 636 148 670 138 730L112 1206H788L762 730C752 670 736 636 700 616L600 584L488 556Z"/>
+  <!-- the head: B's shell, its corners smoothed so the grid can follow it -->
+  <path id="shell" d="M326 244C326 168 374 125 450 125C526 125 574 168 574 244L574 246L562 428C558 466 516 490 450 490C384 490 342 466 338 428Z"/>
+  <pattern id="lines" width="12" height="8" patternUnits="userSpaceOnUse"><rect width="12" height="2.5" fill="#fff"/></pattern>
+  <linearGradient id="fade" x1="0" y1="720" x2="0" y2="1060" gradientUnits="userSpaceOnUse"><stop offset="0" stop-opacity="0"/><stop offset="1"/></linearGradient>
+  <linearGradient id="beam-g" x1="0" y1="1150" x2="0" y2="640" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="sweep-g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <filter id="bloom" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+
+<g id="idle"/><g id="talk"/><g id="work"/><g id="listen"/>
+
+<g class="fig">
+<!-- emitter and its beam, below the bust -->
+<g>
+  <mask id="m-beam" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="1206">
+    <path d="M350 1146L550 1146L720 660L180 660Z" fill="url(#beam-g)"/>
+    <ellipse cx="450" cy="1146" rx="132" ry="22" fill="none" stroke="#fff" stroke-width="6"/>
+    <ellipse cx="450" cy="1146" rx="96" ry="14" fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".6"/>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-beam)"><use href="#coat" fill="#c4ccd6"/></g></g>
+  <path d="M300 1150C300 1132 372 1118 450 1118C528 1118 600 1132 600 1150V1206H300Z" fill="#232a3a"/>
+  <path d="M300 1150C300 1170 372 1182 450 1182C528 1182 600 1170 600 1150V1206H300Z" fill="#151a26"/>
+  <path d="M340 1194H560" stroke="#2f374a" stroke-width="5"/>
+</g>
+
+<g class="upper">
+  <mask id="m-body" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <use href="#torso" fill="#fff" fill-opacity=".08"/>
+    <use href="#torso" fill="url(#lines)" opacity=".2"/>
+    <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#torso" stroke-width="5"/>
+      <!-- the collar, where the neck meets the shoulders -->
+      <path d="M412 556C424 570 476 570 488 556" stroke-width="3" stroke-opacity=".45"/>
+      <!-- shoulders and chest as a contour grid: latitudes over the curve of the chest, meridians down from the collar -->
+      <g stroke-width="2" stroke-opacity=".32">
+        <path d="M224 610C330 594 570 594 676 610"/>
+        <path d="M160 664C310 630 590 630 740 664"/>
+        <path d="M143 730C306 694 594 694 757 730"/>
+        <path d="M136 800C304 764 596 764 764 800"/>
+        <path d="M132 870C302 834 598 834 768 870"/>
+        <path d="M450 582V900"/>
+        <path d="M424 578C404 660 396 770 394 900M476 578C496 660 504 770 506 900"/>
+        <path d="M352 576C318 650 300 770 296 900M548 576C582 650 600 770 604 900"/>
+        <path d="M262 594C222 656 202 770 196 900M638 594C678 656 698 770 704 900"/>
+      </g>
+    </g>
+    <!-- data motes -->
+    <g fill="#fff">
+      <rect class="mote" x="176" y="560" width="8" height="8" opacity=".6"/>
+      <rect class="mote" x="744" y="540" width="6" height="6" opacity=".5"/>
+      <rect class="mote" x="130" y="680" width="5" height="5" opacity=".45"/>
+      <rect class="mote" x="772" y="650" width="9" height="9" opacity=".5"/>
+    </g>
+    <!-- the projection thins out toward the emitter -->
+    <rect x="-100" y="700" width="1100" height="600" fill="url(#fade)"/>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-body)"><use href="#coat" fill="#c4ccd6"/></g></g>
+</g>
+
+<g transform="translate(0 42)"><g class="head-wrap"><g class="head">
+  <mask id="m-head" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <!-- the ring: an open halo with a scale of ticks over the top -->
+    <g fill="none" stroke="#fff">
+      <circle cx="450" cy="306" r="222" stroke-width="3" stroke-opacity=".7" stroke-dasharray="1162 233" transform="rotate(120 450 306)"/>
+      <path d="M226.4 224.6A238 238 0 0 1 673.6 224.6" stroke-width="6" stroke-opacity=".45" stroke-dasharray="2 14"/>
+    </g>
+    <path d="M232 296H252M648 296H668" stroke="#fff" stroke-width="3"/>
+    <!-- head: a thin fill, scanlines, a bright outline -->
+    <use href="#shell" fill="#fff" fill-opacity=".1"/>
+    <use href="#shell" fill="url(#lines)" opacity=".2"/>
+    <use href="#shell" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+    <!-- the head as a wireframe: latitude and meridian lines over the scan, as on the humanoid's cranium (vega-holo-a.svg) -->
+    <g fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".32" stroke-linecap="round">
+      <path d="M392 138C430 132 470 132 508 138"/>
+      <path d="M354 164C416 155 484 155 546 164"/>
+      <path d="M334 200C406 191 494 191 566 200"/>
+      <path d="M450 127V249M450 357V490"/>
+      <path d="M408 130C390 168 384 214 384 249M492 130C510 168 516 214 516 249"/>
+      <path d="M366 150C346 186 340 226 340 249M534 150C554 186 560 226 560 249"/>
+      <path d="M384 357V484M516 357V484M346 357L351 446M554 357L549 446"/>
+      <path d="M334.5 380C404 389 496 389 565.5 380"/>
+      <path d="M345 448C408 463 492 463 555 448"/>
+    </g>
+    <!-- a sweep of scan, down the shell -->
+    <g class="scan"><rect x="320" y="140" width="260" height="6" fill="#fff" opacity=".22"/></g>
+    <!-- the visor band, and the twin scan-line eyes in it -->
+    <!-- no visor: the grid runs on across the face, and the eyes are two soft lights in it -->
+    <g fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".32" stroke-linecap="round">
+    </g>
+    <!-- the visor: a big band wrapped round the cylinder, a glowing strip across its centre -->
+    <path d="M326 248C404 256 496 256 574 248L566.8 357C496 365 404 365 333.2 357Z" fill="#fff" fill-opacity=".2" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+    <g class="look"><g class="eyes" fill="none" stroke="#fff" stroke-linecap="round">
+      <path d="M346 304H554" stroke-width="20" stroke-opacity=".3"/>
+      <path d="M352 304H548" stroke-width="9"/>
+    </g></g>
+    <!-- the mouth: a segmented bar, level at rest, a waveform when talking -->
+    <g class="rest" fill="#fff">
+      <rect x="394" y="417" width="8" height="6"/><rect x="407" y="417" width="8" height="6"/><rect x="420" y="417" width="8" height="6"/><rect x="433" y="417" width="8" height="6"/><rect x="446" y="417" width="8" height="6"/><rect x="459" y="417" width="8" height="6"/><rect x="472" y="417" width="8" height="6"/><rect x="485" y="417" width="8" height="6"/><rect x="498" y="417" width="8" height="6"/>
+    </g>
+    <g class="talk-only" fill="#fff">
+      <g class="jaw-a"><rect x="394" y="417" width="8" height="6"/><rect x="407" y="413" width="8" height="14"/><rect x="420" y="408" width="8" height="24"/><rect x="433" y="403" width="8" height="34"/><rect x="446" y="400" width="8" height="40"/><rect x="459" y="403" width="8" height="34"/><rect x="472" y="408" width="8" height="24"/><rect x="485" y="413" width="8" height="14"/><rect x="498" y="417" width="8" height="6"/></g>
+      <g class="jaw-b"><rect x="394" y="414" width="8" height="12"/><rect x="407" y="407" width="8" height="26"/><rect x="420" y="412" width="8" height="16"/><rect x="433" y="405" width="8" height="30"/><rect x="446" y="410" width="8" height="20"/><rect x="459" y="406" width="8" height="28"/><rect x="472" y="413" width="8" height="14"/><rect x="485" y="409" width="8" height="22"/><rect x="498" y="415" width="8" height="10"/></g>
+    </g>
+    <!-- readouts: glyph rows on the left, a gauge on the right -->
+    <g fill="none" stroke="#fff" stroke-width="3" stroke-opacity=".7"><path d="M150 200H138V226M150 330H138V304"/><path d="M248 266L316 280" stroke-width="2" stroke-opacity=".45"/></g>
+    <g fill="#fff" opacity=".75">
+      <rect x="152" y="210" width="20" height="5"/><rect x="176" y="210" width="10" height="5"/><rect x="190" y="210" width="30" height="5"/>
+      <rect x="152" y="224" width="34" height="5"/><rect x="190" y="224" width="8" height="5"/>
+      <rect x="152" y="238" width="12" height="5"/><rect x="168" y="238" width="24" height="5"/><rect x="196" y="238" width="12" height="5"/>
+      <rect x="152" y="252" width="28" height="5"/>
+      <rect x="152" y="300" width="16" height="5" opacity=".6"/><rect x="172" y="300" width="40" height="5" opacity=".6"/>
+      <rect x="152" y="314" width="22" height="5" opacity=".6"/>
+    </g>
+    <g fill="none" stroke="#fff" stroke-width="3" stroke-opacity=".7"><circle cx="700" cy="404" r="18"/><path d="M718 404A18 18 0 0 0 700 386" stroke-width="5" stroke-opacity="1"/></g>
+    <g fill="#fff" opacity=".75"><rect x="690" y="346" width="34" height="5"/><rect x="690" y="360" width="20" height="5"/><rect x="714" y="360" width="14" height="5"/></g>
+    <rect x="640" y="440" width="110" height="12" fill="none" stroke="#fff" stroke-width="2.5" stroke-opacity=".7"/>
+    <rect class="rest" x="644" y="444" width="42" height="4" fill="#fff"/>
+    <!-- thinking: eyes narrowed, a scan bar sweeping the visor, a bright arc running round the ring, the gauge filling -->
+    <g class="work-only">
+      <g class="sweep"><rect x="330" y="290" width="28" height="38" fill="url(#sweep-g)"/></g>
+      <circle class="orbit" cx="450" cy="306" r="222" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="120 1275"/>
+      <rect class="fill" x="644" y="444" width="102" height="4" fill="#fff"/>
+      <g fill="#fff"><rect class="tick" x="152" y="268" width="8" height="8"/><rect class="tick" x="166" y="268" width="8" height="8"/><rect class="tick" x="180" y="268" width="8" height="8"/><rect class="tick" x="194" y="268" width="8" height="8"/></g>
+    </g>
+    <!-- listening: a signal coming in from both sides, the gauge reading the level -->
+    <g class="listen-only" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">
+      <g><path class="wave-r" d="M612 270C628 294 628 322 612 346"/><path class="wave-r" d="M612 254C636 286 636 330 612 362"/><path class="wave-r" d="M612 238C644 278 644 338 612 378"/></g>
+      <g><path class="wave-l" d="M288 270C272 294 272 322 288 346"/><path class="wave-l" d="M288 254C264 286 264 330 288 362"/><path class="wave-l" d="M288 238C256 278 256 338 288 378"/></g>
+    </g>
+    <rect class="listen-only" x="644" y="444" width="78" height="4" fill="#fff"/>
+    <!-- glitch: a slice of the head slips sideways now and then -->
+    <g class="glitch" fill="#fff"><rect x="496" y="214" width="104" height="5" opacity=".7"/><rect x="536" y="225" width="54" height="3" opacity=".5"/></g>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-head)"><use href="#hair" fill="#c4ccd6"/></g></g>
+  <!-- the hot white cores of the eyes: fixed, so they read on any accent -->
+  <!-- the hot white core of the visor strip: fixed, so it reads on any accent -->
+  <g class="look"><g class="eyes" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"><path d="M360 304H540"/></g></g>
+</g></g></g>
+</g>
+</svg>

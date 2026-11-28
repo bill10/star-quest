@@ -1,0 +1,355 @@
+{
+  "skills": {
+    "ship": "engineering",
+    "review": "engineering",
+    "investigate": "engineering",
+    "qa": "engineering",
+    "qa-only": "engineering",
+    "code-review": "engineering",
+    "simplify": "engineering",
+    "security-review": "engineering",
+    "land-and-deploy": "engineering",
+    "setup-deploy": "engineering",
+    "canary": "engineering",
+    "careful": "engineering",
+    "guard": "engineering",
+    "freeze": "engineering",
+    "unfreeze": "engineering",
+    "cso": "engineering",
+    "benchmark": "engineering",
+    "health": "engineering",
+    "retro": "engineering",
+    "document-release": "engineering",
+    "plan-eng-review": "engineering",
+    "test-audit": "engineering",
+    "deslop-shared-libs": "engineering",
+    "pdf": "built-in",
+    "docx": "built-in",
+    "xlsx": "built-in",
+    "pptx": "built-in",
+    "deep-research": "built-in",
+    "schedule": "built-in",
+    "csv-data-summarizer": "built-in",
+    "_gstack-command": "gstack",
+    "connect-chrome": "gstack",
+    "impeccable": "engineering",
+    "release-notes": "writing",
+    "ponytail": "ponytail",
+    "ponytail-audit": "ponytail",
+    "ponytail-review": "ponytail",
+    "ponytail-debt": "ponytail",
+    "ponytail-gain": "ponytail",
+    "ponytail-help": "ponytail",
+    "archify": "engineering",
+    "agent-browser": "engineering"
+  },
+  "sources": {
+    "gstack": "gstack",
+    "anthropic-skills": "built-in"
+  },
+  "families": {
+    "engineering": {
+      "name": "Engineering",
+      "sigil": "gear",
+      "about": "Lets workers ship a PR, review code, chase a bug to its cause, test in a browser and audit for security.",
+      "lead": [
+        "ship",
+        "investigate",
+        "qa",
+        "cso"
+      ]
+    },
+    "gstack": {
+      "name": "gstack",
+      "sigil": "eye",
+      "about": "Lets workers review a design or a plan, drive a real browser, and think a product through before building it.",
+      "lead": [
+        "design-review",
+        "browse",
+        "plan-eng-review",
+        "office-hours"
+      ]
+    },
+    "marketing": {
+      "name": "Marketing",
+      "sigil": "megaphone",
+      "about": "Lets workers write copy, audit SEO, plan a launch, price a product and set up email.",
+      "lead": [
+        "copywriting",
+        "seo-audit",
+        "launch",
+        "pricing"
+      ]
+    },
+    "hyperframes": {
+      "name": "HyperFrames",
+      "sigil": "film",
+      "about": "Lets workers make, edit, animate and render video from HTML.",
+      "lead": [
+        "hyperframes",
+        "hyperframes-cli"
+      ]
+    },
+    "built-in": {
+      "name": "Built-in",
+      "sigil": "doc",
+      "about": "Lets workers read and write documents, sheets and slides, research a question in depth and schedule work.",
+      "lead": [
+        "pdf",
+        "xlsx",
+        "deep-research",
+        "schedule"
+      ]
+    },
+    "writing": {
+      "name": "Writing",
+      "sigil": "scroll",
+      "about": "Lets workers write release notes, proofread a page and turn a call into notes.",
+      "lead": [
+        "release-notes",
+        "proofread",
+        "meeting-notes",
+        "blog-post"
+      ]
+    },
+    "ponytail": {
+      "name": "Ponytail",
+      "sigil": "repeat",
+      "about": "Lets workers find the smallest change that works, and audit a codebase for what to delete.",
+      "lead": [
+        "ponytail",
+        "ponytail-audit"
+      ]
+    },
+    "other": {
+      "name": "Other",
+      "sigil": "box",
+      "about": "Skills no family takes yet. Name one under \"skills\" in skill-families.json to file it."
+    }
+  },
+  "regions": [
+    {
+      "id": "dev",
+      "name": "Software development",
+      "at": [
+        0.2,
+        0.52
+      ],
+      "size": [
+        0.34,
+        0.8
+      ]
+    },
+    {
+      "id": "design",
+      "name": "Design",
+      "at": [
+        0.48,
+        0.27
+      ],
+      "size": [
+        0.18,
+        0.4
+      ]
+    },
+    {
+      "id": "money",
+      "name": "Finance",
+      "at": [
+        0.69,
+        0.27
+      ],
+      "size": [
+        0.18,
+        0.4
+      ]
+    },
+    {
+      "id": "mkt",
+      "name": "Marketing",
+      "at": [
+        0.89,
+        0.27
+      ],
+      "size": [
+        0.18,
+        0.4
+      ]
+    },
+    {
+      "id": "write",
+      "name": "General",
+      "at": [
+        0.56,
+        0.73
+      ],
+      "size": [
+        0.28,
+        0.44
+      ]
+    },
+    {
+      "id": "video",
+      "name": "Video",
+      "at": [
+        0.84,
+        0.73
+      ],
+      "size": [
+        0.26,
+        0.44
+      ]
+    }
+  ],
+  "packages": {
+    "gstack": {
+      "region": "dev"
+    },
+    "claude-code": {
+      "name": "Claude Code",
+      "region": "dev",
+      "about": "The skills that come with Claude Code: review a change, run a task on a clock, set up a repo.",
+      "builtin": [
+        [
+          "Review",
+          [
+            [
+              "code-review",
+              "Finds the bugs in the current change."
+            ],
+            [
+              "security-review",
+              "Reviews the change for security holes."
+            ],
+            [
+              "simplify",
+              "Cleans up the code it just wrote."
+            ]
+          ]
+        ],
+        [
+          "Run",
+          [
+            [
+              "schedule",
+              "A quest that runs on a clock."
+            ],
+            [
+              "loop",
+              "Repeats a task on an interval."
+            ],
+            [
+              "run",
+              "Starts the app to see a change working."
+            ]
+          ]
+        ],
+        [
+          "Set up",
+          [
+            [
+              "init",
+              "Writes a CLAUDE.md for a repo."
+            ],
+            [
+              "update-config",
+              "Changes Claude Code’s own settings."
+            ],
+            [
+              "fewer-permission-prompts",
+              "Allows the safe commands it keeps asking about."
+            ],
+            [
+              "keybindings-help",
+              "Changes Claude Code’s keyboard shortcuts."
+            ]
+          ]
+        ],
+        [
+          "Build",
+          [
+            [
+              "claude-api",
+              "The Claude API and its SDKs."
+            ],
+            [
+              "plugin-authoring",
+              "Makes a change to Claude Code’s own interface."
+            ],
+            [
+              "workflow-authoring",
+              "Writes a script that runs several agents."
+            ]
+          ]
+        ],
+        [
+          "Charts",
+          [
+            [
+              "dataviz",
+              "Charts that read as one set."
+            ]
+          ]
+        ]
+      ]
+    },
+    "anthropic-skills": {
+      "name": "Anthropic skills",
+      "region": "write",
+      "about": "Documents, decks and sheets that open in Office, research with sources, and a way to make new skills. Synced from your claude.ai account.",
+      "branches": [
+        [
+          "Documents",
+          [
+            "docx",
+            "pdf",
+            "pptx",
+            "xlsx",
+            "docs",
+            "google-workspace"
+          ]
+        ],
+        [
+          "Research",
+          [
+            "deep-research",
+            "morning"
+          ]
+        ],
+        [
+          "Browse",
+          [
+            "built-in-browser",
+            "chrome-browser",
+            "computer-use"
+          ]
+        ],
+        [
+          "Build",
+          [
+            "skill-creator",
+            "import-memory"
+          ]
+        ]
+      ]
+    },
+    "own": {
+      "name": "Your own",
+      "region": "write",
+      "about": "Skills you wrote yourself. They live in your own folder."
+    },
+    "pbakaus/impeccable": {
+      "region": "design"
+    },
+    "coreyhaines31/marketingskills": {
+      "region": "mkt"
+    },
+    "heygen-com/hyperframes": {
+      "region": "video"
+    },
+    "remotion-dev/skills": {
+      "region": "video"
+    }
+  },
+  "_regions": "The star chart (Skills page): \"regions\" are your groups, each a constellation on the sky (at: its centre, size: the room its stars may take, width and height, as fractions of the chart; the stars themselves sit close together round the centre). \"packages\" puts a package in a region by its key: gstack, a skills-lock source like coreyhaines31/marketingskills, plugin:<name>@<marketplace>, anthropic-skills, claude-code, own, or repo:<folder>. name, about and branches ([[\"Branch\", [\"skill\", ...]], ...]) are optional. A region the default map gained later (Finance) is added to a copy that lacks it, a default region a copy still has at an earlier default place moves with it, and one still under an earlier default name (Home and money, Writing and docs) takes the new one (server/skills.js readMap). A package whose region names none of these goes in General."
+}

@@ -1,0 +1,1691 @@
+{
+ "made_by": "Finnamon v0.58.0.0 (490b240) investments.net_worth / net_worth_history(600), cli account list and status, Python sqlite3 3.53.1",
+ "finnamon-demo.db": {
+  "net_worth": {
+   "assets": 269062.17,
+   "cash": 24792.17,
+   "investments": 244270.0,
+   "property": 706500.0,
+   "liabilities": 416098.57,
+   "holdings_value": 0,
+   "net_worth": 559463.6,
+   "accounts": [
+    {
+     "name": "Total Checking",
+     "mask": "4821",
+     "type": "depository",
+     "current": 1842.17
+    },
+    {
+     "name": "Premier Savings",
+     "mask": "1190",
+     "type": "depository",
+     "current": 22950.0
+    },
+    {
+     "name": "Sapphire Preferred",
+     "mask": "7710",
+     "type": "credit",
+     "current": 2310.55
+    },
+    {
+     "name": "Blue Cash Preferred",
+     "mask": "3005",
+     "type": "credit",
+     "current": 1488.02
+    },
+    {
+     "name": "Brokerage",
+     "mask": "2231",
+     "type": "investment",
+     "current": 91870.0
+    },
+    {
+     "name": "401(k)",
+     "mask": "9902",
+     "type": "investment",
+     "current": 152400.0
+    },
+    {
+     "name": "Home Mortgage",
+     "mask": "5521",
+     "type": "loan",
+     "current": 412300.0
+    }
+   ]
+  },
+  "history": [
+   {
+    "date": "2026-06-01",
+    "new_this_month": -172994.04,
+    "net_worth": 533505.96,
+    "assets": 955913.03,
+    "liabilities": 422407.07,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-02",
+    "new_this_month": -171215.83,
+    "net_worth": 535284.17,
+    "assets": 957214.85,
+    "liabilities": 421930.68,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-03",
+    "new_this_month": -170965.06,
+    "net_worth": 535534.94,
+    "assets": 956981.66,
+    "liabilities": 421446.72,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-04",
+    "new_this_month": -170338.19,
+    "net_worth": 536161.81,
+    "assets": 958008.66,
+    "liabilities": 421846.85,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-05",
+    "new_this_month": -170599.4,
+    "net_worth": 535900.6,
+    "assets": 957935.98,
+    "liabilities": 422035.38,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-06",
+    "new_this_month": -170114.99,
+    "net_worth": 536385.01,
+    "assets": 958293.15,
+    "liabilities": 421908.14,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-07",
+    "new_this_month": -170868.38,
+    "net_worth": 535631.62,
+    "assets": 957323.99,
+    "liabilities": 421692.37,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-08",
+    "new_this_month": -172107.48,
+    "net_worth": 534392.52,
+    "assets": 956148.76,
+    "liabilities": 421756.24,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-09",
+    "new_this_month": -170937.57,
+    "net_worth": 535562.43,
+    "assets": 957204.19,
+    "liabilities": 421641.76,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-10",
+    "new_this_month": -169739.31,
+    "net_worth": 536760.69,
+    "assets": 958091.15,
+    "liabilities": 421330.46,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-11",
+    "new_this_month": -169732.4,
+    "net_worth": 536767.6,
+    "assets": 957933.51,
+    "liabilities": 421165.91,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-12",
+    "new_this_month": -171149.94,
+    "net_worth": 535350.06,
+    "assets": 956819.59,
+    "liabilities": 421469.53,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-13",
+    "new_this_month": -169839.37,
+    "net_worth": 536660.63,
+    "assets": 957946.67,
+    "liabilities": 421286.04,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-14",
+    "new_this_month": -170088.96,
+    "net_worth": 536411.04,
+    "assets": 957452.75,
+    "liabilities": 421041.71,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-15",
+    "new_this_month": -170659.1,
+    "net_worth": 535840.9,
+    "assets": 957076.38,
+    "liabilities": 421235.48,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-16",
+    "new_this_month": -170500.56,
+    "net_worth": 535999.44,
+    "assets": 956896.5,
+    "liabilities": 420897.06,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-17",
+    "new_this_month": -168415.51,
+    "net_worth": 538084.49,
+    "assets": 959286.64,
+    "liabilities": 421202.15,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-18",
+    "new_this_month": -169166.96,
+    "net_worth": 537333.04,
+    "assets": 958704.24,
+    "liabilities": 421371.2,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-19",
+    "new_this_month": -168688.93,
+    "net_worth": 537811.07,
+    "assets": 959231.86,
+    "liabilities": 421420.79,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-20",
+    "new_this_month": -168915.61,
+    "net_worth": 537584.39,
+    "assets": 958447.27,
+    "liabilities": 420862.88,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-21",
+    "new_this_month": -168765.74,
+    "net_worth": 537734.26,
+    "assets": 958658.25,
+    "liabilities": 420923.99,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-22",
+    "new_this_month": -169281.51,
+    "net_worth": 537218.49,
+    "assets": 957894.44,
+    "liabilities": 420675.95,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-23",
+    "new_this_month": -166920.44,
+    "net_worth": 539579.56,
+    "assets": 960532.77,
+    "liabilities": 420953.21,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-24",
+    "new_this_month": -170126.04,
+    "net_worth": 536373.96,
+    "assets": 957520.22,
+    "liabilities": 421146.26,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-25",
+    "new_this_month": -167280.86,
+    "net_worth": 539219.14,
+    "assets": 960455.18,
+    "liabilities": 421236.04,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-26",
+    "new_this_month": -169045.27,
+    "net_worth": 537454.73,
+    "assets": 958266.01,
+    "liabilities": 420811.28,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-27",
+    "new_this_month": -168321.52,
+    "net_worth": 538178.48,
+    "assets": 958718.81,
+    "liabilities": 420540.33,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-28",
+    "new_this_month": -168836.08,
+    "net_worth": 537663.92,
+    "assets": 958872.7,
+    "liabilities": 421208.78,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-29",
+    "new_this_month": -166917.84,
+    "net_worth": 539582.16,
+    "assets": 960016.6,
+    "liabilities": 420434.44,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-06-30",
+    "new_this_month": -168541.49,
+    "net_worth": 537958.51,
+    "assets": 958487.79,
+    "liabilities": 420529.28,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-01",
+    "new_this_month": 0,
+    "net_worth": 538632.52,
+    "assets": 959732.79,
+    "liabilities": 421100.27,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-02",
+    "new_this_month": 0,
+    "net_worth": 538393.58,
+    "assets": 959301.21,
+    "liabilities": 420907.63,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-03",
+    "new_this_month": 0,
+    "net_worth": 540113.81,
+    "assets": 960621.15,
+    "liabilities": 420507.34,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-04",
+    "new_this_month": 0,
+    "net_worth": 538850.45,
+    "assets": 959831.11,
+    "liabilities": 420980.66,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-05",
+    "new_this_month": 0,
+    "net_worth": 539046.06,
+    "assets": 959644.6,
+    "liabilities": 420598.54,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-06",
+    "new_this_month": 0,
+    "net_worth": 539327.08,
+    "assets": 960140.68,
+    "liabilities": 420813.6,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-07",
+    "new_this_month": 0,
+    "net_worth": 540623.45,
+    "assets": 961373.0,
+    "liabilities": 420749.55,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-08",
+    "new_this_month": 0,
+    "net_worth": 540322.71,
+    "assets": 960689.2,
+    "liabilities": 420366.49,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-09",
+    "new_this_month": 0,
+    "net_worth": 542270.33,
+    "assets": 962309.63,
+    "liabilities": 420039.3,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-10",
+    "new_this_month": 0,
+    "net_worth": 540685.42,
+    "assets": 961457.24,
+    "liabilities": 420771.82,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-11",
+    "new_this_month": 0,
+    "net_worth": 541328.56,
+    "assets": 961535.84,
+    "liabilities": 420207.28,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-12",
+    "new_this_month": 0,
+    "net_worth": 542614.14,
+    "assets": 962855.77,
+    "liabilities": 420241.63,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-13",
+    "new_this_month": 0,
+    "net_worth": 542197.52,
+    "assets": 962811.52,
+    "liabilities": 420614.0,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-14",
+    "new_this_month": 0,
+    "net_worth": 540332.44,
+    "assets": 960577.21,
+    "liabilities": 420244.77,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-15",
+    "new_this_month": 0,
+    "net_worth": 540671.46,
+    "assets": 961180.35,
+    "liabilities": 420508.89,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-16",
+    "new_this_month": 0,
+    "net_worth": 541136.19,
+    "assets": 961315.1,
+    "liabilities": 420178.91,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-17",
+    "new_this_month": 0,
+    "net_worth": 542661.79,
+    "assets": 962807.23,
+    "liabilities": 420145.44,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-18",
+    "new_this_month": 0,
+    "net_worth": 540875.2,
+    "assets": 961417.74,
+    "liabilities": 420542.54,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-19",
+    "new_this_month": 0,
+    "net_worth": 543972.65,
+    "assets": 963443.56,
+    "liabilities": 419470.91,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-20",
+    "new_this_month": 0,
+    "net_worth": 542499.16,
+    "assets": 962401.25,
+    "liabilities": 419902.09,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-21",
+    "new_this_month": 0,
+    "net_worth": 542644.42,
+    "assets": 962272.62,
+    "liabilities": 419628.2,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-22",
+    "new_this_month": 0,
+    "net_worth": 541504.7,
+    "assets": 962010.65,
+    "liabilities": 420505.95,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-23",
+    "new_this_month": 0,
+    "net_worth": 541182.85,
+    "assets": 961545.6,
+    "liabilities": 420362.75,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-24",
+    "new_this_month": 0,
+    "net_worth": 543381.88,
+    "assets": 963448.83,
+    "liabilities": 420066.95,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-25",
+    "new_this_month": 0,
+    "net_worth": 543413.09,
+    "assets": 963780.02,
+    "liabilities": 420366.93,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-26",
+    "new_this_month": 0,
+    "net_worth": 542028.69,
+    "assets": 961979.48,
+    "liabilities": 419950.79,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-27",
+    "new_this_month": 0,
+    "net_worth": 543694.23,
+    "assets": 963397.68,
+    "liabilities": 419703.45,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-28",
+    "new_this_month": 0,
+    "net_worth": 544540.6,
+    "assets": 964663.27,
+    "liabilities": 420122.67,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-29",
+    "new_this_month": 0,
+    "net_worth": 544156.92,
+    "assets": 963912.4,
+    "liabilities": 419755.48,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-30",
+    "new_this_month": 0,
+    "net_worth": 542885.02,
+    "assets": 962840.22,
+    "liabilities": 419955.2,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-07-31",
+    "new_this_month": 0,
+    "net_worth": 544608.68,
+    "assets": 964200.42,
+    "liabilities": 419591.74,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-01",
+    "new_this_month": 0,
+    "net_worth": 545642.57,
+    "assets": 965198.31,
+    "liabilities": 419555.74,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-02",
+    "new_this_month": 0,
+    "net_worth": 543630.06,
+    "assets": 963796.99,
+    "liabilities": 420166.93,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-03",
+    "new_this_month": 0,
+    "net_worth": 544888.91,
+    "assets": 964440.89,
+    "liabilities": 419551.98,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-04",
+    "new_this_month": 0,
+    "net_worth": 544543.86,
+    "assets": 964601.98,
+    "liabilities": 420058.12,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-05",
+    "new_this_month": 0,
+    "net_worth": 543922.2,
+    "assets": 963066.18,
+    "liabilities": 419143.98,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-06",
+    "new_this_month": 0,
+    "net_worth": 543496.6,
+    "assets": 963278.26,
+    "liabilities": 419781.66,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-07",
+    "new_this_month": 0,
+    "net_worth": 544548.84,
+    "assets": 964171.21,
+    "liabilities": 419622.37,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-08",
+    "new_this_month": 0,
+    "net_worth": 546333.87,
+    "assets": 965754.41,
+    "liabilities": 419420.54,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-09",
+    "new_this_month": 0,
+    "net_worth": 545844.59,
+    "assets": 965323.4,
+    "liabilities": 419478.81,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-10",
+    "new_this_month": 0,
+    "net_worth": 545083.74,
+    "assets": 964559.33,
+    "liabilities": 419475.59,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-11",
+    "new_this_month": 0,
+    "net_worth": 544602.68,
+    "assets": 963951.53,
+    "liabilities": 419348.85,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-12",
+    "new_this_month": 0,
+    "net_worth": 545946.0,
+    "assets": 964765.61,
+    "liabilities": 418819.61,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-13",
+    "new_this_month": 0,
+    "net_worth": 545583.62,
+    "assets": 964654.76,
+    "liabilities": 419071.14,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-14",
+    "new_this_month": 0,
+    "net_worth": 547582.38,
+    "assets": 966632.44,
+    "liabilities": 419050.06,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-15",
+    "new_this_month": 0,
+    "net_worth": 546264.79,
+    "assets": 964830.93,
+    "liabilities": 418566.14,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-16",
+    "new_this_month": 0,
+    "net_worth": 547584.73,
+    "assets": 966479.06,
+    "liabilities": 418894.33,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-17",
+    "new_this_month": 0,
+    "net_worth": 547184.22,
+    "assets": 966718.7,
+    "liabilities": 419534.48,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-18",
+    "new_this_month": 0,
+    "net_worth": 549200.24,
+    "assets": 967889.85,
+    "liabilities": 418689.61,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-19",
+    "new_this_month": 0,
+    "net_worth": 546760.53,
+    "assets": 965692.83,
+    "liabilities": 418932.3,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-20",
+    "new_this_month": 0,
+    "net_worth": 547440.65,
+    "assets": 966297.45,
+    "liabilities": 418856.8,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-21",
+    "new_this_month": 0,
+    "net_worth": 547556.37,
+    "assets": 966468.87,
+    "liabilities": 418912.5,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-22",
+    "new_this_month": 0,
+    "net_worth": 548171.18,
+    "assets": 966847.57,
+    "liabilities": 418676.39,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-23",
+    "new_this_month": 0,
+    "net_worth": 547341.1,
+    "assets": 966310.48,
+    "liabilities": 418969.38,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-24",
+    "new_this_month": 0,
+    "net_worth": 549655.37,
+    "assets": 968346.15,
+    "liabilities": 418690.78,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-25",
+    "new_this_month": 0,
+    "net_worth": 549594.28,
+    "assets": 967853.91,
+    "liabilities": 418259.63,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-26",
+    "new_this_month": 0,
+    "net_worth": 548342.77,
+    "assets": 967278.16,
+    "liabilities": 418935.39,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-27",
+    "new_this_month": 0,
+    "net_worth": 548195.72,
+    "assets": 966563.15,
+    "liabilities": 418367.43,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-28",
+    "new_this_month": 0,
+    "net_worth": 549755.67,
+    "assets": 968552.12,
+    "liabilities": 418796.45,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-29",
+    "new_this_month": 0,
+    "net_worth": 549301.49,
+    "assets": 967442.93,
+    "liabilities": 418141.44,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-30",
+    "new_this_month": 0,
+    "net_worth": 550800.05,
+    "assets": 969030.19,
+    "liabilities": 418230.14,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-08-31",
+    "new_this_month": 0,
+    "net_worth": 549494.36,
+    "assets": 967963.56,
+    "liabilities": 418469.2,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-01",
+    "new_this_month": 0,
+    "net_worth": 549225.39,
+    "assets": 967385.33,
+    "liabilities": 418159.94,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-02",
+    "new_this_month": 0,
+    "net_worth": 550166.46,
+    "assets": 968649.25,
+    "liabilities": 418482.79,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-03",
+    "new_this_month": 0,
+    "net_worth": 549403.62,
+    "assets": 967933.6,
+    "liabilities": 418529.98,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-04",
+    "new_this_month": 0,
+    "net_worth": 550128.65,
+    "assets": 967851.25,
+    "liabilities": 417722.6,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-05",
+    "new_this_month": 0,
+    "net_worth": 550929.03,
+    "assets": 968802.51,
+    "liabilities": 417873.48,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-06",
+    "new_this_month": 0,
+    "net_worth": 551457.8,
+    "assets": 969858.86,
+    "liabilities": 418401.06,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-07",
+    "new_this_month": 0,
+    "net_worth": 550914.03,
+    "assets": 969073.83,
+    "liabilities": 418159.8,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-08",
+    "new_this_month": 0,
+    "net_worth": 548558.76,
+    "assets": 966834.31,
+    "liabilities": 418275.55,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-09",
+    "new_this_month": 0,
+    "net_worth": 551036.3,
+    "assets": 969066.18,
+    "liabilities": 418029.88,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-10",
+    "new_this_month": 0,
+    "net_worth": 551161.86,
+    "assets": 969633.09,
+    "liabilities": 418471.23,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-11",
+    "new_this_month": 0,
+    "net_worth": 551355.82,
+    "assets": 969312.38,
+    "liabilities": 417956.56,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-12",
+    "new_this_month": 0,
+    "net_worth": 550783.46,
+    "assets": 968523.79,
+    "liabilities": 417740.33,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-13",
+    "new_this_month": 0,
+    "net_worth": 551700.69,
+    "assets": 969486.54,
+    "liabilities": 417785.85,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-14",
+    "new_this_month": 0,
+    "net_worth": 551457.12,
+    "assets": 969082.44,
+    "liabilities": 417625.32,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-15",
+    "new_this_month": 0,
+    "net_worth": 550884.53,
+    "assets": 968246.15,
+    "liabilities": 417361.62,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-16",
+    "new_this_month": 0,
+    "net_worth": 552396.07,
+    "assets": 970557.28,
+    "liabilities": 418161.21,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-17",
+    "new_this_month": 0,
+    "net_worth": 551134.41,
+    "assets": 969059.0,
+    "liabilities": 417924.59,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-18",
+    "new_this_month": 0,
+    "net_worth": 552460.31,
+    "assets": 970100.81,
+    "liabilities": 417640.5,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-19",
+    "new_this_month": 0,
+    "net_worth": 552716.29,
+    "assets": 970922.35,
+    "liabilities": 418206.06,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-20",
+    "new_this_month": 0,
+    "net_worth": 552228.32,
+    "assets": 969529.23,
+    "liabilities": 417300.91,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-21",
+    "new_this_month": 0,
+    "net_worth": 552887.78,
+    "assets": 970388.8,
+    "liabilities": 417501.02,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-22",
+    "new_this_month": 0,
+    "net_worth": 552822.99,
+    "assets": 970099.19,
+    "liabilities": 417276.2,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-23",
+    "new_this_month": 0,
+    "net_worth": 553148.53,
+    "assets": 971016.53,
+    "liabilities": 417868.0,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-24",
+    "new_this_month": 0,
+    "net_worth": 552272.98,
+    "assets": 969626.27,
+    "liabilities": 417353.29,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-25",
+    "new_this_month": 0,
+    "net_worth": 553454.32,
+    "assets": 971003.6,
+    "liabilities": 417549.28,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-26",
+    "new_this_month": 0,
+    "net_worth": 553128.4,
+    "assets": 970567.96,
+    "liabilities": 417439.56,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-27",
+    "new_this_month": 0,
+    "net_worth": 555352.06,
+    "assets": 972434.67,
+    "liabilities": 417082.61,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-28",
+    "new_this_month": 0,
+    "net_worth": 553726.94,
+    "assets": 971305.55,
+    "liabilities": 417578.61,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-29",
+    "new_this_month": 0,
+    "net_worth": 553059.7,
+    "assets": 970774.91,
+    "liabilities": 417715.21,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-09-30",
+    "new_this_month": 0,
+    "net_worth": 553854.27,
+    "assets": 971599.24,
+    "liabilities": 417744.97,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-01",
+    "new_this_month": 0,
+    "net_worth": 554327.05,
+    "assets": 971968.24,
+    "liabilities": 417641.19,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-02",
+    "new_this_month": 0,
+    "net_worth": 553772.12,
+    "assets": 971216.48,
+    "liabilities": 417444.36,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-03",
+    "new_this_month": 0,
+    "net_worth": 554590.52,
+    "assets": 972056.75,
+    "liabilities": 417466.23,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-04",
+    "new_this_month": 0,
+    "net_worth": 554280.61,
+    "assets": 971596.33,
+    "liabilities": 417315.72,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-05",
+    "new_this_month": 0,
+    "net_worth": 555872.3,
+    "assets": 973521.01,
+    "liabilities": 417648.71,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-06",
+    "new_this_month": 0,
+    "net_worth": 555700.95,
+    "assets": 972469.51,
+    "liabilities": 416768.56,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-07",
+    "new_this_month": 0,
+    "net_worth": 555456.64,
+    "assets": 972372.96,
+    "liabilities": 416916.32,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-08",
+    "new_this_month": 0,
+    "net_worth": 555973.98,
+    "assets": 972960.78,
+    "liabilities": 416986.8,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-09",
+    "new_this_month": 0,
+    "net_worth": 554720.16,
+    "assets": 971728.5,
+    "liabilities": 417008.34,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-10",
+    "new_this_month": 0,
+    "net_worth": 556380.13,
+    "assets": 973121.12,
+    "liabilities": 416740.99,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-11",
+    "new_this_month": 0,
+    "net_worth": 554871.8,
+    "assets": 971894.03,
+    "liabilities": 417022.23,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-12",
+    "new_this_month": 0,
+    "net_worth": 556804.83,
+    "assets": 973335.89,
+    "liabilities": 416531.06,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-13",
+    "new_this_month": 0,
+    "net_worth": 555835.97,
+    "assets": 972596.62,
+    "liabilities": 416760.65,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-14",
+    "new_this_month": 0,
+    "net_worth": 555996.24,
+    "assets": 972887.91,
+    "liabilities": 416891.67,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-15",
+    "new_this_month": 0,
+    "net_worth": 557906.56,
+    "assets": 974824.43,
+    "liabilities": 416917.87,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-16",
+    "new_this_month": 0,
+    "net_worth": 556293.85,
+    "assets": 972838.33,
+    "liabilities": 416544.48,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-17",
+    "new_this_month": 0,
+    "net_worth": 555818.01,
+    "assets": 972427.45,
+    "liabilities": 416609.44,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-18",
+    "new_this_month": 0,
+    "net_worth": 558087.08,
+    "assets": 974285.37,
+    "liabilities": 416198.29,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-19",
+    "new_this_month": 0,
+    "net_worth": 559063.99,
+    "assets": 975316.08,
+    "liabilities": 416252.09,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-20",
+    "new_this_month": 0,
+    "net_worth": 557017.6,
+    "assets": 973670.24,
+    "liabilities": 416652.64,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-21",
+    "new_this_month": 0,
+    "net_worth": 557317.66,
+    "assets": 973518.4,
+    "liabilities": 416200.74,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-22",
+    "new_this_month": 0,
+    "net_worth": 557585.43,
+    "assets": 973942.81,
+    "liabilities": 416357.38,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-23",
+    "new_this_month": 0,
+    "net_worth": 558042.69,
+    "assets": 974634.41,
+    "liabilities": 416591.72,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-24",
+    "new_this_month": 0,
+    "net_worth": 560013.66,
+    "assets": 976017.5,
+    "liabilities": 416003.84,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-25",
+    "new_this_month": 0,
+    "net_worth": 557793.66,
+    "assets": 974010.5,
+    "liabilities": 416216.84,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-26",
+    "new_this_month": 0,
+    "net_worth": 558081.52,
+    "assets": 973813.1,
+    "liabilities": 415731.58,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-27",
+    "new_this_month": 0,
+    "net_worth": 559497.73,
+    "assets": 975605.64,
+    "liabilities": 416107.91,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-28",
+    "new_this_month": 0,
+    "net_worth": 558577.59,
+    "assets": 974739.97,
+    "liabilities": 416162.38,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-29",
+    "new_this_month": 0,
+    "net_worth": 557687.53,
+    "assets": 974077.54,
+    "liabilities": 416390.01,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-30",
+    "new_this_month": 0,
+    "net_worth": 558362.86,
+    "assets": 974437.06,
+    "liabilities": 416074.2,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-10-31",
+    "new_this_month": 0,
+    "net_worth": 559865.78,
+    "assets": 975928.18,
+    "liabilities": 416062.4,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   },
+   {
+    "date": "2026-11-01",
+    "new_this_month": 0,
+    "net_worth": 559463.6,
+    "assets": 975562.17,
+    "liabilities": 416098.57,
+    "property": 706500.0,
+    "property_basis": "current value; property values keep no history"
+   }
+  ],
+  "accounts": [
+   {
+    "account_id": "demo-amex",
+    "name": "Blue Cash Preferred",
+    "mask": "3005",
+    "type": "credit",
+    "subtype": "credit card",
+    "type_override": null,
+    "bank_type": "credit",
+    "bank_subtype": "credit card",
+    "owner": "sam",
+    "mirror_of": null,
+    "institution": "American Express",
+    "source": "plaid",
+    "last_synced_at": "2026-11-01 08:00:00",
+    "transactions": 85,
+    "balance": 1488.02
+   },
+   {
+    "account_id": "demo-sav",
+    "name": "Premier Savings",
+    "mask": "1190",
+    "type": "depository",
+    "subtype": "savings",
+    "type_override": null,
+    "bank_type": "depository",
+    "bank_subtype": "savings",
+    "owner": "joint",
+    "mirror_of": null,
+    "institution": "Chase",
+    "source": "plaid",
+    "last_synced_at": "2026-11-01 08:00:00",
+    "transactions": 5,
+    "balance": 22950.0
+   },
+   {
+    "account_id": "demo-cc",
+    "name": "Sapphire Preferred",
+    "mask": "7710",
+    "type": "credit",
+    "subtype": "credit card",
+    "type_override": null,
+    "bank_type": "credit",
+    "bank_subtype": "credit card",
+    "owner": "alex",
+    "mirror_of": null,
+    "institution": "Chase",
+    "source": "plaid",
+    "last_synced_at": "2026-11-01 08:00:00",
+    "transactions": 128,
+    "balance": 2310.55
+   },
+   {
+    "account_id": "demo-chk",
+    "name": "Total Checking",
+    "mask": "4821",
+    "type": "depository",
+    "subtype": "checking",
+    "type_override": null,
+    "bank_type": "depository",
+    "bank_subtype": "checking",
+    "owner": "joint",
+    "mirror_of": null,
+    "institution": "Chase",
+    "source": "plaid",
+    "last_synced_at": "2026-11-01 08:00:00",
+    "transactions": 60,
+    "balance": 1842.17
+   },
+   {
+    "account_id": "demo-401k",
+    "name": "401(k)",
+    "mask": "9902",
+    "type": "investment",
+    "subtype": "401k",
+    "type_override": null,
+    "bank_type": "investment",
+    "bank_subtype": "401k",
+    "owner": "sam",
+    "mirror_of": null,
+    "institution": "Fidelity",
+    "source": "plaid",
+    "last_synced_at": "2026-11-01 08:00:00",
+    "transactions": 0,
+    "balance": 152400.0
+   },
+   {
+    "account_id": "demo-brk",
+    "name": "Brokerage",
+    "mask": "2231",
+    "type": "investment",
+    "subtype": "brokerage",
+    "type_override": null,
+    "bank_type": "investment",
+    "bank_subtype": "brokerage",
+    "owner": "sam",
+    "mirror_of": null,
+    "institution": "Fidelity",
+    "source": "plaid",
+    "last_synced_at": "2026-11-01 08:00:00",
+    "transactions": 0,
+    "balance": 91870.0
+   },
+   {
+    "account_id": "demo-mtg",
+    "name": "Home Mortgage",
+    "mask": "5521",
+    "type": "loan",
+    "subtype": "mortgage",
+    "type_override": null,
+    "bank_type": "loan",
+    "bank_subtype": "mortgage",
+    "owner": "joint",
+    "mirror_of": null,
+    "institution": "Rocket Mortgage",
+    "source": "plaid",
+    "last_synced_at": "2026-11-01 08:00:00",
+    "transactions": 0,
+    "balance": 412300.0
+   }
+  ],
+  "items": [
+   {
+    "item_id": "demo-chase",
+    "institution": "Chase",
+    "owner": "alex",
+    "status": "good",
+    "last_synced_at": "2026-11-01 08:00:00",
+    "last_error": null,
+    "source": "plaid"
+   },
+   {
+    "item_id": "demo-amex",
+    "institution": "American Express",
+    "owner": "sam",
+    "status": "good",
+    "last_synced_at": "2026-11-01 08:00:00",
+    "last_error": null,
+    "source": "plaid"
+   },
+   {
+    "item_id": "demo-fid",
+    "institution": "Fidelity",
+    "owner": "sam",
+    "status": "good",
+    "last_synced_at": "2026-11-01 08:00:00",
+    "last_error": null,
+    "source": "plaid"
+   },
+   {
+    "item_id": "demo-rocket",
+    "institution": "Rocket Mortgage",
+    "owner": "alex",
+    "status": "good",
+    "last_synced_at": "2026-11-01 08:00:00",
+    "last_error": null,
+    "source": "plaid"
+   }
+  ]
+ },
+ "finnamon-012.db": {
+  "net_worth": {
+   "assets": 1234.56,
+   "cash": 1234.56,
+   "investments": 0,
+   "property": 210000.0,
+   "liabilities": 0,
+   "holdings_value": 0,
+   "net_worth": 211234.56,
+   "accounts": [
+    {
+     "name": "Checking",
+     "mask": "1111",
+     "type": "depository",
+     "current": 1234.56
+    }
+   ]
+  },
+  "history": [
+   {
+    "date": "2026-10-30",
+    "new_this_month": 1234.56,
+    "net_worth": 211234.56,
+    "assets": 211234.56,
+    "liabilities": 0,
+    "property": 210000.0,
+    "property_basis": "current value; property values keep no history"
+   }
+  ],
+  "accounts": [
+   {
+    "account_id": "old-hsbc-chk",
+    "name": "HSBC checking",
+    "mask": "2222",
+    "type": "depository",
+    "subtype": "checking",
+    "type_override": null,
+    "bank_type": "depository",
+    "bank_subtype": "checking",
+    "owner": "robin",
+    "mirror_of": null,
+    "institution": "HSBC",
+    "source": "manual",
+    "last_synced_at": null,
+    "transactions": 0,
+    "balance": null
+   },
+   {
+    "account_id": "old-chk",
+    "name": "Checking",
+    "mask": "1111",
+    "type": "depository",
+    "subtype": "checking",
+    "type_override": null,
+    "bank_type": "depository",
+    "bank_subtype": "checking",
+    "owner": "robin",
+    "mirror_of": null,
+    "institution": "Old Credit Union",
+    "source": "plaid",
+    "last_synced_at": "2026-10-30 07:15:00",
+    "transactions": 40,
+    "balance": 1234.56
+   }
+  ],
+  "items": [
+   {
+    "item_id": "old-credit-union",
+    "institution": "Old Credit Union",
+    "owner": "robin",
+    "status": "good",
+    "last_synced_at": "2026-10-30 07:15:00",
+    "last_error": null,
+    "source": "plaid"
+   },
+   {
+    "item_id": "manual:old-hsbc",
+    "institution": "HSBC",
+    "owner": "robin",
+    "status": "good",
+    "last_synced_at": null,
+    "last_error": null,
+    "source": "manual"
+   }
+  ]
+ }
+}

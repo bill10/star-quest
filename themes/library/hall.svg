@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice">
+<title>The hall behind Vega</title>
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f5224"/><stop offset=".5" stop-color="#979f3c"/><stop offset=".85" stop-color="#dbe64f"/></linearGradient>
+  <linearGradient id="spill-l" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#dbe64f" stop-opacity=".2"/><stop offset="1" stop-color="#dbe64f" stop-opacity="0"/></linearGradient>
+  <linearGradient id="spill-r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dbe64f" stop-opacity=".2"/><stop offset="1" stop-color="#dbe64f" stop-opacity="0"/></linearGradient>
+  <pattern id="spines" width="150" height="150" patternUnits="userSpaceOnUse">
+    <rect width="150" height="150" fill="#1b1612"/>
+    <rect y="136" width="150" height="14" fill="#2c241d"/>
+    <g fill="#332a22"><rect x="6" y="48" width="18" height="88"/><rect x="44" y="40" width="14" height="96"/><rect x="82" y="62" width="20" height="74"/><rect x="122" y="44" width="14" height="92"/></g>
+    <g fill="#272019"><rect x="24" y="58" width="20" height="78"/><rect x="58" y="52" width="24" height="84"/><rect x="102" y="56" width="20" height="80"/></g>
+  </pattern>
+</defs>
+<rect width="1600" height="1000" fill="#14110e"/>
+<!-- shelves of ledgers, left and right of the window -->
+<rect x="0" y="130" width="470" height="870" fill="url(#spines)"/>
+<rect x="1130" y="130" width="470" height="870" fill="url(#spines)"/>
+<rect x="0" y="0" width="1600" height="130" fill="#1d1915"/>
+<rect x="0" y="118" width="1600" height="12" fill="#2c241d"/>
+<!-- light from the window reaching the shelves -->
+<rect x="120" y="130" width="350" height="870" fill="url(#spill-l)"/>
+<rect x="1130" y="130" width="350" height="870" fill="url(#spill-r)"/>
+<!-- wall and arch -->
+<path d="M470 130H1130V1000H470Z" fill="#1d1915"/>
+<path d="M530 1000V440C530 230 660 96 800 96C940 96 1070 230 1070 440V1000Z" fill="#3b3524"/>
+<path d="M566 1000V440C566 250 680 132 800 132C920 132 1034 250 1034 440V1000Z" fill="url(#sky)"/>
+<!-- mullions -->
+<g fill="#1d1915">
+  <rect x="790" y="132" width="20" height="868"/>
+  <rect x="674" y="168" width="12" height="832"/><rect x="914" y="168" width="12" height="832"/>
+  <rect x="566" y="440" width="468" height="14"/><rect x="566" y="680" width="468" height="14"/>
+  <path d="M566 440C566 250 680 132 800 132L800 148C690 148 582 262 582 440Z"/>
+  <path d="M1034 440C1034 250 920 132 800 132L800 148C910 148 1018 262 1018 440Z"/>
+</g>
+<!-- light falling on the floor -->
+<path d="M566 1000L300 1000L470 880H1130L1300 1000Z" fill="#dbe64f" opacity=".2"/>
+</svg>

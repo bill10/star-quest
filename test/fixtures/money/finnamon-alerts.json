@@ -1,0 +1,366 @@
+{
+ "made_by": "Finnamon v0.58.0.1 (61b4cd7) detect.run, Python sqlite3 3.53.1",
+ "runs": [
+  {
+   "as_of": "2026-10-01 08:00:00",
+   "again": false,
+   "inserted": [
+    {
+     "tier": "rule",
+     "kind": "duplicate_charge",
+     "key": "dup:demo-00274:demo-00275",
+     "account_id": "demo-chk",
+     "transaction_id": "demo-00275",
+     "payload_json": "{\"merchant\":\"Shell\",\"amount\":52.18,\"account\":\"Total Checking\",\"mask\":\"4821\",\"date_a\":\"2026-10-29\",\"date_b\":\"2026-10-30\",\"count\":2,\"txn_a\":\"demo-00274\",\"txn_b\":\"demo-00275\",\"as_of\":\"2026-10-01 08:00:00\"}",
+     "as_of": "2026-10-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "rule",
+     "kind": "sync_health",
+     "key": "health:demo-amex:ITEM_LOGIN_REQUIRED:2026-11-01 08:00:00",
+     "account_id": null,
+     "transaction_id": null,
+     "payload_json": "{\"item_id\":\"demo-amex\",\"institution\":\"American Express\",\"status\":\"ITEM_LOGIN_REQUIRED\",\"source\":\"plaid\",\"last_error\":\"ITEM_LOGIN_REQUIRED: the login details of this item have changed\",\"last_synced_at\":\"2026-11-01 08:00:00\",\"as_of\":\"2026-10-01 08:00:00\",\"owner\":\"sam\",\"duplicate\":0}",
+     "as_of": "2026-10-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "anomaly",
+     "kind": "anomaly:first_merchant",
+     "key": "anom:first:demo-00276",
+     "account_id": "demo-cc",
+     "transaction_id": "demo-00276",
+     "payload_json": "{\"merchant\":\"Peloton\",\"amount\":44.0,\"date\":\"2026-09-27\",\"account\":\"Sapphire Preferred\",\"mask\":\"7710\",\"category\":\"PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS\",\"confidence\":\"HIGH\",\"as_of\":\"2026-10-01 08:00:00\"}",
+     "as_of": "2026-10-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    }
+   ]
+  },
+  {
+   "as_of": "2026-10-01 08:00:00",
+   "again": true,
+   "inserted": []
+  },
+  {
+   "as_of": "2026-10-20 08:00:00",
+   "again": false,
+   "inserted": [
+    {
+     "tier": "rule",
+     "kind": "budget_pace",
+     "key": "budget:2:2026-10:pace",
+     "account_id": null,
+     "transaction_id": null,
+     "payload_json": "{\"budget\":\"dining\",\"category\":\"FOOD_AND_DRINK_RESTAURANT\",\"limit\":350.0,\"spent\":347.88,\"recurring\":0.0,\"projection\":539.21,\"day\":20,\"days\":31,\"state\":\"pace\",\"used_pct\":null,\"period\":\"monthly\",\"left\":2.12,\"window_start\":\"2026-10-01\",\"window_end\":\"2026-10-31\",\"as_of\":\"2026-10-20 08:00:00\"}",
+     "as_of": "2026-10-20 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "rule",
+     "kind": "recurring_price",
+     "key": "recprice:fx-streamly-2",
+     "account_id": "demo-amex",
+     "transaction_id": "fx-streamly-2",
+     "payload_json": "{\"merchant\":\"Streamly\",\"old_amount\":12.99,\"amount\":15.99,\"date\":\"2026-10-14\",\"prev_date\":\"2026-09-14\",\"frequency\":\"MONTHLY\",\"account\":\"Blue Cash Preferred\",\"mask\":\"3005\",\"stream_id\":\"fx-streamly\",\"as_of\":\"2026-10-20 08:00:00\"}",
+     "as_of": "2026-10-20 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "anomaly",
+     "kind": "anomaly:recurring_changed",
+     "key": "anom:rec:fx-gym:2026-10",
+     "account_id": "demo-cc",
+     "transaction_id": null,
+     "payload_json": "{\"merchant\":\"Iron Gym\",\"avg_amount\":45.0,\"last_amount\":45.0,\"last_date\":\"2026-09-10\",\"predicted_next_date\":\"2026-10-10\",\"frequency\":\"MONTHLY\",\"account\":\"Sapphire Preferred\",\"mask\":\"7710\",\"change\":\"skipped\",\"as_of\":\"2026-10-20 08:00:00\"}",
+     "as_of": "2026-10-20 08:00:00",
+     "verdict": null,
+     "resolution": null
+    }
+   ]
+  },
+  {
+   "as_of": "2026-10-20 08:00:00",
+   "again": true,
+   "inserted": []
+  },
+  {
+   "as_of": "2026-11-01 08:00:00",
+   "again": false,
+   "inserted": [
+    {
+     "tier": "rule",
+     "kind": "budget_pace",
+     "key": "budget:3:2026-11:over",
+     "account_id": null,
+     "transaction_id": null,
+     "payload_json": "{\"budget\":\"shopping\",\"category\":\"GENERAL_MERCHANDISE\",\"limit\":600.0,\"spent\":1014.75,\"recurring\":0.0,\"projection\":null,\"day\":1,\"days\":30,\"state\":\"over\",\"used_pct\":null,\"period\":\"monthly\",\"left\":-414.75,\"window_start\":\"2026-11-01\",\"window_end\":\"2026-11-30\",\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "rule",
+     "kind": "low_balance",
+     "key": "lowbal:demo-chk:2026-10-25 06:00:00",
+     "account_id": "demo-chk",
+     "transaction_id": null,
+     "payload_json": "{\"account\":\"Total Checking\",\"mask\":\"4821\",\"available\":1842.17,\"threshold\":2500.0,\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "rule",
+     "kind": "new_recurring",
+     "key": "recurring:demo-peloton",
+     "account_id": "demo-cc",
+     "transaction_id": null,
+     "payload_json": "{\"merchant\":\"Peloton\",\"amount\":44.0,\"frequency\":\"MONTHLY\",\"first_date\":\"2026-09-27\",\"account\":\"Sapphire Preferred\",\"mask\":\"7710\",\"stream_id\":\"demo-peloton\",\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "anomaly",
+     "kind": "anomaly:amount_outlier",
+     "key": "anom:outlier:fx-cafe-big",
+     "account_id": "demo-cc",
+     "transaction_id": "fx-cafe-big",
+     "payload_json": "{\"merchant\":\"Corner Cafe\",\"amount\":60.0,\"median\":12.0,\"priors\":3,\"date\":\"2026-10-30\",\"account\":\"Sapphire Preferred\",\"mask\":\"7710\",\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "anomaly",
+     "kind": "anomaly:first_merchant",
+     "key": "anom:first:fx-pos",
+     "account_id": "demo-amex",
+     "transaction_id": "fx-pos",
+     "payload_json": "{\"merchant\":\"POS 99812\",\"amount\":31.0,\"date\":\"2026-10-28\",\"account\":\"Blue Cash Preferred\",\"mask\":\"3005\",\"category\":\"GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE\",\"confidence\":\"LOW\",\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "anomaly",
+     "kind": "anomaly:first_merchant",
+     "key": "anom:first:fx-kiosk",
+     "account_id": "demo-cc",
+     "transaction_id": "fx-kiosk",
+     "payload_json": "{\"merchant\":\"SQ *KIOSK 7781\",\"amount\":42.17,\"date\":\"2026-10-29\",\"account\":\"Sapphire Preferred\",\"mask\":\"7710\",\"category\":\"GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE\",\"confidence\":\"LOW\",\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "anomaly",
+     "kind": "anomaly:first_merchant",
+     "key": "anom:first:demo-00273",
+     "account_id": "demo-amex",
+     "transaction_id": "demo-00273",
+     "payload_json": "{\"merchant\":\"Best Buy\",\"amount\":899.99,\"date\":\"2026-11-01\",\"account\":\"Blue Cash Preferred\",\"mask\":\"3005\",\"category\":\"GENERAL_MERCHANDISE_ELECTRONICS\",\"confidence\":\"HIGH\",\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "anomaly",
+     "kind": "anomaly:new_category",
+     "key": "anom:cat:fx-pos",
+     "account_id": "demo-amex",
+     "transaction_id": "fx-pos",
+     "payload_json": "{\"merchant\":\"POS 99812\",\"amount\":31.0,\"date\":\"2026-10-28\",\"category\":\"GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE\",\"account\":\"Blue Cash Preferred\",\"mask\":\"3005\",\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "anomaly",
+     "kind": "anomaly:new_category",
+     "key": "anom:cat:demo-00273",
+     "account_id": "demo-amex",
+     "transaction_id": "demo-00273",
+     "payload_json": "{\"merchant\":\"Best Buy\",\"amount\":899.99,\"date\":\"2026-11-01\",\"category\":\"GENERAL_MERCHANDISE_ELECTRONICS\",\"account\":\"Blue Cash Preferred\",\"mask\":\"3005\",\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "anomaly",
+     "kind": "anomaly:no_source",
+     "key": "anom:nosrc:fx-kiosk",
+     "account_id": "demo-cc",
+     "transaction_id": "fx-kiosk",
+     "payload_json": "{\"name\":\"SQ *KIOSK 7781\",\"amount\":42.17,\"date\":\"2026-10-29\",\"category\":\"GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE\",\"account\":\"Sapphire Preferred\",\"mask\":\"7710\",\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "anomaly",
+     "kind": "anomaly:recurring_changed",
+     "key": "anom:rec:fx-gym:2026-11",
+     "account_id": "demo-cc",
+     "transaction_id": null,
+     "payload_json": "{\"merchant\":\"Iron Gym\",\"avg_amount\":45.0,\"last_amount\":45.0,\"last_date\":\"2026-09-10\",\"predicted_next_date\":\"2026-10-10\",\"frequency\":\"MONTHLY\",\"account\":\"Sapphire Preferred\",\"mask\":\"7710\",\"change\":\"skipped\",\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "anomaly",
+     "kind": "anomaly:unmatched_transfer",
+     "key": "anom:xfer:fx-xfer",
+     "account_id": "demo-chk",
+     "transaction_id": "fx-xfer",
+     "payload_json": "{\"name\":\"ONLINE TRANSFER TO EXT 4410\",\"amount\":750.0,\"date\":\"2026-10-27\",\"direction\":\"TRANSFER_OUT\",\"account\":\"Total Checking\",\"mask\":\"4821\",\"as_of\":\"2026-11-01 08:00:00\"}",
+     "as_of": "2026-11-01 08:00:00",
+     "verdict": null,
+     "resolution": null
+    }
+   ]
+  },
+  {
+   "as_of": "2026-11-01 08:00:00",
+   "again": true,
+   "inserted": []
+  },
+  {
+   "as_of": "2026-11-03 13:00:00",
+   "again": false,
+   "inserted": [
+    {
+     "tier": "rule",
+     "kind": "sync_health",
+     "key": "health:demo-chase:stale:2026-11-01 08:00:00",
+     "account_id": null,
+     "transaction_id": null,
+     "payload_json": "{\"item_id\":\"demo-chase\",\"institution\":\"Chase\",\"status\":\"good\",\"source\":\"plaid\",\"last_error\":null,\"last_synced_at\":\"2026-11-01 08:00:00\",\"as_of\":\"2026-11-03 13:00:00\",\"owner\":\"alex\",\"duplicate\":0}",
+     "as_of": "2026-11-03 13:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "rule",
+     "kind": "sync_health",
+     "key": "health:demo-fid:stale:2026-11-01 08:00:00",
+     "account_id": null,
+     "transaction_id": null,
+     "payload_json": "{\"item_id\":\"demo-fid\",\"institution\":\"Fidelity\",\"status\":\"good\",\"source\":\"plaid\",\"last_error\":null,\"last_synced_at\":\"2026-11-01 08:00:00\",\"as_of\":\"2026-11-03 13:00:00\",\"owner\":\"sam\",\"duplicate\":0}",
+     "as_of": "2026-11-03 13:00:00",
+     "verdict": null,
+     "resolution": null
+    },
+    {
+     "tier": "rule",
+     "kind": "sync_health",
+     "key": "health:demo-rocket:stale:2026-11-01 08:00:00",
+     "account_id": null,
+     "transaction_id": null,
+     "payload_json": "{\"item_id\":\"demo-rocket\",\"institution\":\"Rocket Mortgage\",\"status\":\"good\",\"source\":\"plaid\",\"last_error\":null,\"last_synced_at\":\"2026-11-01 08:00:00\",\"as_of\":\"2026-11-03 13:00:00\",\"owner\":\"alex\",\"duplicate\":0}",
+     "as_of": "2026-11-03 13:00:00",
+     "verdict": null,
+     "resolution": null
+    }
+   ]
+  },
+  {
+   "as_of": "2026-11-03 13:00:00",
+   "again": true,
+   "inserted": []
+  }
+ ],
+ "final": [
+  {
+   "key": "dup:demo-00274:demo-00275",
+   "resolution": null
+  },
+  {
+   "key": "health:demo-amex:ITEM_LOGIN_REQUIRED:2026-11-01 08:00:00",
+   "resolution": null
+  },
+  {
+   "key": "anom:first:demo-00276",
+   "resolution": null
+  },
+  {
+   "key": "budget:2:2026-10:pace",
+   "resolution": null
+  },
+  {
+   "key": "recprice:fx-streamly-2",
+   "resolution": null
+  },
+  {
+   "key": "anom:rec:fx-gym:2026-10",
+   "resolution": null
+  },
+  {
+   "key": "budget:3:2026-11:over",
+   "resolution": null
+  },
+  {
+   "key": "lowbal:demo-chk:2026-10-25 06:00:00",
+   "resolution": null
+  },
+  {
+   "key": "recurring:demo-peloton",
+   "resolution": null
+  },
+  {
+   "key": "anom:outlier:fx-cafe-big",
+   "resolution": null
+  },
+  {
+   "key": "anom:first:fx-pos",
+   "resolution": null
+  },
+  {
+   "key": "anom:first:fx-kiosk",
+   "resolution": null
+  },
+  {
+   "key": "anom:first:demo-00273",
+   "resolution": null
+  },
+  {
+   "key": "anom:cat:fx-pos",
+   "resolution": null
+  },
+  {
+   "key": "anom:cat:demo-00273",
+   "resolution": null
+  },
+  {
+   "key": "anom:nosrc:fx-kiosk",
+   "resolution": null
+  },
+  {
+   "key": "anom:rec:fx-gym:2026-11",
+   "resolution": null
+  },
+  {
+   "key": "anom:xfer:fx-xfer",
+   "resolution": null
+  },
+  {
+   "key": "health:demo-chase:stale:2026-11-01 08:00:00",
+   "resolution": null
+  },
+  {
+   "key": "health:demo-fid:stale:2026-11-01 08:00:00",
+   "resolution": null
+  },
+  {
+   "key": "health:demo-rocket:stale:2026-11-01 08:00:00",
+   "resolution": null
+  }
+ ]
+}

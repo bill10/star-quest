@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backpack with the Purse · Star Quest mock</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,700..900&family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="mock.css">
+<link rel="stylesheet" href="money-v2.css">
+<link rel="stylesheet" href="money-v2-2.css">
+</head>
+<body>
+<!-- Money v2.1 mock (docs/designs/money-v2.md). Every bank, name and number is made up. Deep links for the screenshots:
+     ?purse=open|closed (else remembered per browser, closed by default) · ?hide=1 amounts hidden
+     ?accounts=1 the accounts modal · ?accounts=all every bank expanded · &q=visa a search · &hidden=1 hidden accounts shown
+     ?account=<id> an account's detail, over the modal (e.g. harbor-checking, harbor-visa, lumen-brokerage)
+     ?add=pick|simplefin|plaid|file|finnamon|byhand|done|renew the Add an account plate · ?remove=1
+     v2.2: ?budgets=1|manage the all-budgets modal · ?ledger=cash|inv|prop|liab a ledger row's modal (&pick=N opens row N's category picker)
+     ?accounts=1&open=coral,byhand those groups open (&edit=<id> the pencil's value editor) · ?import=file|match|preview|done Coral Bank's file import -->
+<main class="room world">
+<img class="set" src="ship.svg" alt="">
+<nav class="bar" aria-label="Game menu">
+<div class="menu">
+  <button class="tab menu-open" type="button" popovertarget="menu"><i class="i i-menu"></i>Menu<span class="vh">: every destination</span></button>
+  <ul id="menu" popover>
+    <li class="menu-head"><b>Menu</b><button class="btn" type="button" popovertarget="menu" popovertargetaction="hide"><i class="i i-x"></i>Close</button></li>
+    <li><a class="tab" href="money-v2-home.html#letter" data-dest="home" aria-keyshortcuts="Escape H"><i class="i i-home"></i><span class="mn">Home</span><span class="what">Vega and you</span><kbd aria-hidden="true">Esc</kbd></a></li>
+    <li><a class="tab" href="money-v2-bulletin.html" data-dest="bulletin" aria-keyshortcuts="B"><i class="i i-bulletin"></i><span class="mn">Bulletin</span><span class="what">Open questions and notes</span><span class="count">5<span class="vh"> open</span></span><kbd aria-hidden="true">B</kbd></a></li>
+    <li><a class="tab" href="quests.html" data-dest="quests" aria-keyshortcuts="Q"><i class="i i-quests"></i><span class="mn">Quests</span><span class="what">What the workers are on</span><span class="count">2<span class="vh"> in review</span></span><kbd aria-hidden="true">Q</kbd></a></li>
+    <li><a class="tab" href="money-v2-skills.html" data-dest="skills" aria-keyshortcuts="K"><i class="i i-skills"></i><span class="mn">Skills</span><span class="what">What workers know</span><kbd aria-hidden="true">K</kbd></a></li>
+    <li><a class="tab" href="money-v2-backpack.html" data-dest="backpack" aria-keyshortcuts="I" aria-current="page"><i class="i i-backpack"></i><span class="mn">Backpack</span><span class="what">Your money, files and keys</span><span class="count">2<span class="vh"> banks need you</span></span><kbd aria-hidden="true">I</kbd></a></li>
+    <li><a class="tab" href="party.html" data-dest="party" aria-keyshortcuts="P"><i class="i i-party"></i><span class="mn">Party</span><span class="what">Vega and the workers</span><kbd aria-hidden="true">P</kbd></a></li>
+    <li><a class="tab" href="map.html" data-dest="map" aria-keyshortcuts="M"><i class="i i-map"></i><span class="mn">Map</span><span class="what">Your projects</span><kbd aria-hidden="true">M</kbd></a></li>
+  </ul>
+</div>
+  <div class="tabs" aria-label="Mock only, not part of the product"><a class="tab" href="index.html">All screens</a></div>
+</nav>
+<div class="pane">
+<header class="screen-head">
+  <div>
+    <h1>Backpack</h1>
+    <p class="meta">Your purse, and what you've given Vega: 6 files, 8 keys.</p>
+  </div>
+  <aside class="word" aria-label="Vega says">
+    <span class="face"><img src="billion.svg" alt=""></span>
+    <div><b>Vega</b><p id="vega-says"></p></div>
+  </aside>
+</header>
+
+<!-- the Purse: closed it is one slim plate (gold and net worth); open it is Finnamon's top band in Star Quest's dress -->
+<section class="purse" aria-labelledby="purse-h" id="purse">
+  <div class="purse-bar">
+    <span class="coin" aria-hidden="true"></span>
+    <h2 class="vh" id="purse-h">Purse</h2>
+    <div class="pb-fig">
+      <p class="gold-label"><span class="pb-t">Net worth</span> <small class="pb-when">counted 07:40 today</small></p>
+      <p class="pb-n"><span class="amt" data-k="nw0"></span></p>
+    </div>
+    <p class="pb-change"><span data-k="chg"></span> <span class="since">since 1 Nov</span></p>
+    <div class="pb-acts">
+      <button class="btn eye" type="button" aria-pressed="false" id="eye"><i class="i i-eye"></i><i class="i i-eye-off"></i><span class="lbl">Hide amounts</span></button>
+      <button class="btn fold" type="button" aria-expanded="false" aria-controls="purse-body" aria-keyshortcuts="G" id="fold"><span class="lbl">Open the purse</span><i class="chev" aria-hidden="true"></i><kbd aria-hidden="true">G</kbd></button>
+    </div>
+  </div>
+  <div class="purse-body" id="purse-body" hidden>
+    <div class="pt-left">
+      <p class="gold-label">Net worth</p>
+      <p class="gold-n"><span data-k="nw"></span></p>
+      <p class="gold-sub"><span class="arrow" aria-hidden="true">↑</span><span data-k="chg2"></span> this month</p>
+      <table class="nw-ledger" aria-label="What makes up your net worth">
+        <thead class="vh"><tr><th>Kind</th><th>Total</th><th>Share</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="pt-foot"><span data-k="counted"></span> <button class="lnk" type="button" data-accounts>All <span data-k="nacc"></span> accounts</button></p>
+    </div>
+    <figure class="trend" aria-labelledby="trend-h">
+      <figcaption>
+        <span id="trend-h" class="t-key"><i aria-hidden="true"></i>Net worth, week by week</span>
+        <span class="seg range" role="group" aria-label="How far back">
+          <button type="button" data-r="13">3M</button><button type="button" data-r="26">6M</button><button type="button" data-r="52">1Y</button>
+        </span>
+      </figcaption>
+      <svg role="img" aria-label=""></svg>
+    </figure>
+    <!-- v2.2: budgets, month to date. The overall bar and only the budgets that are over or close; every one is behind All budgets -->
+    <section class="budgets" id="budgets" aria-labelledby="bud-h">
+      <header class="bud-head"><h3 id="bud-h" class="gold-label">Budgets, month to date</h3><span class="bud-when">November · day 20 of 30</span><button class="lnk" type="button" data-budgets>All budgets</button></header>
+      <div class="bud-overall"></div>
+      <ul class="bud-cats" aria-label="Budgets over or close to their limit"></ul>
+    </section>
+  </div>
+  <p class="veiled-note"><i class="i i-eye-off"></i>Amounts hidden on this browser. The eye shows them again.</p>
+</section>
+
+<div class="pack">
+  <section class="bag" aria-labelledby="items">
+    <h2 class="sec-dark" id="items">Items <span>6 of 12 slots</span></h2>
+    <ul class="slots">
+      <li class="slot"><i class="i i-image"></i><b>login-blank-page.png</b><span>Screenshot, 412 KB</span><small>7 Nov. On Fix the login bug</small></li>
+      <li class="slot"><i class="i i-box"></i><b>october-receipts.zip</b><span>41 files, 8.4 MB</span><small>4 Nov. On Sort the October receipts</small></li>
+      <li class="slot"><i class="i i-doc"></i><b>insurance-renewal.pdf</b><span>PDF, 340 KB</span><small>1 Nov. On Renew the car insurance</small></li>
+      <li class="slot"><i class="i i-doc"></i><b>harbor-statement-oct.pdf</b><span>PDF, 220 KB</span><small>3 Nov. Not on a quest yet</small></li>
+      <li class="slot"><i class="i i-doc"></i><b>pricing-notes.md</b><span>Notes, 6 KB</span><small>6 Nov. Not on a quest yet</small></li>
+      <li class="slot"><i class="i i-image"></i><b>menu-sketch.jpg</b><span>Photo, 1.3 MB</span><small>8 Nov. On A game menu for every screen</small></li>
+      <li class="slot empty"><span class="vh">Empty slot</span></li>
+      <li class="slot empty"><span class="vh">Empty slot</span></li>
+    </ul>
+    <p class="hint">Attach a file on Home, with the clip by the input, and it lands here.</p>
+  </section>
+
+  <section class="ring" aria-labelledby="keys" id="keys-ring">
+    <h2 class="sec-dark" id="keys">Keys <span>8 on the ring</span></h2>
+    <ul class="keys">
+      <li class="bankkey fin"><span class="kk"><i class="i i-bank"></i></span>
+        <div><b><button class="keylink" type="button" data-accounts>Financial accounts</button></b><p data-k="finsum"></p><span class="via">read only · SimpleFIN Bridge, Plaid and 1 bank by file</span></div>
+        <span class="state need"><span class="stale-dia" aria-hidden="true"></span>2 need you</span>
+        <span class="pair"><button class="btn" type="button" data-accounts>Open accounts</button></span></li>
+      <li><span class="kk"><i class="i i-key"></i></span><div><b>Plaid developer keys</b><p>Lets Star Quest link banks through Plaid, on your own Plaid account.</p><span class="via">Trial plan · 9 of 10 bank logins used</span></div><span class="state"><i class="i i-tick"></i>Works</span></li>
+      <li><span class="kk"><i class="i i-key"></i></span><div><b>GitHub: alex</b><p>Star Quest, Agent 007. Push branches, open PRs.</p></div><span class="state"><i class="i i-tick"></i>Works</span>
+        <span class="asks"><i class="i i-lock"></i>Vega asks before merging</span></li>
+      <li><span class="kk"><i class="i i-plug"></i></span><div><b>Gmail</b><p>Read the inbox, write drafts.</p></div><span class="state"><i class="i i-tick"></i>Works</span>
+        <span class="asks"><i class="i i-lock"></i>Vega asks before sending</span></li>
+      <li><span class="kk"><i class="i i-plug"></i></span><div><b>Google Calendar</b><p>Read events, add them.</p></div><span class="state"><i class="i i-tick"></i>Works</span></li>
+      <li><span class="kk"><i class="i i-plug"></i></span><div><b>Google Drive</b><p>Read files you share.</p></div><span class="state"><i class="i i-tick"></i>Works</span></li>
+      <li><span class="kk"><i class="i i-key"></i></span><div><b>Card for renewals</b><p>Domains and renewals, up to $500.</p></div><span class="state"><i class="i i-tick"></i>Works</span>
+        <span class="asks"><i class="i i-lock"></i>Vega asks before using</span></li>
+      <li><span class="kk"><i class="i i-plug"></i></span><div><b>Claude Code</b><p>Vega and every worker think with it.</p></div><span class="state"><i class="i i-tick"></i>Works</span></li>
+    </ul>
+    <p class="hint">Secrets stay locked on this machine. This page shows a key's name, what it opens and whether it works, never the secret. Every bank login sits behind Financial accounts, read only: none can move money.</p>
+  </section>
+</div>
+</div>
+</main>
+
+<!-- Financial accounts: every bank and account, like Finnamon's Accounts window. A plate dialog with a plain tag (it is a list, not Vega speaking) -->
+<dialog class="accts" id="accts" aria-labelledby="accts-h">
+  <h2 id="accts-h">Financial accounts</h2>
+  <div class="ac-top">
+    <label class="search"><i class="i i-search" aria-hidden="true"></i><span class="vh">Search accounts</span><input type="search" id="acq" placeholder="Search a bank, an account, a type or its last 4" autocomplete="off" spellcheck="false"></label>
+    <button class="btn" type="button" id="expand-all">Expand all</button>
+    <a class="btn add-bank" href="?add=pick" data-add><i class="i i-plus"></i>Add an account</a>
+    <button class="btn close" type="button" data-close><i class="i i-x"></i>Close<kbd aria-hidden="true">Esc</kbd></button>
+  </div>
+  <div class="ac-sum"><p id="ac-line"></p><button class="btn quiet hid-toggle" type="button" aria-pressed="false" id="hid-toggle"></button></div>
+  <p class="ac-note" id="ac-note" hidden></p>
+  <div class="ac-list" id="ac-list"></div>
+  <p class="ac-foot">Read only: Star Quest reads balances and transactions and can't move money. A hidden account stays out of net worth, the purse and the alerts, and keeps its history.</p>
+</dialog>
+
+<!-- v2.2: every budget, and a Manage mode. A list, so a plain tag like the accounts modal -->
+<dialog class="accts budg" id="budg" aria-labelledby="budg-h">
+  <h2 id="budg-h">Budgets</h2>
+  <div class="ac-top">
+    <p class="bg-when"><b>November, month to date</b> · day 20 of 30 · 10 days to go</p>
+    <button class="btn manage" type="button" aria-pressed="false" id="manage"><i class="i i-edit"></i>Manage</button>
+    <button class="btn close" type="button" data-close><i class="i i-x"></i>Close<kbd aria-hidden="true">Esc</kbd></button>
+  </div>
+  <div class="bg-list" id="bg-list"></div>
+  <p class="ac-foot" id="bg-foot"></p>
+</dialog>
+
+<!-- v2.2: a ledger row's modal (Cash, Investments, Liabilities): that kind's accounts with subtotals, then their recent transactions; Property lists what you own, by hand -->
+<dialog class="accts lgr" id="ledger" aria-labelledby="ledger-h">
+  <h2 id="ledger-h">Cash</h2>
+  <div class="ac-top">
+    <label class="search"><i class="i i-search" aria-hidden="true"></i><span class="vh">Search transactions</span><input type="search" id="lgq" placeholder="Search a merchant, a category, an amount or a last 4" autocomplete="off" spellcheck="false"></label>
+    <p class="own-line">Values you set, by hand. <b>Your estimate</b>, not a bank's.</p>
+    <a class="btn add-bank own-add" href="?add=byhand" data-add-own><i class="i i-plus"></i>Add something you own</a>
+    <button class="btn close" type="button" data-close><i class="i i-x"></i>Close<kbd aria-hidden="true">Esc</kbd></button>
+  </div>
+  <div class="ac-sum"><p id="lg-line"></p></div>
+  <div class="ac-list lg-body" id="lg-body"></div>
+  <p class="ac-foot" id="lg-foot"></p>
+</dialog>
+
+<!-- v2.2: a file import, on a By file account. Vega leads it, so the accent tag, as on Add an account -->
+<dialog class="addbank imp" id="imp" aria-labelledby="imp-h">
+  <h2 id="imp-h">Import Coral Bank</h2>
+  <div class="ab-body"></div>
+</dialog>
+
+<!-- an account's detail view: the Backpack's own overlay (dialog.inspect), over the modal -->
+<dialog class="inspect money" id="peek" aria-labelledby="peek-h">
+  <header>
+    <h2 id="peek-h"></h2>
+    <p class="at"></p>
+    <div class="acts">
+      <button class="btn nav go-prev" type="button" aria-keyshortcuts="ArrowLeft"><kbd aria-hidden="true">←</kbd><span class="vh">Previous account</span></button>
+      <button class="btn nav go-next" type="button" aria-keyshortcuts="ArrowRight"><kbd aria-hidden="true">→</kbd><span class="vh">Next account</span></button>
+      <a class="btn" href="money-v2-home.html#letter"><i class="i i-reply"></i>Ask Vega about it</a>
+      <form method="dialog"><button class="btn close" aria-keyshortcuts="Escape"><kbd aria-hidden="true">Esc</kbd>Back to accounts</button></form>
+    </div>
+  </header>
+  <div class="view">
+    <section class="flow30" aria-labelledby="f30">
+      <header><h3 id="f30">Last 30 days</h3><p class="sum"></p></header>
+      <svg role="img" aria-label=""></svg>
+      <p class="cap"></p>
+    </section>
+    <ol class="tx" aria-label="Recent transactions, newest first"></ol>
+  </div>
+  <dl class="facts"></dl>
+</dialog>
+
+<!-- Add an account (v2.1's Add a bank): Vega leads it, so its tag is the accent -->
+<dialog class="addbank" id="add" aria-labelledby="add-h">
+  <h2 id="add-h">Add an account</h2>
+  <div class="ab-body"></div>
+</dialog>
+
+<dialog class="confirm wide" id="ask" aria-labelledby="ask-h" aria-describedby="ask-p">
+  <form method="dialog">
+    <h2 id="ask-h">Remove Harbor Credit Union?</h2>
+    <p id="ask-p">Its login leaves Financial accounts, and its 4 accounts leave the purse and your net worth. I stop counting it the moment you say so.</p>
+    <ul class="lose">
+      <li>The SimpleFIN access link is deleted from this machine. To cut it off at the source too, disconnect Star Quest on SimpleFIN Bridge's own page.</li>
+      <li>Its 1,204 transactions: keep them for the history and for my answers, or delete them with the login.</li>
+      <li>The October statement in your Items stays: it's a file, not part of the bank's login.</li>
+    </ul>
+    <p class="alt-hide">Only closing an account? <a href="?accounts=1&amp;hidden=1">Hide it instead</a>: it leaves net worth and keeps its history.</p>
+    <div class="acts"><button class="btn keep" value="keep" autofocus>Cancel</button><button class="btn under" value="delete">Remove and delete history</button><button class="btn send go" value="keep-history">Remove, keep history</button></div>
+  </form>
+</dialog>
+
+<script src="mock.js"></script>
+<script>
+// Mock only: made-up banks, accounts and transactions. Nothing here talks to a server.
+// kind → [label, ledger group]. Owed kinds are debts: shown positive with the word "owed" and a hatch, never red.
+const KIND = {
+  checking: ['Checking', 'cash'], savings: ['Savings', 'cash'], cd: ['CD', 'cash'], mm: ['Money market', 'cash'],
+  brokerage: ['Brokerage', 'inv'], roth: ['Roth IRA', 'inv'], ira: ['IRA', 'inv'], k401: ['401(k)', 'inv'], hsa: ['HSA', 'inv'], plan529: ['529 plan', 'inv'], sweep: ['Cash sweep', 'inv'],
+  property: ['Home', 'prop'], car: ['Car', 'prop'], thing: ['Other property', 'prop'], handcash: ['Cash', 'cash'],
+  card: ['Credit card', 'liab'], mortgage: ['Mortgage', 'liab'], auto: ['Car loan', 'liab'], iou: ['A loan someone holds', 'liab'],
+};
+const OWED = new Set(['card', 'mortgage', 'auto', 'iou']);
+// [id, name, kind, last 4, balance, hidden?]
+const BANKS = [
+  { id: 'atlas', name: 'Atlas Brokerage', via: 'Plaid', synced: '07:40 today', accts: [['atlas-joint', 'Joint brokerage', 'brokerage', '1450', 73610.80], ['atlas-529', "Kids' 529 plan", 'plan529', '1451', 22904.17], ['atlas-rollover', 'Rollover IRA', 'ira', '1452', 55120.00]] },
+  { id: 'bluewater', name: 'Bluewater Express', via: 'Plaid', synced: '07:40 today', accts: [['bw-gold', 'Bluewater Gold', 'card', '1005', 1876.40], ['bw-blue', 'Bluewater Blue Cash', 'card', '3005', 264.12]] },
+  { id: 'cascade', name: 'Cascade Savings', via: 'SimpleFIN Bridge', synced: '07:40 today', accts: [['cs-cd', '12-month CD', 'cd', '8811', 25000.00], ['cs-mm', 'Money market', 'mm', '6002', 9880.21], ['cs-emerg', 'Emergency fund', 'savings', '6003', 12000.00]] },
+  { id: 'fernway', name: 'Fernway Health', via: 'Plaid', synced: '07:40 today', accts: [['fw-hsa', 'Family HSA', 'hsa', '3302', 9440.00]] },
+  { id: 'granite', name: 'Granite Federal', via: 'Plaid', synced: '07:40 today', accts: [['gf-mortgage', 'Home mortgage', 'mortgage', '4471', 382140.00]] },
+  { id: 'harbor', name: 'Harbor Credit Union', via: 'SimpleFIN Bridge', synced: '07:40 today', accts: [['harbor-checking', 'Everyday checking', 'checking', '3321', 4212.18], ['harbor-savings', 'Rainy-day savings', 'savings', '2290', 18400.00], ['harbor-visa', 'Harbor Visa', 'card', '8812', 1284.50], ['harbor-kids', "Kids' savings", 'savings', '4407', 2150.00]] },
+  { id: 'keystone', name: 'Keystone Retirement', via: 'Plaid', synced: '07:40 today', accts: [['ks-401k', 'Northwind Payroll 401(k)', 'k401', '0042', 214880.10], ['ks-old', 'Old employer 401(k)', 'k401', '0019', 47302.66], ['ks-sam-ira', "Sam's IRA (closing)", 'ira', '0077', 38100.00, true], ['ks-sam-401k', "Sam's 401(k) (closing)", 'k401', '0078', 51240.00, true]] },
+  { id: 'lumen', name: 'Lumen Invest', via: 'Plaid', synced: '18 Nov 06:10', need: 'since 18 Nov', accts: [['lumen-brokerage', 'Long-run investing', 'brokerage', '5031', 142906.12], ['lumen-roth', 'Roth IRA', 'roth', '6620', 88410.55], ['lumen-ira', 'Traditional IRA', 'ira', '6621', 61200.30], ['lumen-hsa', 'Health savings', 'hsa', '7710', 16215.40], ['lumen-sweep', 'Cash sweep', 'sweep', '5032', 3120.44]] },
+  { id: 'meridian', name: 'Meridian Auto Finance', via: 'SimpleFIN Bridge', synced: '07:40 today', accts: [['ma-car', 'Car loan', 'auto', '7788', 14620.33]] },
+  { id: 'northwind', name: 'Northwind Bank', via: 'Plaid', synced: '07:40 today', accts: [['nw-joint', 'Joint checking', 'checking', '1186', 6830.44], ['nw-bills', 'Bills checking', 'checking', '5520', 2940.10], ['nw-hys', 'High-yield savings', 'savings', '7734', 31500.00], ['nw-vacation', 'Vacation savings', 'savings', '7735', 3450.00]] },
+  { id: 'orchard', name: 'Orchard Card', via: 'Plaid', synced: '07:40 today', accts: [['oc-cash', 'Orchard Cash card', 'card', '6610', 98.40]] },
+  { id: 'pinecrest', name: 'Pinecrest Bank', via: 'SimpleFIN Bridge', synced: '07:40 today', accts: [['pc-mc', 'Pinecrest Platinum Mastercard', 'card', '3318', 642.55], ['pc-student', 'Student checking (closed)', 'checking', '0912', 0, true]] },
+  { id: 'redwood', name: 'Redwood Card Co.', via: 'Plaid', synced: '07:40 today', accts: [['rw-travel', 'Redwood Travel card', 'card', '7211', 1530.00]] },
+  { id: 'summit', name: 'Summit Card Services', via: 'Plaid', synced: '07:40 today', accts: [['sm-rewards', 'Summit Rewards Visa', 'card', '2047', 2318.77], ['sm-cash', 'Summit Cash Back', 'card', '9930', 412.09]] },
+  { id: 'tidewater', name: 'Tidewater Bank', via: 'SimpleFIN Bridge', synced: '19 Nov 13:00', need: 'since yesterday', accts: [['tw-checking', 'Tidewater checking', 'checking', '2213', 1880.00], ['tw-savings', 'Tidewater savings', 'savings', '2214', 5400.00], ['tw-visa', 'Tidewater Visa Signature', 'card', '4590', 3104.88]] },
+];
+// v2.2: a bank no service reaches, kept up to date by file (CSV, OFX or QFX from the bank's own site)
+const FILEB = { id: 'coral', name: 'Coral Bank', via: 'file', file: true, synced: 'last imported 21 Oct', age: '30 days old', accts: [['coral-current', 'Coral current account', 'checking', '4410', 3240.55], ['coral-card', 'Coral credit card', 'card', '9021', 612.30]] };
+// v2.2: things you own or owe, by hand: a value you set, with its history. No login, no transactions
+const BYHAND = { id: 'byhand', name: 'Things you own or owe', via: 'manual', synced: 'values you set', manual: true, accts: [['home-estimate', 'Home', 'property', '', 640000], ['car-estimate', 'Family car', 'car', '', 14500], ['boat-estimate', 'Sailboat', 'thing', '', 9200], ['rosa-loan', 'Loan from Aunt Rosa', 'iou', '', 6000]] };
+// value history per by-hand item: [when, value]; the last is today's
+const HIST = {
+  'home-estimate': { set: '1 Nov', note: 'Two sales on our street, Oct', h: [['Nov 2023', 588000], ['Nov 2024', 604000], ['May 2025', 611000], ['Nov 2025', 625000], ['1 Nov 2026', 640000]] },
+  'car-estimate': { set: '14 Nov', note: 'Dealer trade-in quote', h: [['Mar 2024', 21800], ['Nov 2024', 19400], ['Nov 2025', 16900], ['14 Nov 2026', 14500]] },
+  'boat-estimate': { set: '3 Jun', note: 'Insured value', h: [['Jun 2024', 10500], ['Jun 2025', 9800], ['3 Jun 2026', 9200]] },
+  'rosa-loan': { set: '2 Feb', note: '$500 back each quarter, no interest', h: [['Feb 2025', 8000], ['Aug 2025', 7000], ['2 Feb 2026', 6000]] },
+};
+const GROUPS = [...BANKS, FILEB, BYHAND];
+const A = {}; // every account by id
+for (const g of GROUPS) g.accts = g.accts.map(([id, name, kind, mask, bal, hidden]) => (A[id] = { id, name, kind, mask, bal, hidden: !!hidden, bank: g }));
+const CHANGE = 6412.37; // since 1 Nov
+
+const q = new URLSearchParams(location.search);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let veiled = q.has('hide') || store.get('sq-veil') === '1';
+const DOTS = '$••••';
+const cents = n => '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = n => '$' + Math.round(Math.abs(n)).toLocaleString('en-US');
+const v = s => (veiled ? DOTS : s);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const owed = a => OWED.has(a.kind);
+const signed = a => (owed(a) ? -a.bal : a.bal);
+
+// ---------- totals ----------
+function totals() {
+  const t = { cash: 0, inv: 0, prop: 0, liab: 0 };
+  for (const a of Object.values(A)) if (!a.hidden) t[KIND[a.kind][1]] += a.bal;
+  t.assets = t.cash + t.inv + t.prop; t.nw = t.assets - t.liab;
+  return t;
+}
+const visible = g => g.accts.filter(a => !a.hidden);
+const nBanks = BANKS.length + 1, nAcc = () => Object.values(A).length, nHidden = () => Object.values(A).filter(a => a.hidden).length;
+const NEED = BANKS.filter(b => b.need);
+
+// ---------- the purse ----------
+const purse = document.getElementById('purse'), body = document.getElementById('purse-body'), fold = document.getElementById('fold');
+const put = (k, s) => { for (const e of document.querySelectorAll(`[data-k="${k}"]`)) e.textContent = s; };
+function drawPurse() {
+  const t = totals(), pct = (CHANGE / (t.nw - CHANGE) * 100).toFixed(1);
+  put('nw0', v(whole(t.nw))); put('nw', v(whole(t.nw)));
+  put('chg', veiled ? 'up $••••' : `up ${whole(CHANGE)} (+${pct}%)`); put('chg2', veiled ? '$•••• (••%)' : `${whole(CHANGE)} (+${pct}%)`);
+  put('nacc', nAcc()); put('counted', `Counted 07:40 today, next at 13:00. ${NEED.length} banks need a new login, so ${NEED.reduce((s, b) => s + visible(b).length, 0)} accounts show their last balance, and Coral Bank's file is 30 days old.`);
+  put('finsum', `${nBanks} banks, ${nAcc()} accounts · synced 07:40`);
+  const rows = [['cash', 'Cash', 'i-cash'], ['inv', 'Investments', 'i-grow'], ['prop', 'Property', 'i-house'], ['liab', 'Liabilities', 'i-card']];
+  const tb = purse.querySelector('.nw-ledger tbody'); tb.replaceChildren();
+  for (const [k, label, icon] of rows) {
+    const tr = el('tr', k === 'liab' ? 'owed-row' : null);
+    const th = el('th'); th.scope = 'row';
+    const lr = el('button', 'lr'); lr.type = 'button'; lr.dataset.ledger = k; lr.append(el('i', 'i ' + icon), label);
+    if (k === 'prop') lr.append(el('small', null, 'your estimate'));
+    lr.append(el('i', 'chev')); lr.onclick = () => openLedger(k); th.append(lr);
+    const amt = el('td', 'amt'); amt.append(v(whole(t[k])));
+    if (k === 'liab') { amt.prepend(el('span', 'hatch')); amt.append(el('em', null, ' owed')); }
+    tr.append(th, amt, el('td', 'pct', veiled ? '••%' : Math.round(t[k] / t.assets * 100) + '%'));
+    tb.append(tr);
+  }
+  drawTrend(); drawBudgetStrip();
+  says.textContent = veiled
+    ? `Amounts are hidden on this screen, and I won't say any out loud here either. Two banks need you to log in again, Lumen Invest and Tidewater: Reconnect is in Financial accounts on the ring.`
+    : `Net worth is up ${whole(CHANGE)} since 1 November, mostly the markets. Two banks need you to log in again, Lumen Invest since 18 November and Tidewater since yesterday, so their 8 accounts show their last balances. Reconnect is in Financial accounts on the ring.`;
+}
+const says = document.getElementById('vega-says');
+function setOpen(open, remember = true) {
+  body.hidden = !open; purse.classList.toggle('open', open);
+  fold.setAttribute('aria-expanded', open); purse.querySelector('.pb-t').textContent = open ? 'Purse' : 'Net worth'; fold.querySelector('.lbl').textContent = open ? 'Close the purse' : 'Open the purse';
+  if (remember) store.set('sq-purse', open ? 'open' : 'closed');
+}
+fold.onclick = () => setOpen(body.hidden);
+setOpen(q.get('purse') ? q.get('purse') === 'open' : store.get('sq-purse') === 'open', !q.get('purse'));
+
+// the trend: one line in the accent, weekly, ending today; hover a week for its figure
+let range = +(store.get('sq-purse-range') || 26);
+const SERIES = (() => {
+  const end = totals().nw, n = 52, out = []; let r = 7, walk = 0; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < n; i++) { walk += (rnd() - .46) * end * .006; out.push(end * .885 + end * .115 * (i / (n - 1)) + walk * Math.sin(Math.PI * i / (n - 1))); }
+  out[n - 1] = end; out[n - 4] = end - CHANGE * .97; return out;
+})();
+const week = i => { const d = new Date(2026, 10, 20); d.setDate(d.getDate() - 7 * (51 - i)); return d; };
+function drawTrend() {
+  const svg = purse.querySelector('.trend svg'), ns = 'http://www.w3.org/2000/svg', mk = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  for (const b of purse.querySelectorAll('.range button')) b.setAttribute('aria-pressed', +b.dataset.r === range);
+  const pts = SERIES.slice(52 - range), W = 640, H = 220, L = 6, R = 56, T = 14, B = 26;
+  const lo = Math.min(...pts), hi = Math.max(...pts), pad = (hi - lo) * .12, y0 = lo - pad, y1 = hi + pad;
+  const X = i => L + (W - L - R) * i / (pts.length - 1), Y = val => T + (H - T - B) * (1 - (val - y0) / (y1 - y0));
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.replaceChildren();
+  const defs = mk('defs', {}), g = mk('linearGradient', { id: 'nwfill', x1: 0, x2: 0, y1: 0, y2: 1 });
+  g.append(mk('stop', { offset: 0, 'stop-color': 'var(--c)', 'stop-opacity': .2 }), mk('stop', { offset: 1, 'stop-color': 'var(--c)', 'stop-opacity': 0 })); defs.append(g); svg.append(defs);
+  for (let k = 0; k < 3; k++) { const val = y0 + (y1 - y0) * (k + .5) / 3, y = Y(val); svg.append(mk('line', { class: 'grid', x1: L, x2: W - R, y1: y, y2: y })); const tx = mk('text', { class: 'tick', x: W - R + 8, y: y + 4 }); tx.textContent = veiled ? '$••' : '$' + (val / 1e6).toFixed(2) + 'M'; svg.append(tx); }
+  let last = -1;
+  pts.forEach((_, i) => { const d = week(52 - range + i), m = d.getMonth(); if (m !== last && i > 0) { const tx = mk('text', { class: 'tick', x: X(i), y: H - 6, 'text-anchor': 'middle' }); tx.textContent = d.toLocaleString('en-US', { month: 'short' }); svg.append(tx); } last = m; });
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(p).toFixed(1)}`).join(' ');
+  svg.append(mk('path', { class: 'area', d: `${line} L${X(pts.length - 1)} ${H - B} L${X(0)} ${H - B} Z` }), mk('path', { class: 'nw', d: line }));
+  svg.append(mk('circle', { class: 'end', cx: X(pts.length - 1), cy: Y(pts.at(-1)), r: 4 }));
+  pts.forEach((p, i) => { const c = mk('rect', { class: 'hit', x: X(i) - (W - L - R) / pts.length / 2, y: T, width: (W - L - R) / pts.length, height: H - T - B }); const t = mk('title', {}); t.textContent = `Week of ${week(52 - range + i).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}: ${veiled ? DOTS : whole(p)}`; c.append(t); svg.append(c); });
+  svg.setAttribute('aria-label', veiled ? 'Net worth over time; amounts hidden.' : `Net worth over the last ${range === 52 ? 'year' : range === 26 ? '6 months' : '3 months'}: from ${whole(pts[0])} to ${whole(pts.at(-1))}.`);
+}
+for (const b of purse.querySelectorAll('.range button')) b.onclick = () => { range = +b.dataset.r; store.set('sq-purse-range', range); drawTrend(); };
+
+// hide amounts: remembered per browser; every sum is the same dots, so not even its length shows
+const eye = document.getElementById('eye');
+function veil(on) {
+  veiled = on; document.body.classList.toggle('veiled', on);
+  eye.setAttribute('aria-pressed', on); eye.querySelector('.lbl').textContent = on ? 'Show amounts' : 'Hide amounts';
+  drawPurse(); if (accts.open) drawAccounts(); if (peek.open) show(at); if (budg.open) drawBudgets(); if (ledger.open) drawLedger();
+}
+eye.addEventListener('click', () => { veil(!veiled); store.set('sq-veil', veiled ? '1' : ''); });
+
+// ---------- the accounts modal ----------
+const accts = document.getElementById('accts'), list = document.getElementById('ac-list'), acq = document.getElementById('acq'), hidT = document.getElementById('hid-toggle');
+const openBanks = new Set(); let showHidden = false, lastHid = null, editing = null;
+const bal = (a, cls = '') => { const s = el('span', 'ac-bal amt ' + cls); if (owed(a)) { s.append(el('span', 'hatch'), v(cents(a.bal)), el('em', null, ' owed')); } else s.append(v(cents(a.bal))); return s; };
+const groupTotal = g => visible(g).reduce((s, a) => s + signed(a), 0);
+const hl = (text, needle) => { const f = document.createDocumentFragment(); if (!needle) { f.append(text); return f; } const i = text.toLowerCase().indexOf(needle); if (i < 0) { f.append(text); return f; } f.append(text.slice(0, i), el('mark', null, text.slice(i, i + needle.length)), text.slice(i + needle.length)); return f; };
+function matches(a, n) { return !n || [a.name, a.bank.name, KIND[a.kind][0], a.mask].some(s => s.toLowerCase().includes(n)); }
+function drawAccounts() {
+  const n = acq.value.trim().toLowerCase();
+  const order = [...BANKS].sort((a, b) => (!!b.need - !!a.need) || a.name.localeCompare(b.name)).concat(FILEB, BYHAND);
+  list.replaceChildren(); let hits = 0;
+  for (const g of order) {
+    const rows = g.accts.filter(a => (showHidden || !a.hidden) && matches(a, n));
+    if (n && !rows.length) continue;
+    hits += rows.length;
+    if (g.file || g.manual) { const d = el('h3', 'ac-div'); d.append(el('b', null, g.file ? 'By file' : 'By hand'), g.file ? ' · banks no service reaches: you import a file from their site' : ' · what you own or owe that no bank reports: a value you set'); list.append(d); }
+    const open = n ? true : openBanks.has(g.id);
+    const sec = el('section', 'bk' + (g.need ? ' need' : '') + (open ? ' open' : ''));
+    const head = el('div', 'bk-head');
+    const btn = el('button', 'bk-btn'); btn.type = 'button'; btn.setAttribute('aria-expanded', open);
+    const name = el('span', 'bk-name'); name.append(el('i', 'chev'), hl(g.name, n));
+    const sub = el('span', 'bk-sub');
+    if (g.need) { const badge = el('span', 'badge'); badge.append(el('span', 'stale-dia'), `needs a new login ${g.need}`); sub.append(badge); }
+    else if (g.file) { sub.append(el('span', 'file-tag', 'By file'), ` ${g.synced} · `, el('b', 'age', g.age)); }
+    else sub.append(g.manual ? g.synced : `synced ${g.synced}`);
+    const vis = visible(g).length, hid = g.accts.length - vis;
+    const cnt = el('span', 'bk-n', plural(vis, g.manual ? 'thing' : 'account') + (hid ? ` · ${hid} hidden` : ''));
+    const tot = groupTotal(g), totEl = el('span', 'bk-tot amt'); if (tot < 0) totEl.append(el('span', 'hatch'), v(whole(tot)), el('em', null, ' owed')); else totEl.append(v(whole(tot)));
+    btn.append(name, cnt, totEl, sub);
+    btn.onclick = () => { openBanks.has(g.id) ? openBanks.delete(g.id) : openBanks.add(g.id); drawAccounts(); };
+    head.append(btn);
+    if (g.need) { const r = el('a', 'btn reconnect', 'Reconnect'); r.href = '?add=renew'; r.dataset.renew = g.id; head.append(r); }
+    else if (g.file) { const r = el('a', 'btn reconnect', 'Import'); r.href = '?import=file'; r.dataset.import = g.id; head.append(r); }
+    else head.append(el('span', 'bk-pad'));
+    sec.append(head);
+    if (open) {
+      const ul = el('ul', 'ac-rows');
+      for (const a of rows) {
+        const li = el('li', 'ac' + (a.hidden ? ' is-hidden' : '') + (g.need ? ' stale' : '') + (g.manual ? ' hand' : ''));
+        const link = el('a', 'ac-main'); link.href = `?account=${a.id}`;
+        const nm = el('b'); nm.append(hl(a.name, n));
+        const meta = el('span', 'ac-meta'), kl = KIND[a.kind][0]; if (kl !== a.name) meta.append(hl(kl, n)); if (a.mask) { if (kl !== a.name) meta.append(' · '); meta.append(el('span', 'num', '···')); meta.lastChild.append(hl(a.mask, n)); }
+        if (a.hidden) meta.append(el('span', 'hid-tag', 'Hidden'));
+        if (g.manual) { meta.append(`${meta.childNodes.length ? ' · ' : ''}you set it ${HIST[a.id].set}`); }
+        link.append(nm, meta);
+        link.onclick = e => { e.preventDefault(); show(a.id); };
+        if (g.manual) {
+          const pen = el('button', 'btn quiet hide-btn pen'); pen.type = 'button'; pen.innerHTML = '<i class="i i-edit"></i><span>Update</span>';
+          pen.setAttribute('aria-label', `Update the value of ${a.name}`); pen.onclick = () => { editing = editing === a.id ? null : a.id; drawAccounts(); };
+          li.append(link, spark(a.id), bal(a), pen); ul.append(li);
+          if (editing === a.id) ul.append(valueEditor(a));
+          continue;
+        }
+        const hb = el('button', 'btn quiet hide-btn'); hb.type = 'button';
+        hb.innerHTML = a.hidden ? '<i class="i i-eye"></i><span>Unhide</span>' : '<i class="i i-eye-off"></i><span>Hide</span>';
+        hb.setAttribute('aria-label', `${a.hidden ? 'Unhide' : 'Hide'} ${a.name}`);
+        hb.onclick = () => { a.hidden = !a.hidden; lastHid = a; drawAccounts(); drawPurse(); };
+        li.append(link, bal(a), hb); ul.append(li);
+      }
+      sec.append(ul);
+      if (!n && g.manual) { const f = el('p', 'bk-foot'); f.append('Your estimates. The pencil sets a new value; I ask once a year (next 1 Nov 2027). · '); const ad = el('a', 'lnk-q', 'Add something you own or owe'); ad.href = '?add=byhand'; f.append(ad); sec.append(f); }
+      if (!n && g.file) { const f = el('p', 'bk-foot'); f.append('By file · columns remembered: Date, Details, Paid out, Paid in, Balance · '); const im = el('a', 'lnk-q', 'Import a file…'); im.href = '?import=file'; im.dataset.import = g.id; f.append(im, ' · '); const rm = el('a', 'lnk-q', 'Remove this bank…'); rm.href = '?remove=1'; rm.onclick = e => { e.preventDefault(); document.getElementById('ask').showModal(); }; f.append(rm); sec.append(f); }
+      if (!n && !g.manual && !g.file) { const f = el('p', 'bk-foot'); f.append(`Through ${g.via}${g.need ? ` · last synced ${g.synced}` : ''} · `); { const rm = el('a', 'lnk-q', 'Remove this bank…'); rm.href = '?remove=1'; rm.onclick = e => { e.preventDefault(); document.getElementById('ask').showModal(); }; f.append(rm); } sec.append(f); }
+    }
+    list.append(sec);
+  }
+  if (!list.children.length) list.append(el('p', 'ac-empty', `Nothing matches “${acq.value.trim()}”.${nHidden() && !showHidden ? ` ${plural(nHidden(), 'hidden account')} aren't searched: show them to include them.` : ''}`));
+  const line = document.getElementById('ac-line'); line.replaceChildren();
+  if (n) line.append(el('b', null, plural(hits, 'account')), ` match “${acq.value.trim()}”`);
+  else { line.append(el('b', null, `${nBanks} banks, ${nAcc()} accounts`), ` (${nHidden()} hidden) · synced 07:40 · `); const b = el('b', null, `${NEED.length} need a new login`); line.append(b, ' · 1 file to import'); }
+  hidT.textContent = showHidden ? `Hide the ${nHidden()} hidden` : `${nHidden()} hidden`; hidT.setAttribute('aria-pressed', showHidden);
+  const note = document.getElementById('ac-note');
+  note.hidden = !(showHidden || lastHid);
+  if (lastHid) { note.innerHTML = ''; note.append(`${lastHid.hidden ? 'Hid' : 'Unhid'} ${lastHid.name}. It is ${lastHid.hidden ? 'out of' : 'back in'} net worth. `); const u = el('button', 'lnk', 'Undo'); u.type = 'button'; u.onclick = () => { lastHid.hidden = !lastHid.hidden; lastHid = null; drawAccounts(); drawPurse(); }; note.append(u); }
+  else if (showHidden) note.textContent = 'Hidden accounts are greyed and marked. They stay out of net worth, the purse and alerts, and keep their history. Good for an account that is closed or being closed.';
+  const all = order.every(g => openBanks.has(g.id));
+  document.getElementById('expand-all').textContent = all ? 'Collapse all' : 'Expand all';
+}
+document.getElementById('expand-all').onclick = () => { const order = GROUPS; if (order.every(g => openBanks.has(g.id))) openBanks.clear(); else for (const g of order) openBanks.add(g.id); drawAccounts(); };
+hidT.onclick = () => { showHidden = !showHidden; lastHid = null; drawAccounts(); };
+acq.addEventListener('input', drawAccounts);
+accts.querySelector('[data-close]').onclick = () => accts.close();
+accts.addEventListener('click', e => { if (e.target === accts) accts.close(); });
+function openAccounts() { drawAccounts(); if (!accts.open) accts.showModal(); }
+for (const b of document.querySelectorAll('[data-accounts]')) b.onclick = openAccounts;
+
+// G opens and closes the purse (not while typing or with a dialog open)
+addEventListener('keydown', e => { if (e.key.toLowerCase() !== 'g' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, textarea, select') || document.querySelector('dialog[open]')) return; setOpen(body.hidden); });
+
+// ---------- an account's detail ----------
+const peek = document.getElementById('peek');
+let at = null;
+const RICH = {
+  'harbor-checking': { avail: 4212.18, inn: 5140.00, out: 6219.44, line: 'Rent, $1,650, goes out on 1 Dec. Pay landed on 17 Nov.',
+    tx: [['Today', [['20 Nov', 'Corner Grocer', 'Food · groceries', '−$46.12'], ['20 Nov', 'Metro Transit', 'Transport', '−$2.75']]],
+         ['Yesterday', [['19 Nov', 'Harbor Visa payment', 'Transfer to your card', '−$900.00'], ['19 Nov', 'Blue Door Café', 'Food · eating out', '−$18.40']]],
+         ['This week', [['18 Nov', 'City Water', 'Bills · water', '−$68.20', 'Bill'], ['17 Nov', 'Northwind Payroll', 'Pay', '+$2,570.00'], ['16 Nov', 'Corner Grocer', 'Food · groceries', '−$88.31'], ['15 Nov', 'Streamly', 'Subscriptions', '−$15.99', 'Repeats']]],
+         ['Earlier', [['14 Nov', 'Lantern Pharmacy', 'Health', '−$23.60'], ['12 Nov', 'Brightline Power', 'Bills · electricity', '−$94.18', 'Bill'], ['11 Nov', 'Blue Door Café', 'Food · eating out', '−$22.10']]]] },
+  'harbor-visa': { avail: '$3,715.50 of $5,000 left', inn: 900.00, out: 1612.33, line: 'Statement closes 25 Nov. Paid in full every month this year.', spike: 842,
+    tx: [['Yesterday', [['19 Nov', 'Northline Electronics', 'Electronics', '$842.00', 'Asked you'], ['19 Nov', 'Payment, thank you', 'From Everyday checking', '+$900.00']]],
+         ['This week', [['17 Nov', 'Fernway Fuel', 'Transport · fuel', '$51.07'], ['16 Nov', 'Pine & Pasta', 'Food · eating out', '$64.80'], ['14 Nov', 'Cloudbox', 'Subscriptions', '$2.99', 'Repeats']]],
+         ['Earlier', [['10 Nov', 'Corner Grocer', 'Food · groceries', '$112.45'], ['8 Nov', 'Paperleaf Books', 'Shopping', '$27.50']]]] },
+  'lumen-brokerage': { avail: 'n/a', inn: 500, out: 0, line: 'Two days old: Reconnect Lumen Invest to count it again.',
+    tx: [['Earlier', [['15 Nov', 'Monthly deposit', 'Transfer in', '+$500.00'], ['3 Nov', 'Dividend, Broad Market Fund', 'Dividend', '+$41.22']]]] },
+};
+function detailFor(a) {
+  if (RICH[a.id]) return RICH[a.id];
+  if (a.bank.manual) return { avail: 'n/a', inn: 0, out: 0, line: `A value you set on ${HIST[a.id].set}: ${HIST[a.id].note}. No transactions.`, tx: [] };
+  if (a.bank.file) return { avail: a.kind === 'card' ? 'n/a' : a.bal, inn: 2310, out: 2894.12, line: 'From the file you imported on 21 Oct. Nothing newer until the next file.', tx: [['From the last file', [['19 Oct', 'Harbourside Market', 'Food · groceries', '−$54.20'], ['18 Oct', 'Coral transfer', 'Uncategorized', '−$300.00'], ['17 Oct', 'Monthly salary', 'Pay', '+$2,310.00']]]] };
+  const g = KIND[a.kind][1];
+  if (a.kind === 'card') return { avail: 'n/a', inn: a.bal * .9, out: a.bal * 1.1, line: 'Paid in full last month.', tx: [['This week', [['17 Nov', 'Corner Grocer', 'Food · groceries', '$64.20'], ['15 Nov', 'Fernway Fuel', 'Transport · fuel', '$48.10']]], ['Earlier', [['6 Nov', 'Payment, thank you', 'From Joint checking', '+' + cents(a.bal * .9)]]]] };
+  if (OWED.has(a.kind)) return { avail: 'n/a', inn: a.kind === 'mortgage' ? 2950 : 412, out: 0, line: a.kind === 'mortgage' ? 'Next payment 1 Dec, $2,950.00.' : 'Next payment 5 Dec, $412.00.', tx: [['Earlier', [['1 Nov', 'Payment received', 'From Bills checking', '+' + (a.kind === 'mortgage' ? '$2,950.00' : '$412.00')]]]] };
+  if (g === 'inv') return { avail: 'n/a', inn: 500, out: 0, line: 'Contributions on the 15th.', tx: [['Earlier', [['15 Nov', 'Contribution', 'Transfer in', '+$500.00'], ['1 Nov', 'Dividend', 'Dividend', '+$38.90']]]] };
+  if (g === 'prop') return { avail: 'n/a', inn: 0, out: 0, line: 'A value you gave me on 1 Nov. No transactions.', tx: [] };
+  return { avail: a.bal, inn: 120, out: a.kind === 'checking' ? 900 : 0, line: 'Quiet this month.', tx: [['Earlier', [['1 Nov', 'Interest', 'Interest', '+$12.40']]]] };
+}
+function flowSvg(svg, p, seed) {
+  // 30 days: money in rises from the line (the accent), money out hangs below it (hatched); one axis, the same scale both ways
+  const days = 30, W = 600, H = 120, mid = 64; let r = seed;
+  const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+  const ins = Array(days).fill(0), outs = Array.from({ length: days }, () => (rnd() < .55 ? rnd() * p.out / 14 : 0));
+  if (p.inn) { ins[3] = p.inn / 2; ins[17] = p.inn / 2; }
+  if (p.spike) outs[29] = p.spike;
+  const max = Math.max(...ins, ...outs, 1), bw = W / days - 4;
+  const ns = 'http://www.w3.org/2000/svg', mk = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'none'); svg.replaceChildren();
+  const defs = mk('defs', {}), pat = mk('pattern', { id: 'hatch', width: 4, height: 4, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+  pat.append(mk('rect', { width: 1.6, height: 4, fill: 'var(--ink-2)' })); defs.append(pat); svg.append(defs);
+  for (let i = 0; i < days; i++) {
+    const x = i * (W / days) + 2, hi = ins[i] / max * (mid - 4), ho = outs[i] / max * (H - mid - 4);
+    const hit = mk('rect', { class: 'bar-hit', x, y: 0, width: bw + 4, height: H, fill: 'transparent' });
+    const t = mk('title', {}); t.textContent = `${i + 21 > 31 ? i - 10 + ' Nov' : i + 21 + ' Oct'}: in ${cents(ins[i])}, out ${cents(outs[i])}`; hit.append(t);
+    if (hi) svg.append(mk('rect', { class: 'bin', x, y: mid - hi, width: bw, height: hi, rx: 2 }));
+    if (ho) svg.append(mk('rect', { class: 'bout', x, y: mid + 1, width: bw, height: ho, rx: 2 }));
+    svg.append(hit);
+  }
+  svg.append(mk('line', { class: 'axis', x1: 0, x2: W, y1: mid + .5, y2: mid + .5 }));
+  svg.setAttribute('aria-label', `Last 30 days: ${cents(p.inn)} in, ${cents(p.out)} out.`);
+}
+function show(id) {
+  at = id; const a = A[id], g = a.bank, p = detailFor(a), sibs = g.accts.filter(x => showHidden || !x.hidden || x === a), i = sibs.indexOf(a);
+  document.getElementById('peek-h').textContent = a.name;
+  peek.querySelector('.at').textContent = `${i + 1} of ${sibs.length} at ${g.name}`;
+  const sum = peek.querySelector('.sum'); sum.replaceChildren();
+  sum.append(el('span', 'key in'), 'In ', el('b', null, v(cents(p.inn))), '   ', el('span', 'key out'), 'Out ', el('b', null, v(cents(p.out))));
+  flowSvg(peek.querySelector('svg'), p, Object.keys(A).indexOf(id) + 3);
+  peek.querySelector('.cap').textContent = p.line;
+  const tx = peek.querySelector('.tx'); tx.replaceChildren();
+  if (!p.tx.length) tx.append(el('li', 'day', 'No transactions: a value you set'));
+  for (const [day, rows] of p.tx) {
+    tx.append(el('li', 'day', day));
+    for (const [d, who, cat, amt, m] of rows) {
+      const li = el('li'), w = el('div', 'payee', who);
+      if (m) w.append(el('mark', m === 'Asked you' ? 'flag' : null, m));
+      w.append(el('span', null, cat));
+      li.append(el('time', null, d), w, el('span', 'amt' + (amt.startsWith('+') ? ' in' : ''), veiled ? '••••' : amt));
+      tx.append(li);
+    }
+  }
+  const f = peek.querySelector('.facts'); f.replaceChildren();
+  const fact = (t, d) => { const dd = el('dd'); typeof d === 'string' ? (dd.textContent = d) : dd.append(...d); f.append(el('dt', null, t), dd); };
+  if (owed(a)) { const dd = [el('span', 'hatch'), v(cents(a.bal)), ' owed']; fact('Owed', dd); } else fact('Balance', v(cents(a.bal)));
+  if (KIND[a.kind][1] !== 'prop') fact(a.kind === 'card' ? 'Credit left' : 'Available', p.avail === 'n/a' ? 'Not given by the bank' : typeof p.avail === 'string' ? v(p.avail) : v(cents(p.avail)));
+  fact('Counted', g.need ? `${g.synced}, needs a new login` : g.manual ? `You set it ${HIST[a.id].set}` : g.file ? 'Last imported 21 Oct, 30 days ago' : `Today 07:40`);
+  fact('Kind', KIND[a.kind][0]);
+  if (a.mask) fact('Number', `ending ${a.mask}`);
+  if (g.file) {
+    const kl = el('a', 'lnk', g.name); kl.href = '?accounts=1'; kl.onclick = e => { e.preventDefault(); peek.close(); };
+    const im = el('a', 'btn', 'Import a file'); im.href = '?import=file'; im.dataset.import = 'coral'; im.style.cssText = 'min-height:2.25rem;padding:0 .6rem;margin:.2rem 0 0 -.6rem;text-decoration:underline var(--c) 2px;text-underline-offset:3px';
+    fact('Bank', [kl, document.createElement('br'), document.createTextNode('By file: no service reaches it'), document.createElement('br'), im]);
+  }
+  if (!g.manual && !g.file) {
+    const key = el('span', 'k-state'); key.innerHTML = g.need ? '<span class="stale-dia"></span>Needs a new login' : '<i class="i i-tick"></i>Works';
+    const kl = el('a', 'lnk', g.name); kl.href = '?accounts=1'; kl.onclick = e => { e.preventDefault(); peek.close(); };
+    fact('Bank', [kl, document.createElement('br'), key, document.createTextNode(` · through ${g.via}`)]);
+    if (g.need) { const r = el('a', 'btn', 'Reconnect'); r.href = '?add=renew'; r.style.cssText = 'min-height:2.25rem;padding:0 .6rem;margin:.2rem 0 0 -.6rem;text-decoration:underline var(--c) 2px;text-underline-offset:3px'; f.lastChild.append(document.createElement('br'), r); }
+  }
+  fact('Alerts', a.kind === 'card' ? 'A charge over $250, a charge three times the usual, the statement due' : a.kind === 'checking' ? 'Under $500, a charge over $250, a bill due' : KIND[a.kind][1] === 'inv' ? 'A drop over 10% in a day' : 'None');
+  fact('In net worth', a.hidden ? 'No: hidden' : 'Yes');
+  const nv = el('p', 'never'); nv.innerHTML = '<i class="i i-lock"></i><span>I read this account to answer you and to watch for trouble. Nothing in Star Quest can move money out of it.</span>';
+  f.append(nv);
+  peek.querySelector('.go-prev').disabled = i === 0;
+  peek.querySelector('.go-next').disabled = i === sibs.length - 1;
+  peek.dataset.sibs = sibs.map(x => x.id).join(',');
+  if (!peek.open) peek.showModal();
+}
+peek.querySelector('.go-prev').onclick = () => { const s = peek.dataset.sibs.split(','); show(s[s.indexOf(at) - 1]); };
+peek.querySelector('.go-next').onclick = () => { const s = peek.dataset.sibs.split(','); show(s[s.indexOf(at) + 1]); };
+peek.addEventListener('click', e => { if (e.target === peek) peek.close(); });
+
+// ---------- Add an account (was Add a bank) ----------
+const add = document.getElementById('add'), abBody = add.querySelector('.ab-body');
+const face = '<span class="face"><img src="billion.svg" alt=""></span>';
+const abTop = (n, renew, labels = ['Choose how', 'Connect', 'Done']) => `<div class="ab-top"><ol class="steps" aria-label="Steps">${renew ? '<li data-n="1" aria-current="step">Log in again</li><li data-n="2">Counting</li>'
+  : labels.map((s, i) => `<li data-n="${i + 1}"${i + 1 === n ? ' aria-current="step"' : i + 1 < n ? ' class="did"' : ''}>${s}</li>`).join('')}</ol>
+  <button class="btn close" type="button" data-close><i class="i i-x"></i>Close<kbd aria-hidden="true">Esc</kbd></button></div>`;
+const vega = s => `<div class="vline">${face}<div><b>Vega</b><p>${s}</p></div></div>`;
+const lock = s => `<p class="lockline"><i class="i i-lock"></i><span>${s}</span></p>`;
+const newRow = (name, meta, amt, debt) => `<li class="ac"><span class="ac-main"><b>${name}</b><span class="ac-meta">${meta}</span></span><span class="ac-bal">${debt ? '<span class="hatch"></span>' : ''}${amt}${debt ? '<em> owed</em>' : ''}</span></li>`;
+const VIEWS = {
+  pick: () => `${abTop(1)}${vega('Let\'s add an account. Pick how Star Quest reaches it. Your Finnamon database is in the drop folder, copied from your other Mac, so bringing it over is quickest: no new logins and no re-import. Whatever you pick, you type any secret into a box here, never to me in chat.')}
+  <ol class="providers" aria-label="How to connect">
+    <li><a class="choice rec" href="?add=finnamon"><kbd>1</kbd><strong>Bring over from Finnamon <em class="rec-mark">Recommended</em></strong><span>Your copied <code>finnamon.db</code> becomes Star Quest's money store as it is, with every bank, transaction, budget and category. Its Plaid keys come too, so you don't log in again.</span><span class="cost">Free<small>uses your Plaid plan</small></span><ul><li>Shown when its files are in the drop folder</li><li>A dry run first, then one confirm</li></ul></a></li>
+    <li><a class="choice" href="?add=simplefin"><kbd>2</kbd><strong>SimpleFIN Bridge</strong><span>Connect your banks on SimpleFIN's site, then paste one setup token here. No developer account.</span><span class="cost">$15 a year<small>or $1.50 a month</small></span><ul><li>Up to 25 banks</li><li>Updates once a day</li><li>US banks</li></ul><p class="precheck"><i class="i i-search"></i><span><b>Is your bank on it?</b> SimpleFIN's bank list is free to search before you pay. Type a bank's name and I'll check it for you.</span></p></a></li>
+    <li><a class="choice" href="?add=plaid"><kbd>3</kbd><strong>Plaid</strong><span>Your own Plaid developer keys. You log in to the bank on Plaid's page; Star Quest never sees your bank password.</span><span class="cost">Free for 10 banks<small>Plaid's Trial plan</small></span><ul><li>Needs a Plaid account and Production access</li><li>Updates several times a day</li><li>US and Canada</li></ul></a></li>
+    <li><a class="choice" href="?add=file"><kbd>4</kbd><strong>Import a file</strong><span>A CSV or OFX you download from the bank's own site. Works for any bank, even one nobody else reaches.</span><span class="cost">Free<small>no keys at all</small></span><ul><li>Updates when you import again</li><li>CSV, OFX or QFX</li></ul></a></li>
+    <li><a class="choice own" href="?add=byhand"><kbd>5</kbd><strong>Something you own or owe</strong><span>A home, a car, a loan from family, cash at home: anything no bank reports. You give it a value; it counts in net worth as your estimate.</span><span class="cost">Free<small>by hand</small></span><ul><li>No login</li><li>Update the value any time</li></ul></a></li>
+  </ol>
+  <div class="ab-foot"><p class="grow">Not sure? SimpleFIN is the least setup for most US banks. Plaid is free, but Plaid's sign-up and approval take a while. A bank neither reaches comes in by file. Everything lands in Financial accounts on the ring.</p></div>`,
+  simplefin: () => `${abTop(2)}${vega('Two steps on SimpleFIN\'s side, then one here. The token you paste works once: Star Quest swaps it for a private access link and keeps only that, locked on this machine.')}
+  <ol class="howto">
+    <li><span>Open <a href="#">SimpleFIN Bridge<i class="i i-out"></i></a>, make an account ($15 a year) and connect your banks there.</span></li>
+    <li><span>On SimpleFIN, choose <b>New connection</b> for an app, and copy the setup token it shows.</span></li>
+    <li><span>Paste it below and press Connect. Every bank on that SimpleFIN account comes in at once.</span></li>
+  </ol>
+  <div class="field"><label for="tok">Setup token <small>a long line of letters and numbers</small></label><textarea id="tok" spellcheck="false" autocomplete="off">aHR0cHM6Ly9icmlkZ2Uuc2ltcGxlZmluLm9yZy9zaW1wbGVmaW4vY2xhaW0vZGVtby10b2tlbg</textarea></div>
+  ${lock('This box sends the token straight to Star Quest on this machine, into the money store\'s locked secrets file. It never goes through my chat, the page never shows it again, and workers can\'t read it.')}
+  <div class="ab-foot"><a class="btn back" href="?add=pick">Back</a><a class="btn send" href="?add=done">Connect</a></div>`,
+  plaid: () => `${abTop(2)}${vega('Plaid needs your own developer keys once. After that, each bank is one login on Plaid\'s own page. Your keys from Plaid\'s dashboard go in these boxes, not to me.')}
+  <div class="field"><label>Your Plaid account <small>Plaid dashboard → Team settings → Keys</small></label>
+    <div class="seg" role="radiogroup" aria-label="Plaid environment"><label><input type="radio" name="env" checked>Trial or Production</label><label><input type="radio" name="env">Sandbox (test banks)</label></div></div>
+  <div class="field two"><div class="field" style="margin:0"><label for="cid">client_id</label><input id="cid" value="6a1f0c9e2b7d4e" autocomplete="off" spellcheck="false"></div>
+    <div class="field" style="margin:0"><label for="sec">Secret</label><input id="sec" type="password" value="0000000000000000000000" autocomplete="off"></div></div>
+  ${lock('Saved to the money store\'s locked secrets file on this machine. Never shown again here, never in my chat, never readable by workers. It appears on your ring as <b>Plaid developer keys</b>.')}
+  <ol class="howto" style="margin-top:1rem">
+    <li><span>Save the keys, then <b>Log in to your bank on Plaid</b> opens Plaid's own page in a new tab.</span></li>
+    <li><span>Pick your bank and log in there. Big banks send you to their own site to say yes.</span></li>
+    <li><span>Come back here: the bank joins Financial accounts by itself.</span></li>
+  </ol>
+  <div class="ab-foot"><p class="grow">No Plaid account yet? Plaid's sign-up gives test keys at once; real banks need its Production access, which can take days.</p><a class="btn back" href="?add=pick">Back</a><a class="btn send" href="?add=done">Save and log in on Plaid</a></div>`,
+  file: () => `${abTop(2)}${vega('Download a CSV or OFX from your bank\'s site and drop it here. I\'ll show you the first rows so we can check money in and money out read the right way round.')}
+  <div class="picked"><i class="i i-doc"></i><span class="grow"><b>harbor-heloc-2026.csv</b><br><span class="num">CSV · 312 rows · 1 Jan to 19 Nov</span></span><a class="btn back" href="#">Another file</a></div>
+  <div class="field two"><div class="field"><label for="pn">New account</label><input id="pn" value="Home equity line" style="font-family:var(--font)"></div>
+  <div class="field"><label for="pk">Kind</label><select id="pk" style="font-family:var(--font)"><option>Loan (a debt)</option><option>Checking</option><option>Savings</option><option>Credit card</option></select></div></div>
+  <ol class="sample" aria-label="The first rows, as read"><li><span>Date</span><span>Description</span><span>Amount</span></li>
+    <li><time>19 Nov</time><span>Payment received</span><span class="amt">+$420.00</span></li>
+    <li><time>1 Nov</time><span>Interest charge</span><span class="amt">−$96.14</span></li>
+    <li><time>19 Oct</time><span>Payment received</span><span class="amt">+$420.00</span></li></ol>
+  <p class="signq">Money out shows with a minus. Does that look right? <a class="btn back" href="#">Flip it</a></p>
+  ${lock('A file holds no secret, so there is no login: the account sits in Financial accounts under <b>By file</b>, with the date of the last import. Importing the same file twice adds nothing twice.')}
+  <div class="ab-foot"><a class="btn back" href="?add=pick">Back</a><a class="btn send" href="?add=done">Import 312 rows</a></div>`,
+  finnamon: () => `${abTop(2)}${vega('I checked the copy of Finnamon\'s database from your other Mac without changing it. It opens as Star Quest\'s money store as it is: nothing is re-imported. Nobody types anything, and I never see the keys: Star Quest moves them itself.')}
+  <dl class="dl-note"><dt>From</dt><dd><code>finnamon.db</code> and <code>secrets.toml</code> in the drop folder, Finnamon 0.58 (migration 015)</dd><dt>Banks</dt><dd>3 Plaid logins, 8 accounts, including the house value you gave Finnamon</dd><dt>History</dt><dd>2,400 transactions since March 2024, with your categories and merchant names</dd><dt>Also</dt><dd>Your budgets, merchant rules and alert settings, as they are</dd><dt>Left behind</dt><dd>Telegram's bot token. Its owners and history stay in the file, unused</dd></dl>
+  ${lock('Star Quest backs up, moves the database into place, writes the Plaid keys into its own locked secrets file and deletes the copied secrets file. Stop Finnamon on the other Mac once the first sync works: both can sync the same Plaid login, but removing a bank in either removes it for both.')}
+  <div class="ab-foot"><a class="btn back" href="?add=pick">Back</a><a class="btn send" href="?add=done">Bring it over</a></div>`,
+  byhand: () => `${abTop(2, false, ['Choose how', 'Details', 'Done'])}${vega('Something no bank reports. Tell me what it is and what it\'s worth today, roughly: I count it in net worth as your estimate, keep each value you give me so you can see it change, and ask once a year whether it has.')}
+  <fieldset class="kinds"><legend>What is it?</legend>
+    <label><input type="radio" name="hk"><i class="i i-house"></i><span>A home</span></label>
+    <label><input type="radio" name="hk" checked><i class="i i-car"></i><span>A car</span></label>
+    <label><input type="radio" name="hk"><i class="i i-box"></i><span>Other property</span></label>
+    <label><input type="radio" name="hk"><i class="i i-owe"></i><span>A loan someone holds</span></label>
+    <label><input type="radio" name="hk"><i class="i i-cash"></i><span>Cash</span></label>
+  </fieldset>
+  <div class="field two"><div class="field"><label for="hn">Name</label><input id="hn" value="Family car" style="font-family:var(--font)"></div>
+  <div class="field"><label for="hv">Value today <small>roughly is fine</small></label><input id="hv" value="$14,500"></div></div>
+  <div class="field"><label for="hnote">Note <small>optional: where the number came from</small></label><input id="hnote" value="Dealer trade-in quote, 2021 hatchback" style="font-family:var(--font)"></div>
+  <p class="counts-as"><i class="i i-house"></i><span>Counts in <b>Property</b>, <i>your estimate</i>. Net worth goes up <b class="num">$14,500</b>. A home, a car or other property counts in Property; cash counts in Cash; a loan someone holds counts in Liabilities, <i>owed</i>.</span></p>
+  ${lock('No login and no secret: it is a number you keep. It sits in Financial accounts under <b>By hand</b>, where the pencil sets a new value. Nothing about it leaves this machine.')}
+  <div class="ab-foot"><a class="btn back" href="?add=pick">Back</a><a class="btn send" href="?accounts=1">Add it</a></div>`,
+  done: () => `${abTop(3)}<div class="won"><span class="coin" aria-hidden="true"></span><div><h3>Harbor Credit Union is in Financial accounts</h3><p>4 accounts and 412 transactions from the last 90 days. Your net worth counts them now.</p></div></div>
+  <ul class="ac-rows newp">${newRow('Everyday checking', 'Checking · <span class="num">···3321</span>', '$4,212.18')}${newRow('Rainy-day savings', 'Savings · <span class="num">···2290</span>', '$18,400.00')}${newRow('Harbor Visa', 'Credit card · <span class="num">···8812</span>', '$1,284.50', true)}${newRow("Kids' savings", 'Savings · <span class="num">···4407</span>', '$2,150.00')}</ul>
+  ${vega('I\'ll count it every morning and afternoon, and anything odd goes on the Bulletin under Money: a big charge, a low balance, a bill due. Hide any account you don\'t want counted from the accounts list. Ask me anything about it on Home.')}
+  <div class="ab-foot"><a class="btn back" href="?add=pick">Add another bank</a><a class="btn send" href="?accounts=1">See all accounts</a></div>`,
+  renew: () => `${abTop(1, true)}${vega('Lumen Invest asked you to log in again on 18 November; banks do that every so often. Plaid opens its own page, you log in there, and the same login works again: same 5 accounts, no history lost. I never see the login.')}
+  <dl class="dl-note"><dt>Bank</dt><dd>Lumen Invest · through Plaid · needs a new login since 18 Nov</dd><dt>Accounts</dt><dd>Long-run investing, Roth IRA, Traditional IRA, Health savings, Cash sweep: last synced 18 Nov</dd><dt>On Plaid</dt><dd>Plaid's update mode: the same bank login, renewed. Nothing new is billed.</dd></dl>
+  <p class="waiting"><i class="nib"></i>Waiting for you on Plaid's page… This plate fills in when you finish there.</p>
+  <div class="ab-foot"><p class="grow">Tidewater Bank renews on SimpleFIN's own site instead; if its token was cut off, paste a new one here.</p><a class="btn send" href="?accounts=1">Log in to Lumen on Plaid</a></div>`,
+};
+function openAdd(view) {
+  abBody.innerHTML = VIEWS[view]();
+  add.querySelector('h2').textContent = view === 'renew' ? 'Reconnect Lumen Invest' : 'Add an account';
+  abBody.querySelector('[data-close]').onclick = () => add.close();
+  if (!add.open) add.showModal();
+}
+for (const a of document.querySelectorAll('[data-add]')) a.addEventListener('click', e => { e.preventDefault(); openAdd('pick'); });
+document.addEventListener('click', e => {
+  const r = e.target.closest('a[data-renew]'); if (r) { e.preventDefault(); openAdd('renew'); return; }
+  const a = e.target.closest('.ab-body a[href^="?add="]'); if (a) { e.preventDefault(); openAdd(a.getAttribute('href').slice(5)); return; }
+  const s = e.target.closest('.ab-body a[href="?accounts=1"]'); if (s) { e.preventDefault(); add.close(); openAccounts(); }
+});
+
+// ================= v2.2 =================
+const svgEl = (t, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+
+// ---------- by hand: a small value-history line, and the pencil's editor ----------
+function spark(id, big) {
+  const h = HIST[id].h, W = big ? 220 : 76, H = big ? 46 : 22, P = big ? 5 : 3;
+  const vals = h.map(x => x[1]), lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const X = i => P + (W - 2 * P) * i / (h.length - 1), Y = val => P + (H - 2 * P) * (1 - (val - lo) / span);
+  const svg = svgEl('svg', { class: 'spark' + (big ? ' big' : ''), viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  svg.append(svgEl('path', { d: h.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(x[1]).toFixed(1)}`).join(' ') }));
+  h.forEach((x, i) => { const c = svgEl('circle', { cx: X(i), cy: Y(x[1]), r: i === h.length - 1 ? (big ? 3.5 : 2.4) : (big ? 2.2 : 0), class: i === h.length - 1 ? 'now' : '' }); const t = svgEl('title', {}); t.textContent = `${x[0]}: ${veiled ? DOTS : whole(x[1])}`; c.append(t); svg.append(c); });
+  svg.setAttribute('aria-label', veiled ? 'Value history; amounts hidden.' : `Value history: ${h.map(x => `${x[0]} ${whole(x[1])}`).join(', ')}.`);
+  return svg;
+}
+function valueEditor(a) {
+  const li = el('li', 'ac-edit'), H = HIST[a.id];
+  li.innerHTML = `<div class="field"><label for="ve">New value today <small>was ${v(whole(a.bal))}, set ${H.set}</small></label><input id="ve" value="${veiled ? '' : '$14,200'}" placeholder="$"></div>
+    <div class="field"><label for="vn">Note <small>optional</small></label><input id="vn" value="Private-sale price, similar cars" style="font-family:var(--font)"></div>
+    <div class="ve-acts"><button class="btn quiet lnk-q" type="button">Remove it…</button><span class="grow"></span><button class="btn back" type="button" data-cancel>Cancel</button><button class="btn send" type="button">Save the value</button></div>
+    <p class="ve-hist">${H.h.map(x => `<span>${x[0]} <b class="num">${v(whole(x[1]))}</b></span>`).join('')}</p>`;
+  li.querySelector('[data-cancel]').onclick = () => { editing = null; drawAccounts(); };
+  return li;
+}
+
+// ---------- budgets ----------
+const DAY = 20, DAYS = 30, PACE = DAY / DAYS;
+// [id, name, spent so far, limit, what it counts (shown when the name doesn't say), kind of cover]
+const BUDGETS = [
+  { id: 'shopping', name: 'Shopping', spent: 684, limit: 600, covers: '', top: 'Parcelhub $268, Linen & Co. $171, Paperleaf Books $112' },
+  { id: 'subs', name: 'Subscriptions', spent: 88, limit: 95, covers: '6 merchants: Streamly, Tunewave, Cloudbox, Cinebox, Fitloop, Pagewise', top: 'Tunewave renews on the 26th, $10.99' },
+  { id: 'eating', name: 'Eating out', spent: 402, limit: 450, covers: '', top: 'Pine & Pasta, Blue Door Café' },
+  { id: 'coffee', name: 'Coffee', spent: 41, limit: 60, covers: 'Coffee shops, and Blue Door Café before 11:00' },
+  { id: 'transport', name: 'Transport', spent: 96, limit: 200, covers: 'Fuel, transit, parking' },
+  { id: 'fun', name: 'Fun', spent: 46, limit: 180, covers: 'Entertainment, hobbies' },
+  { id: 'home', name: 'Home and garden', spent: 0, limit: 250, covers: '' },
+  { id: 'gifts', name: 'Gifts', spent: 0, limit: 375, covers: '' },
+];
+const UNCAT = { n: 14, sum: 1136.20 };
+const pctOf = b => b.spent / b.limit;
+const near = b => pctOf(b) >= .85;
+function bbar(spent, limit, pace) {
+  const p = spent / limit, over = p > 1, d = el('div', 'bbar' + (over ? ' over' : '') + (p >= .85 && !over ? ' near' : ''));
+  const f = el('span', 'fill'); f.style.width = Math.min(100, p * 100) + '%'; d.append(f);
+  if (over) { const o = el('span', 'past'); o.style.width = Math.min(45, (p - 1) / p * 100) + '%'; d.append(o); }
+  if (pace) { const t = el('span', 'pace'); t.style.left = PACE * 100 + '%'; t.title = `Day ${DAY} of ${DAYS}: an even pace would be ${Math.round(PACE * 100)}% by now`; d.append(t); }
+  d.setAttribute('role', 'img'); d.setAttribute('aria-label', veiled ? 'Budget use; amounts hidden.' : `${Math.round(p * 100)}% of the limit used${over ? `, ${whole(spent - limit)} over` : ''}.`);
+  return d;
+}
+const bState = b => b.spent > b.limit ? [el('span', 'hatch'), v(whole(b.spent - b.limit)), el('em', null, ' over')] : [v(whole(b.limit - b.spent)), el('em', null, ' left')];
+function drawBudgetStrip() {
+  const sec = document.getElementById('budgets'), spent = BUDGETS.reduce((s, b) => s + b.spent, 0), limit = BUDGETS.reduce((s, b) => s + b.limit, 0);
+  const ov = sec.querySelector('.bud-overall'); ov.replaceChildren();
+  const top = el('p', 'bo-top'); top.append(el('b', null, 'Overall'), el('span', 'bo-fig amt'));
+  top.lastChild.append(el('strong', null, v(whole(spent))), ` of ${v(whole(limit))}`);
+  ov.append(top, bbar(spent, limit, true));
+  const sub = el('p', 'bo-sub'); sub.append(veiled ? '••% used' : `${Math.round(spent / limit * 100)}% used`, ' · ', v(whole(limit - spent)), ' left · ', `${DAYS - DAY} days to go`, el('span', 'pace-key', ' · the tick is an even pace'));
+  ov.append(sub);
+  const ul = sec.querySelector('.bud-cats'); ul.replaceChildren();
+  const hot = BUDGETS.filter(near).sort((a, b) => pctOf(b) - pctOf(a)).slice(0, 4);
+  for (const b of hot) {
+    const li = el('li', 'bc' + (b.spent > b.limit ? ' over' : ''));
+    const h = el('p', 'bc-top'); h.append(el('b', null, b.name), el('span', 'amt', `${v(whole(b.spent))} / ${v(whole(b.limit))}`));
+    const st = el('p', 'bc-sub'); st.append(...bState(b)); if (!veiled) st.append(` · ${Math.round(pctOf(b) * 100)}%`);
+    li.append(h, bbar(b.spent, b.limit), st); ul.append(li);
+  }
+  const more = el('p', 'bo-more'); const mb = el('button', 'lnk', `${BUDGETS.length - hot.length} more on track`); mb.type = 'button'; mb.onclick = () => openBudgets(false);
+  const ub = el('button', 'lnk', `Uncategorized (${UNCAT.n})`); ub.type = 'button'; ub.onclick = () => openLedger('cash', true);
+  more.append(mb, ' · ', ub, ' counts toward no budget'); ov.append(more);
+}
+const budg = document.getElementById('budg'), bgList = document.getElementById('bg-list'), manageBtn = document.getElementById('manage');
+let managing = false, pickerFor = null;
+const MERCHANTS = [['Streamly', 1], ['Tunewave', 1], ['Cloudbox', 1], ['Cinebox', 1], ['Fitloop', 1], ['Pagewise', 1], ['Parcelhub', 0], ['Corner Grocer', 0], ['Blue Door Café', 0]];
+const CATS = ['Food · groceries', 'Food · eating out', 'Coffee', 'Shopping', 'Electronics', 'Subscriptions', 'Transport · fuel', 'Transport · transit', 'Bills · water', 'Bills · electricity', 'Health', 'Fun', 'Gifts', 'Home and garden', 'Pay', 'Transfer', 'Interest'];
+function picker(b) {
+  const box = el('div', 'bpick');
+  box.innerHTML = `<label class="search"><i class="i i-search" aria-hidden="true"></i><span class="vh">Find a category or merchant</span><input type="search" placeholder="Find a category or a merchant you've paid" value=""></label>
+    <div class="bp-cols"><fieldset><legend>Categories</legend>${['Subscriptions', 'Fun', 'Shopping', 'Coffee'].map(c => `<label><input type="checkbox">${c}</label>`).join('')}</fieldset>
+    <fieldset><legend>Merchants you've paid</legend>${MERCHANTS.map(([m, on]) => `<label><input type="checkbox"${on ? ' checked' : ''}>${m}</label>`).join('')}</fieldset></div>
+    <p class="bp-note">${b.name} counts 6 merchants, any category. A charge that two budgets count is counted once in Overall.</p>`;
+  return box;
+}
+function drawBudgets() {
+  bgList.replaceChildren(); budg.classList.toggle('managing', managing);
+  manageBtn.setAttribute('aria-pressed', managing); manageBtn.lastChild.textContent = managing ? 'Done' : 'Manage';
+  const spent = BUDGETS.reduce((s, b) => s + b.spent, 0), limit = BUDGETS.reduce((s, b) => s + b.limit, 0);
+  const ov = el('section', 'bg-row overall');
+  const t = el('p', 'bg-top'); t.append(el('b', null, 'Overall'), el('span', 'amt', ''));
+  t.lastChild.append(el('strong', null, v(whole(spent))), ` of ${v(whole(limit))}`);
+  ov.append(t, bbar(spent, limit, true));
+  const os = el('p', 'bg-sub'); os.append(veiled ? '••% used' : `${Math.round(spent / limit * 100)}% used`, ' · ', v(whole(limit - spent)), ` left · ${DAYS - DAY} days to go · ${BUDGETS.length} budgets`); ov.append(os);
+  bgList.append(ov);
+  const rows = [...BUDGETS].sort((a, b) => pctOf(b) - pctOf(a));
+  const ul = el('ul', 'bg-rows');
+  for (const b of rows) {
+    const li = el('li', 'bg-row' + (b.spent > b.limit ? ' over' : ''));
+    if (!managing) {
+      const top = el('p', 'bg-top'); top.append(el('b', null, b.name), el('span', 'amt', `${v(whole(b.spent))} of ${v(whole(b.limit))}`));
+      li.append(top);
+      if (b.covers) li.append(el('p', 'bg-covers', b.covers));
+      li.append(bbar(b.spent, b.limit));
+      const st = el('p', 'bg-sub'); st.append(...bState(b)); if (!veiled) st.append(` · ${Math.round(pctOf(b) * 100)}%`); if (b.top && !veiled) st.append(el('span', 'bg-top3', ` · ${b.top}`));
+      li.append(st);
+    } else {
+      li.classList.add('edit');
+      const nm = el('div', 'bm-name'); nm.append(el('b', null, b.name));
+      const cv = el('span', 'bg-covers', b.covers || `the ${b.name} category`); nm.append(cv);
+      const pen = el('button', 'btn quiet bm-pen'); pen.type = 'button'; pen.innerHTML = '<i class="i i-edit"></i><span>What it counts</span>'; pen.setAttribute('aria-expanded', pickerFor === b.id);
+      pen.onclick = () => { pickerFor = pickerFor === b.id ? null : b.id; drawBudgets(); };
+      const lim = el('label', 'bm-lim'); lim.innerHTML = `<span class="vh">Monthly limit for ${b.name}</span><span class="cur">$</span><input inputmode="numeric" value="${veiled ? '' : b.limit}"><span class="per">a month</span>`;
+      const rm = el('button', 'btn quiet bm-rm'); rm.type = 'button'; rm.innerHTML = '<i class="i i-x"></i><span>Remove</span>'; rm.setAttribute('aria-label', `Remove the ${b.name} budget`);
+      li.append(nm, pen, lim, rm);
+      if (pickerFor === b.id) li.append(picker(b));
+    }
+    ul.append(li);
+  }
+  bgList.append(ul);
+  if (managing) {
+    const add = el('section', 'bg-row bm-new');
+    add.innerHTML = `<h3>Add a budget</h3><div class="bm-new-row"><label class="field"><span class="vh">Name</span><input placeholder="A name, e.g. Kids' activities" style="font-family:var(--font)"></label>
+      <button class="btn quiet bm-pen" type="button"><i class="i i-edit"></i><span>Pick categories or merchants</span></button>
+      <label class="bm-lim"><span class="vh">Monthly limit</span><span class="cur">$</span><input inputmode="numeric" placeholder="0"><span class="per">a month</span></label>
+      <button class="btn send" type="button"><i class="i i-plus"></i>Add</button></div>
+      <p class="bp-note">A budget can be one category, several, or merchants with no category of their own, like subscriptions. Or ask Vega on Home to suggest limits from your last three months.</p>`;
+    bgList.append(add);
+  }
+  const un = el('p', 'bg-uncat'); const ub = el('button', 'lnk', `Uncategorized (${UNCAT.n})`); ub.type = 'button'; ub.onclick = () => { budg.close(); openLedger('cash', true); };
+  un.append(ub, ' ', el('span', 'amt', v(cents(UNCAT.sum))), ' · counts toward no budget. Most came in with Coral Bank\'s file; give them a category and they count.');
+  bgList.append(un);
+  document.getElementById('bg-foot').textContent = managing
+    ? 'Changes save as you make them. A new limit counts from the 1st of this month. Removing a budget keeps its history.'
+    : 'Only spending counts: pay, transfers between your accounts and card payments don\'t. Over a limit is hatched, never red; a budget going over goes on the Bulletin under Money, once.';
+}
+function openBudgets(manage) { managing = !!manage; drawBudgets(); if (!budg.open) budg.showModal(); }
+manageBtn.onclick = () => { managing = !managing; pickerFor = null; drawBudgets(); };
+budg.querySelector('[data-close]').onclick = () => budg.close();
+budg.addEventListener('click', e => { if (e.target === budg) budg.close(); });
+for (const b of document.querySelectorAll('[data-budgets]')) b.onclick = () => openBudgets(false);
+
+// ---------- a ledger row's modal ----------
+const ledger = document.getElementById('ledger'), lgBody = document.getElementById('lg-body'), lgq = document.getElementById('lgq');
+let lgKind = 'cash', lgPick = -1, lgUncat = false;
+const LG = { cash: ['Cash', 'i-cash'], inv: ['Investments', 'i-grow'], prop: ['Property', 'i-house'], liab: ['Liabilities', 'i-card'] };
+// recent transactions across a kind's accounts: [date, merchant, last 4, category, amount] (positive is money in)
+const LTX = {
+  cash: [['20 Nov', 'Corner Grocer', '3321', 'Food · groceries', -46.12], ['20 Nov', 'Metro Transit', '3321', 'Transport · transit', -2.75], ['19 Nov', 'Harbor Visa payment', '3321', 'Transfer', -900], ['19 Nov', 'Blue Door Café', '3321', 'Coffee', -18.40], ['18 Nov', 'City Water', '3321', 'Bills · water', -68.20],
+    ['18 Nov', 'Transfer to savings', '1186', 'Transfer', -500], ['17 Nov', 'Northwind Payroll', '3321', 'Pay', 2570], ['17 Nov', 'Northwind Payroll', '1186', 'Pay', 3120], ['16 Nov', 'Corner Grocer', '3321', 'Food · groceries', -88.31], ['15 Nov', 'Streamly', '3321', 'Subscriptions', -15.99],
+    ['15 Nov', 'Interest', '7734', 'Interest', 104.22], ['14 Nov', 'Lantern Pharmacy', '3321', 'Health', -23.60], ['12 Nov', 'Brightline Power', '5520', 'Bills · electricity', -94.18], ['19 Oct', 'Harbourside Market', '4410', '', -54.20], ['18 Oct', 'Coral transfer', '4410', '', -300]],
+  inv: [['18 Nov', 'Dividend, Broad Market Fund', '1450', 'Dividend', 212.40], ['15 Nov', 'Contribution', '0042', 'Transfer in', 1150], ['15 Nov', 'Monthly deposit', '5031', 'Transfer in', 500], ['14 Nov', 'Contribution', '3302', 'Transfer in', 300], ['3 Nov', 'Dividend, Broad Market Fund', '5031', 'Dividend', 41.22], ['1 Nov', 'Contribution', '1451', 'Transfer in', 250]],
+  liab: [['19 Nov', 'Northline Electronics', '8812', 'Electronics', -842], ['19 Nov', 'Payment, thank you', '8812', 'Transfer', 900], ['18 Nov', 'Parcelhub', '2047', 'Shopping', -134.50], ['17 Nov', 'Fernway Fuel', '8812', 'Transport · fuel', -51.07], ['16 Nov', 'Pine & Pasta', '8812', 'Food · eating out', -64.80],
+    ['15 Nov', 'Linen & Co.', '1005', 'Shopping', -171], ['14 Nov', 'Cloudbox', '8812', 'Subscriptions', -2.99], ['12 Nov', 'Tunewave', '9930', 'Subscriptions', -10.99], ['10 Nov', 'Corner Grocer', '8812', 'Food · groceries', -112.45], ['8 Nov', 'Paperleaf Books', '8812', 'Shopping', -27.50],
+    ['1 Nov', 'Payment received', '4471', 'Transfer', 2950], ['16 Oct', 'Coral card charge', '9021', '', -86.10]],
+};
+function lgAccounts(k) { return Object.values(A).filter(a => !a.hidden && KIND[a.kind][1] === k); }
+function lgTx(k) { const n = lgq.value.trim().toLowerCase(); return (LTX[k] || []).filter(t => (!lgUncat || !t[3]) && (!n || [t[1], t[3] || 'uncategorized', t[2], cents(t[4])].some(s => s.toLowerCase().includes(n)))); }
+function catButton(t, i) {
+  const wrap = el('span', 'catw');
+  const b = el('button', 'cat-btn' + (t[3] ? '' : ' none')); b.type = 'button'; b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', lgPick === i);
+  b.append(t[3] || 'Uncategorized', el('i', 'chev')); b.setAttribute('aria-label', `Category for ${t[1]}: ${t[3] || 'none'}. Change it`);
+  b.onclick = () => { lgPick = lgPick === i ? -1 : i; drawLedger(); };
+  wrap.append(b);
+  if (lgPick === i) {
+    const m = el('div', 'catpick');
+    m.innerHTML = `<label class="search"><i class="i i-search" aria-hidden="true"></i><span class="vh">Find a category</span><input type="search" placeholder="Find a category" value=""></label>
+      <ul role="listbox" aria-label="Categories">${CATS.slice(0, 9).map(c => `<li role="option" aria-selected="${c === t[3]}">${c}${c === t[3] ? '<i class="i i-tick"></i>' : ''}</li>`).join('')}</ul>
+      <label class="cp-all"><input type="checkbox" checked>Every ${t[1]} charge, from now on</label>
+      <p class="cp-note">Moves it between budgets too: ${t[3] ? `out of ${t[3]}` : 'into whichever budget counts the new category'}.</p>`;
+    wrap.append(m);
+  }
+  return wrap;
+}
+function drawLedger() {
+  const k = lgKind, [label, icon] = LG[k], t = totals();
+  document.getElementById('ledger-h').textContent = label;
+  ledger.classList.toggle('is-prop', k === 'prop');
+  const line = document.getElementById('lg-line'); line.replaceChildren();
+  const accs = lgAccounts(k);
+  const amt = el('b', 'amt'); if (k === 'liab') amt.append(el('span', 'hatch'), v(whole(t.liab)), el('em', null, ' owed')); else amt.append(v(whole(t[k])));
+  line.append(amt, ` across ${plural(accs.length, k === 'prop' ? 'thing' : 'account')} · ${veiled ? '••' : Math.round(t[k] / t.assets * 100)}% of what you own`, k === 'prop' ? ' · your estimate' : '');
+  lgBody.replaceChildren();
+  // accounts, grouped by type, with subtotals
+  const ORDER = ['checking', 'savings', 'mm', 'cd', 'handcash', 'brokerage', 'roth', 'ira', 'k401', 'hsa', 'plan529', 'sweep', 'property', 'car', 'thing', 'card', 'mortgage', 'auto', 'iou'];
+  const types = {}; for (const a of [...accs].sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind))) (types[a.kind] ||= []).push(a);
+  const sec = el('section', 'lg-accts'); sec.append(el('h3', 'lg-h', k === 'prop' ? 'What you own, by hand' : 'Accounts'));
+  for (const [kind, list] of Object.entries(types)) {
+    const sub = list.reduce((s, a) => s + a.bal, 0);
+    const g = el('div', 'lg-type'); const h = el('p', 'lg-sub');
+    const sa = el('span', 'amt'); if (OWED.has(kind)) sa.append(el('span', 'hatch'), v(whole(sub)), el('em', null, ' owed')); else sa.append(v(whole(sub)));
+    h.append(el('b', null, KIND[kind][0] === 'Home' ? 'Homes' : KIND[kind][0]), el('span', 'n', plural(list.length, k === 'prop' ? 'item' : 'account')), sa);
+    g.append(h);
+    const ul = el('ul', 'ac-rows lg-rows');
+    for (const a of list) {
+      const li = el('li', 'ac' + (a.bank.manual ? ' hand' : '') + (a.bank.need ? ' stale' : ''));
+      const m = el('a', 'ac-main'); m.href = `?account=${a.id}`; m.onclick = e => { e.preventDefault(); show(a.id); };
+      const meta = el('span', 'ac-meta');
+      if (a.bank.manual) { const h0 = HIST[a.id].h[0]; meta.append(`you set it ${HIST[a.id].set} · ${HIST[a.id].note}`); if (k === 'prop') { meta.append(document.createElement('br'), `first ${v(whole(h0[1]))} in ${h0[0]} · ${HIST[a.id].h.length} values`); } }
+      else { meta.append(a.bank.name, ' · ', el('span', 'num', '···' + a.mask)); if (a.bank.file) meta.append(el('span', 'file-tag', 'By file')); if (a.bank.need) meta.append(' · last balance 18 Nov'); }
+      m.append(el('b', null, a.name), meta);
+      if (a.bank.manual) { const pen = el('button', 'btn quiet hide-btn pen'); pen.type = 'button'; pen.innerHTML = '<i class="i i-edit"></i><span>Update</span>'; pen.setAttribute('aria-label', `Update the value of ${a.name}`); li.append(m, spark(a.id, k === 'prop'), bal(a), pen); }
+      else li.append(m, bal(a));
+      ul.append(li);
+    }
+    g.append(ul); sec.append(g);
+  }
+  lgBody.append(sec);
+  if (k === 'prop') {
+    const f = el('div', 'lg-prop-foot');
+    f.innerHTML = `<p>Property is the sum of what you own, by hand: values you set, not a bank's. Each dot on a line is a value you gave; the last is today's. I ask once a year whether they've changed (next on 1 Nov 2027), on the Bulletin.</p>
+      <p><a class="lnk" href="?add=byhand" data-add-own><i class="i i-plus"></i>Add something you own</a> &nbsp; <span class="lnk-q">A loan someone holds sits in Liabilities, not here.</span></p>`;
+    lgBody.append(f);
+    document.getElementById('lg-foot').textContent = 'No transactions: a thing you own has a value, not a statement. The house\'s mortgage is a debt and sits under Liabilities.';
+    return;
+  }
+  // recent transactions across those accounts
+  const tx = lgTx(k), ts = el('section', 'lg-tx');
+  const th = el('div', 'lg-txh'); th.append(el('h3', 'lg-h', lgUncat ? `Uncategorized (${UNCAT.n})` : 'Recent transactions'), el('span', null, lgUncat ? 'counting toward no budget, newest first' : `across these ${accs.length} accounts, newest first`));
+  if (lgUncat) { const c = el('button', 'lnk', 'Show every transaction'); c.type = 'button'; c.onclick = () => { lgUncat = false; drawLedger(); }; th.append(c); }
+  ts.append(th);
+  const ol = el('ol', 'ltx');
+  const hd = el('li', 'ltx-head'); for (const s of ['Date', 'Merchant', 'Account', 'Category', 'Amount']) hd.append(el('span', null, s)); ol.append(hd);
+  tx.forEach((r, i) => {
+    const li = el('li', lgPick === i ? 'picking' : '');
+    const amt = el('span', 'amt' + (r[4] > 0 ? ' in' : ''), veiled ? '••••' : (r[4] > 0 ? '+' : '−') + cents(r[4]));
+    li.append(el('time', null, r[0]), el('b', 'mer', r[1]), el('span', 'num last4', '···' + r[2]), catButton(r, i), amt);
+    ol.append(li);
+  });
+  if (!tx.length) ol.append(el('li', 'ac-empty', `Nothing matches “${lgq.value.trim()}”.`));
+  ts.append(ol); lgBody.append(ts);
+  const more = el('p', 'lg-more'); more.append(`Showing ${tx.length} of ${k === 'cash' ? '1,382' : k === 'inv' ? '214' : '2,046'} this year. Search reaches all of them. `); const ask = el('a', 'lnk', 'Ask Vega about these'); ask.href = 'money-v2-home.html#letter'; more.append(ask); lgBody.append(more);
+  document.getElementById('lg-foot').textContent = 'A new category sticks: for this charge, or for every charge from that merchant if you tick the box. It moves the charge between budgets, and Vega\'s answers use it.';
+}
+function openLedger(k, uncat) { lgKind = k; lgUncat = !!uncat; lgPick = -1; lgq.value = ''; drawLedger(); if (!ledger.open) ledger.showModal(); }
+lgq.addEventListener('input', () => { lgPick = -1; drawLedger(); });
+ledger.querySelector('[data-close]').onclick = () => ledger.close();
+ledger.addEventListener('click', e => { if (e.target === ledger) ledger.close(); if (e.target.closest('[data-add-own]')) { e.preventDefault(); ledger.close(); openAdd('byhand'); } });
+
+// ---------- a file import on a By file account: file, match columns (CSV only, remembered per bank), preview, done ----------
+const imp = document.getElementById('imp'), impBody = imp.querySelector('.ab-body');
+const impTop = n => abTop(n, false, ['Choose a file', 'Match columns', 'Preview', 'Done']);
+const COLS = [['Date', ['03/10/2026', '04/10/2026', '04/10/2026'], 'date'], ['Details', ['HARBOURSIDE MKT 0412', 'CORAL XFER REF 88213', 'PAYROLL NORTHWIND'], 'desc'], ['Paid out', ['54.20', '300.00', ''], 'debit'], ['Paid in', ['', '', '2310.00'], 'credit'], ['Balance', ['3,912.75', '3,612.75', '5,922.75'], 'bal'], ['Type', ['POS', 'TFR', 'BGC'], 'skip']];
+const MAPS = [['date', 'Date'], ['desc', 'Description'], ['amount', 'Amount'], ['debit', 'Money out'], ['credit', 'Money in'], ['bal', 'Balance'], ['skip', 'Ignore']];
+const IMPV = {
+  file: () => `${impTop(1)}${vega('Coral Bank\'s last file was imported on 21 October. Download a new one from Coral\'s site: any range is fine, even one that overlaps the last file. Rows I already have are skipped.')}
+  <label class="drop-zone big"><i class="i i-upload"></i><b>Drop a CSV, OFX or QFX file here</b><span>or <span class="lnk">pick one from this computer</span></span><input type="file" accept=".csv,.ofx,.qfx" class="vh"></label>
+  <dl class="dl-note"><dt>Into</dt><dd>Coral current account <span class="num">···4410</span> · Coral Bank · By file</dd><dt>Last file</dt><dd><span class="num">coral-statement-oct.csv</span>, imported 21 Oct: 3 Sep to 20 Oct, 196 rows</dd><dt>Columns</dt><dd>Remembered for Coral Bank: a CSV like the last one skips straight to the preview</dd></dl>
+  <div class="ab-foot"><p class="grow">Where on Coral's site? <i>Accounts → Statements → Download → CSV</i>. Or ask me on Home to fetch it in a browser while you're signed in to Coral: you log in, I download it, nothing is saved but the file.</p><a class="btn send" href="?import=match">Use coral-nov.csv</a></div>`,
+  match: () => `${impTop(2)}${vega('This is the first CSV from Coral Bank, so tell me once which column is which. I\'ve guessed from the headers and the first rows: check the guesses. I remember them for Coral, so next time this step is skipped. OFX and QFX files never need it.')}
+  <div class="picked"><i class="i i-doc"></i><span class="grow"><b>coral-nov.csv</b><br><span class="num">CSV · 230 rows · 3 Oct to 19 Nov · dates read as day/month/year</span></span><a class="btn back" href="?import=file">Another file</a></div>
+  <div class="cols" role="table" aria-label="The file's columns and what they mean">${COLS.map(([h, ex, m]) => `<div class="col" role="row"><p class="col-h" role="columnheader">${h}</p><select aria-label="${h} is">${MAPS.map(([k, l]) => `<option${k === m ? ' selected' : ''}>${l}</option>`).join('')}</select><ol class="col-ex">${ex.map(x => `<li>${x || '<span class="nil">empty</span>'}</li>`).join('')}</ol></div>`).join('')}</div>
+  <div class="field"><label>Money in and out</label><div class="seg" role="radiogroup" aria-label="How the file gives amounts"><label><input type="radio" name="am">One amount column</label><label><input type="radio" name="am" checked>Paid out and paid in, two columns</label></div></div>
+  <p class="signq"><span><b>Read as:</b> 3 Oct, Harbourside Market, <span class="num">−$54.20</span>, balance <span class="num">$3,912.75</span>. Right way round?</span> <a class="btn back" href="#">Flip in and out</a></p>
+  <label class="remember"><input type="checkbox" checked><span><b>Remember these columns for Coral Bank</b><br><span class="dim">Next time a Coral CSV goes straight to the preview. Change them from the account's foot.</span></span></label>
+  <div class="ab-foot"><a class="btn back" href="?import=file">Back</a><a class="btn send" href="?import=preview">Preview the rows</a></div>`,
+  preview: () => `${impTop(3)}${vega('212 rows are new. 18 I already have from the October file, so I\'ll skip them: same date, amount, details and balance. The closing balance matches the file.')}
+  <div class="imp-count"><p><b class="num">212</b> new</p><p class="dim"><b class="num">18</b> already imported <span>(skipped)</span></p><p class="dim"><b class="num">0</b> unreadable</p></div>
+  <ol class="sample prev" aria-label="Rows from the file, newest first"><li><span>Date</span><span>Details</span><span>Amount</span><span>Balance</span></li>
+    <li><time>19 Nov</time><span>Harbourside Market</span><span class="amt">−$61.08</span><span class="amt">$3,240.55</span></li>
+    <li><time>18 Nov</time><span>Northwind Payroll</span><span class="amt">+$2,310.00</span><span class="amt">$3,301.63</span></li>
+    <li><time>17 Nov</time><span>Coral transfer</span><span class="amt">−$300.00</span><span class="amt">$991.63</span></li>
+    <li class="gap"><span>… 207 more new rows …</span></li>
+    <li><time>21 Oct</time><span>Tidepool Coffee</span><span class="amt">−$4.60</span><span class="amt">$3,604.15</span></li>
+    <li class="skip"><time>20 Oct</time><span>Harbourside Market <mark>already in</mark></span><span class="amt">−$38.90</span><span class="amt">$3,608.75</span></li>
+    <li class="skip"><time>19 Oct</time><span>Harbourside Market <mark>already in</mark></span><span class="amt">−$54.20</span><span class="amt">$3,647.65</span></li>
+    <li class="gap"><span>… 16 more already imported, 3 Oct to 18 Oct …</span></li></ol>
+  <dl class="dl-note"><dt>Balance</dt><dd>The file ends at <span class="num">$3,240.55</span> on 19 Nov: that becomes the account's balance</dd><dt>Categories</dt><dd>196 of the 212 get one from the merchant names you've already sorted; 16 come in Uncategorized</dd><dt>Alerts</dt><dd>Run on the new rows once they're in. Nothing older than 7 days raises one</dd></dl>
+  <div class="ab-foot"><a class="btn back" href="?import=match">Back</a><a class="btn send" href="?import=done">Import 212 rows</a></div>`,
+  done: () => `${impTop(4)}<div class="won"><span class="coin" aria-hidden="true"></span><div><h3>Coral Bank is up to date</h3><p>212 rows in, 18 skipped. Coral current account now reads <b class="num">$3,240.55</b>, last imported today.</p></div></div>
+  ${vega('Net worth counts the new balance now. 16 rows came in without a category: they\'re in <b>Uncategorized</b> on the budgets list. I\'ll put a note on the Bulletin when this file is 30 days old again, around 19 December.')}
+  <div class="ab-foot"><a class="btn back" href="?import=file">Import another file</a><a class="btn send" href="?accounts=1">Back to accounts</a></div>`,
+};
+function openImport(view) {
+  impBody.innerHTML = IMPV[view]();
+  impBody.querySelector('[data-close]').onclick = () => imp.close();
+  if (!imp.open) imp.showModal();
+}
+document.addEventListener('click', e => {
+  const i = e.target.closest('a[data-import]'); if (i) { e.preventDefault(); openImport('file'); return; }
+  const a = e.target.closest('#imp a[href^="?import="]'); if (a) { e.preventDefault(); openImport(a.getAttribute('href').slice(8)); return; }
+  const s = e.target.closest('#imp a[href="?accounts=1"]'); if (s) { e.preventDefault(); imp.close(); openAccounts(); }
+});
+
+// ---------- start ----------
+veil(veiled);
+if (q.get('accounts') === 'all') for (const g of GROUPS) openBanks.add(g.id);
+if (q.has('hidden')) { showHidden = true; openBanks.add('keystone'); openBanks.add('pinecrest'); setTimeout(() => list.querySelectorAll('.bk')[8]?.scrollIntoView({ block: 'start' }), 50); }
+if (q.has('q')) acq.value = q.get('q');
+if (q.has('accounts') || q.has('account')) openAccounts();
+if (q.get('account') in A) { openBanks.add(A[q.get('account')].bank.id); drawAccounts(); show(q.get('account')); }
+if (q.get('add') in VIEWS) openAdd(q.get('add'));
+if (q.has('remove')) document.getElementById('ask').showModal();
+if (q.has('open')) { for (const id of q.get('open').split(',')) openBanks.add(id); if (q.has('edit')) editing = q.get('edit'); drawAccounts(); setTimeout(() => list.querySelector('.ac-div')?.scrollIntoView({ block: 'start' }), 50); }
+if (q.has('budgets')) openBudgets(q.get('budgets') === 'manage');
+if (q.get('budgets') === 'manage' && !q.has('at')) { pickerFor = 'subs'; drawBudgets(); }
+if (q.has('budgets') && q.get('at') === 'end') setTimeout(() => { bgList.scrollTop = bgList.scrollHeight; }, 50);
+if (q.get('ledger') in LG) { openLedger(q.get('ledger')); if (q.has('pick')) { lgPick = +q.get('pick'); drawLedger(); } if (q.has('at')) setTimeout(() => lgBody.querySelector('.lg-tx')?.scrollIntoView({ block: 'start' }), 50); }
+if (q.get('import') in IMPV) { if (q.has('accounts')) { openBanks.add('coral'); drawAccounts(); } openImport(q.get('import')); }
+</script>
+</body>
+</html>

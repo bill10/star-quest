@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1206" role="img" aria-label="Vega, the ship&#8217;s explorer: a cream soft space suit with a steel helmet ring at the collar and a constellation patch, big curls with flight goggles pushed up, holding a brass astrolabe">
+<title>Vega (option 3: explorer)</title>
+<!-- Vega, option 3 of 3 for the Space theme: the explorer. Original illustration for Star Quest, in billion.svg's style and framing. Poses are picked with a fragment: #work, #talk, #listen (default: idle). The rim light is the two <use href="#coat"> / <use href="#hair"> fills in Space grey, which the server recolours to the accent. -->
+<style>
+  .talk-only, .work-only { display: none; }
+  #work:target ~ .fig .work-only { display: inline; }
+  #work:target ~ .fig .idle-only { display: none; }
+  #work:target ~ .fig .head { transform: rotate(-5deg) translate(-8px, 20px); }
+  #work:target ~ .fig .pupils { transform: translate(-7px, 13px); }
+  #work:target ~ .fig .brows { transform: translateY(7px); }
+  #work:target ~ .fig .lid-low { display: inline; }
+  #talk:target ~ .fig .smile { display: none; }
+  #talk:target ~ .fig .talk-only { display: inline; }
+  #listen:target ~ .fig .head { transform: rotate(4deg) translate(0, 6px); }
+  #listen:target ~ .fig .brows { transform: translateY(-7px); }
+  .lid-low { display: none; }
+  .head { transform-origin: 450px 520px; transition: transform .4s; }
+  @media (prefers-reduced-motion: no-preference) {
+    .upper { animation: breathe 5.2s ease-in-out infinite; transform-origin: 450px 1000px; }
+    .head-wrap { animation: nod 5.2s -.6s ease-in-out infinite; transform-origin: 450px 520px; }
+    .eyes { animation: blink 6.3s linear infinite; transform-origin: 470px 318px; }
+    .jaw-a { animation: jaw .42s steps(1) infinite; }
+    .jaw-b { animation: jaw .42s -.21s steps(1) infinite; }
+    .twinkle { animation: twinkle 2.6s ease-in-out infinite; }
+    #work:target ~ .fig .tool { animation: tool 1.3s ease-in-out infinite; transform-origin: 420px 790px; }
+  }
+  @keyframes breathe { 50% { transform: translateY(-7px) scale(1.006); } }
+  @keyframes nod { 50% { transform: rotate(.9deg) translateY(2px); } }
+  @keyframes blink { 0%, 95.5%, 100% { transform: scaleY(1); } 97.2% { transform: scaleY(.06); } }
+  @keyframes jaw { 0% { opacity: 1; } 50% { opacity: 0; } }
+  @keyframes twinkle { 50% { opacity: .45; } }
+  @keyframes tool { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(18deg); } }
+</style>
+<defs>
+  <path id="coat" d="M360 566C296 566 232 584 186 616C136 652 116 720 110 800C100 940 92 1080 90 1206H810C808 1080 800 940 790 800C784 720 764 652 714 616C668 584 604 566 540 566C520 606 380 606 360 566Z"/>
+  <path id="hair" d="M330 360C300 350 290 320 302 296C282 276 284 240 304 226C290 200 300 168 326 160C324 128 350 104 380 106C392 80 428 68 456 80C480 58 520 60 540 80C572 70 606 90 612 120C640 128 656 160 646 186C668 206 664 244 640 256C648 280 636 304 612 310C600 272 576 244 540 236C490 252 430 250 398 240C384 266 378 306 372 346C358 362 342 366 330 360Z"/>
+  <clipPath id="coat-clip"><use href="#coat"/></clipPath>
+  <clipPath id="hair-clip"><use href="#hair"/></clipPath>
+  <clipPath id="face-clip"><path id="face" d="M346 296C342 214 424 168 492 176C560 184 592 246 584 322C578 378 558 428 518 464C494 486 462 492 438 482C394 462 350 396 346 296Z"/></clipPath>
+</defs>
+
+<g id="idle"/><g id="talk"/><g id="work"/><g id="listen"/>
+
+<g class="fig">
+<g class="upper">
+  <path d="M396 440C396 500 392 540 372 560C420 612 500 612 532 556C514 530 508 496 512 456Z" fill="#a86c4b"/>
+  <path d="M396 440C396 500 392 540 372 560C392 580 414 590 440 594C446 556 470 512 512 470C480 492 432 488 396 440Z" fill="#84503a"/>
+  <!-- soft suit with rim light -->
+  <use href="#coat" fill="#c4ccd6"/>
+  <g clip-path="url(#coat-clip)">
+    <use href="#coat" x="13" y="5" fill="#d6cfbf"/>
+    <!-- lit plane -->
+    <path d="M570 600C660 610 740 650 768 720C792 820 800 1000 806 1206H630C656 1040 650 860 604 740Z" fill="#e9e3d6"/>
+    <!-- charcoal joint panels down the sides -->
+    <path d="M86 760C120 690 160 646 214 624L250 700C200 730 160 790 138 860L120 1206H86Z" fill="#2b3038"/>
+    <path d="M814 760C780 690 740 646 686 624L650 700C700 730 740 790 762 860L780 1206H814Z" fill="#3a414b"/>
+    <!-- quilting -->
+    <path d="M250 700C320 680 400 676 452 678C520 676 590 684 650 700M232 800C320 780 400 776 452 778C520 776 600 784 668 800M220 900C320 880 400 876 452 878C520 876 610 884 680 900M212 1000C320 980 400 976 452 978C520 976 620 984 690 1000" stroke="#b0a796" stroke-width="5" fill="none"/>
+    <path d="M300 640C292 760 290 900 292 1206M610 640C620 760 624 900 622 1206" stroke="#b0a796" stroke-width="5" fill="none"/>
+    <!-- fold shadow -->
+    <path d="M440 620L430 1206H476L466 620Z" fill="#b0a796"/>
+    <!-- harness straps -->
+    <path d="M252 640L330 1206H366L290 640Z" fill="#3b2f26"/>
+    <path d="M648 640L570 1206H534L610 640Z" fill="#4a3b2f"/>
+  </g>
+
+  <!-- chest control unit -->
+  <g transform="rotate(-4 330 790)">
+    <rect x="262" y="742" width="136" height="92" rx="12" fill="#2b3038"/>
+    <rect x="276" y="756" width="62" height="30" rx="5" fill="#0a2230"/>
+    <path d="M284 772H302M308 772H330" stroke="#9fe8ff" stroke-width="5"/>
+    <circle cx="362" cy="770" r="9" fill="#ff8a5c"/><circle cx="380" cy="770" r="5" fill="#9fe8ff"/>
+    <path d="M278 806H388M278 820H360" stroke="#55606c" stroke-width="5"/>
+  </g>
+
+  <!-- helmet-seal ring at the collar: back of the ring, the opening, the neck through it, then the front lip -->
+  <ellipse cx="452" cy="572" rx="156" ry="50" fill="#6b7580"/>
+  <ellipse cx="452" cy="568" rx="150" ry="46" fill="#9aa4ae"/>
+  <ellipse cx="452" cy="566" rx="120" ry="32" fill="#1b1f24"/>
+  <path d="M396 440C396 500 392 540 372 560C380 576 394 590 410 596L500 596C516 586 526 572 532 556C514 530 508 496 512 456Z" fill="#a86c4b"/>
+  <path d="M396 440C396 500 392 540 372 560C392 580 414 590 440 594C446 556 470 512 512 470C480 492 432 488 396 440Z" fill="#84503a"/>
+  <path d="M296 568A156 50 0 0 0 608 568L572 566A120 32 0 0 1 332 566Z" fill="#9aa4ae"/>
+  <path d="M302 574A150 46 0 0 0 602 574A150 40 0 0 1 302 574Z" fill="#6b7580"/>
+  <path d="M340 590C400 606 500 606 560 590" stroke="#d3dae0" stroke-width="4" fill="none"/>
+  <path d="M310 548A150 46 0 0 1 594 548" stroke="#d3dae0" stroke-width="4" fill="none" opacity=".7"/>
+  <!-- latches and a status light -->
+  <g fill="#4c555f"><rect x="330" y="592" width="26" height="20" rx="4"/><rect x="548" y="592" width="26" height="20" rx="4"/></g>
+  <circle cx="452" cy="612" r="7" fill="#9fe8ff"/><circle class="twinkle" cx="452" cy="612" r="13" fill="#9fe8ff" opacity=".3"/>
+
+  <!-- constellation patch on the shoulder -->
+  <g transform="translate(36 -18) rotate(8 668 676)">
+    <circle cx="668" cy="676" r="46" fill="#1a2440"/>
+    <circle cx="668" cy="676" r="46" fill="none" stroke="#e8b85a" stroke-width="5"/>
+    <path d="M640 702L656 664L684 660L700 690M656 664L668 640" stroke="#f3eee2" stroke-width="3" fill="none"/>
+    <g fill="#fff"><circle cx="640" cy="702" r="4"/><circle cx="656" cy="664" r="5"/><circle cx="684" cy="660" r="4"/><circle cx="700" cy="690" r="4.5"/><circle cx="668" cy="640" r="3.5"/></g>
+  </g>
+
+  <!-- brass astrolabe, held up -->
+  <g class="idle-only"><g transform="translate(-14 -50)">
+    
+    <path d="M578.7 756.2C578.7 727.7 605.3 727.7 605.3 756.2" fill="none" stroke="#c8963e" stroke-width="7.6"/>
+    <circle cx="592" cy="836" r="76" fill="#c8963e"/>
+    <circle cx="592" cy="836" r="64.6" fill="#7d5a24"/>
+    <circle cx="592" cy="836" r="76" fill="none" stroke="#f0c977" stroke-width="2.8499999999999996" stroke-dasharray="2.8499999999999996 8.549999999999999"/>
+    <circle cx="592" cy="836" r="55.1" fill="none" stroke="#e8c47a" stroke-width="2.8499999999999996"/>
+    <ellipse cx="592" cy="843.6" rx="47.5" ry="26.125000000000004" fill="none" stroke="#f3dca6" stroke-width="2.8499999999999996"/>
+    <path d="M536.9 836H647.1" stroke="#e8c47a" stroke-width="2.375"/>
+    <path d="M616.7 807.5L618.6 812.5L623.9 812.8L619.7 816.1L621.2 821.2L616.7 818.3L612.2 821.2L613.7 816.1L609.5 812.8L614.8 812.5Z" fill="#fff3cf"/><path d="M563.5 845.5L564.9 849.3L568.9 849.4L565.8 851.9L566.9 855.8L563.5 853.6L560.1 855.8L561.2 851.9L558.1 849.4L562.1 849.3Z" fill="#fff3cf"/>
+    <g class="rule"><path d="M521.7 858.8L662.3 813.2" stroke="#3a2a14" stroke-width="6.6499999999999995" stroke-linecap="round"/><path d="M521.7 858.8L662.3 813.2" stroke="#f0c977" stroke-width="2.375"/></g>
+    <circle cx="592" cy="836" r="6.6499999999999995" fill="#f0c977"/>
+    <!-- forearm and gloved hand -->
+    <path d="M790 820C808 920 800 990 760 1010C710 1032 650 1010 620 980L640 900C670 930 700 940 716 920C710 880 704 850 698 800Z" fill="#d6cfbf"/>
+    <path d="M790 820C808 920 800 990 760 1010C780 960 780 890 768 820Z" fill="#e9e3d6"/>
+    <path d="M596 906C580 880 584 856 604 850C620 846 640 852 652 870L678 904C690 924 680 948 656 954C628 960 606 936 596 906Z" fill="#2b3038"/>
+    <path d="M604 868C610 860 620 858 630 862M600 890C608 882 620 880 630 884" stroke="#4c555f" stroke-width="4" fill="none"/>
+    <path d="M640 900L700 880L716 920L656 944Z" fill="#3b2f26"/>
+  </g></g>
+
+  <!-- working: sighting with the astrolabe, the rule swinging -->
+  <g class="work-only">
+    <g class="tool">
+    <path d="M402.5 685C402.5 647.5 437.5 647.5 437.5 685" fill="none" stroke="#c8963e" stroke-width="10"/>
+    <circle cx="420" cy="790" r="100" fill="#c8963e"/>
+    <circle cx="420" cy="790" r="85" fill="#7d5a24"/>
+    <circle cx="420" cy="790" r="100" fill="none" stroke="#f0c977" stroke-width="3.75" stroke-dasharray="3.75 11.25"/>
+    <circle cx="420" cy="790" r="72.5" fill="none" stroke="#e8c47a" stroke-width="3.75"/>
+    <ellipse cx="420" cy="800" rx="62.5" ry="34.375" fill="none" stroke="#f3dca6" stroke-width="3.75"/>
+    <path d="M347.5 790H492.5" stroke="#e8c47a" stroke-width="3.125"/>
+    <path d="M452.5 752.5L455.0 759.1L462.0 759.4L456.5 763.8L458.4 770.6L452.5 766.7L446.6 770.6L448.5 763.8L443.0 759.4L450.0 759.1Z" fill="#fff3cf"/><path d="M382.5 802.5L384.4 807.5L389.6 807.7L385.5 811.0L386.9 816.1L382.5 813.1L378.1 816.1L379.5 811.0L375.4 807.7L380.6 807.5Z" fill="#fff3cf"/>
+    <g class="rule"><path d="M327.5 820L512.5 760" stroke="#3a2a14" stroke-width="8.75" stroke-linecap="round"/><path d="M327.5 820L512.5 760" stroke="#f0c977" stroke-width="3.125"/></g>
+    <circle cx="420" cy="790" r="8.75" fill="#f0c977"/></g>
+    <path d="M790 780C810 860 810 960 768 1004C710 1050 610 1030 560 990L590 930C640 960 690 950 704 920C700 870 690 830 676 750Z" fill="#d6cfbf"/>
+    <path d="M520 900C500 880 500 852 520 840C540 830 566 836 580 856L606 900C616 924 600 946 576 948C552 950 530 928 520 900Z" fill="#2b3038"/>
+  </g>
+</g>
+
+<g class="head-wrap"><g class="head">
+
+  <!-- ear -->
+  <path d="M340 322C324 316 318 338 322 358C326 380 340 396 356 390Z" fill="#a86c4b"/>
+  <path d="M334 336C328 346 332 366 342 374" stroke="#7a4a33" stroke-width="5" fill="none"/>
+
+  <!-- face -->
+  <use href="#face" fill="#c88a63"/>
+  <g clip-path="url(#face-clip)">
+    <path d="M340 240C372 244 384 278 392 330C398 390 430 440 472 500L330 500Z" fill="#a0664a"/>
+    <path d="M386 232C430 250 490 256 536 232C566 244 584 268 592 300L600 150L370 150Z" fill="#a0664a"/>
+    <path d="M524 350C556 344 574 356 570 380C560 410 530 436 506 448C530 420 534 386 524 350Z" fill="#dea47b"/>
+  </g>
+
+  <!-- nose -->
+  <path d="M520 306C528 340 546 372 548 384C550 396 530 402 512 396" fill="none" stroke="#8a5238" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M528 330C536 352 544 370 546 382C540 390 530 392 522 392C530 374 532 350 528 330Z" fill="#dea47b"/>
+
+  <!-- eyes -->
+  <g class="eyes">
+    <path d="M404 322C420 298 464 296 484 322C464 342 422 342 404 322Z" fill="#f4ecdf"/>
+    <path d="M536 318C546 302 570 302 580 316C568 330 546 332 536 318Z" fill="#f4ecdf"/>
+    <g class="pupils">
+      <circle cx="451" cy="319" r="17.5" fill="#1d1712"/><circle cx="558" cy="316" r="12.5" fill="#1d1712"/>
+      <circle cx="457" cy="312" r="5.5" fill="#f4ecdf"/><circle cx="562" cy="311" r="3.5" fill="#f4ecdf"/>
+    </g>
+    <path d="M400 324C420 292 468 292 488 324C464 306 424 306 400 324Z" fill="#1d1712"/>
+    <path d="M532 320C544 298 572 298 584 316C568 306 546 308 532 320Z" fill="#1d1712"/>
+    <g class="lid-low" fill="#a0664a">
+      <path d="M402 324C422 296 466 296 486 324C466 330 424 330 402 324Z"/>
+      <path d="M534 320C546 300 570 300 582 317C568 324 546 325 534 320Z"/>
+    </g>
+  </g>
+
+  <!-- brows -->
+  <g class="brows" fill="#221b1d">
+    <path d="M394 276C424 252 466 250 496 272L490 286C462 270 430 272 400 290Z"/>
+    <path d="M532 268C552 252 576 252 590 268L586 280C570 270 552 272 538 282Z"/>
+  </g>
+
+  <!-- a freckle of stars across the cheek -->
+  <g fill="#e9b48c"><circle cx="520" cy="356" r="3.2"/><circle cx="536" cy="366" r="2.6"/><circle cx="548" cy="352" r="2.4"/><circle cx="420" cy="368" r="3"/><circle cx="406" cy="378" r="2.4"/></g>
+
+  <!-- mouth -->
+  <path class="smile" d="M462 428C486 440 520 434 536 412" fill="none" stroke="#6e3b2a" stroke-width="7" stroke-linecap="round"/>
+  <g class="talk-only">
+    <path class="jaw-a" d="M466 424C486 416 520 414 536 412C536 440 516 456 496 456C478 456 468 442 466 424Z" fill="#552a1f"/>
+    <path class="jaw-a" d="M472 426C490 420 516 418 530 416L528 426C510 428 490 430 474 434Z" fill="#f4ecdf"/>
+    <path class="jaw-b" d="M472 428C492 422 516 420 532 416C530 432 514 440 498 440C484 440 476 436 472 428Z" fill="#552a1f"/>
+  </g>
+
+  <!-- hair with rim light -->
+  <use href="#hair" fill="#c4ccd6"/>
+  <g clip-path="url(#hair-clip)">
+    <use href="#hair" x="11" y="5" fill="#221b1d"/>
+    <!-- curls: rounded clumps -->
+    <path d="M330 360C300 350 290 320 302 296C314 290 330 292 340 300C346 270 350 250 366 232C382 262 378 306 372 346C358 362 342 366 330 360Z" fill="#3a3035"/>
+    <g fill="#352b30">
+      <path d="M344 220C346 196 366 180 390 186C380 196 372 210 370 226Z"/>
+      <path d="M420 150C430 126 458 116 480 126C466 134 454 146 448 162Z"/>
+      <path d="M520 126C540 112 568 116 582 134C564 134 548 140 536 152Z"/>
+      <path d="M580 210C596 196 622 196 636 212C620 216 606 224 596 236Z"/>
+      <path d="M470 236C486 222 510 220 526 232C508 236 494 242 484 252Z"/>
+      <path d="M404 220C418 206 440 204 456 214C438 220 426 228 418 238Z"/>
+    </g>
+    <path d="M326 252C332 240 346 236 356 242M318 296C324 284 338 282 348 288M600 260C612 252 628 254 634 264M366 140C376 130 392 130 400 138" stroke="#4a3f44" stroke-width="5" fill="none"/>
+  </g>
+  <!-- flight goggles pushed up on the curls -->
+  <path d="M296 214C350 166 420 146 476 144C540 142 610 154 656 186L652 214C606 184 540 172 476 174C420 176 352 192 302 238Z" fill="#4a3628"/>
+  <path d="M296 214C350 166 420 146 476 144C540 142 610 154 656 186" stroke="#6b5040" stroke-width="3" fill="none"/>
+  <g>
+    <circle cx="446" cy="156" r="38" fill="#c8963e"/><circle cx="446" cy="156" r="27" fill="#24495a"/>
+    <circle cx="540" cy="154" r="34" fill="#c8963e"/><circle cx="540" cy="154" r="24" fill="#24495a"/>
+    <path d="M430 146C434 136 444 132 454 134" stroke="#9fe8ff" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M527 144C531 136 539 133 547 135" stroke="#9fe8ff" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M484 156H506" stroke="#4a3628" stroke-width="12"/>
+    <circle cx="446" cy="156" r="38" fill="none" stroke="#f0c977" stroke-width="3" stroke-dasharray="4 10"/>
+    <circle cx="540" cy="154" r="34" fill="none" stroke="#f0c977" stroke-width="3" stroke-dasharray="4 10"/>
+  </g>
+</g></g>
+</g>
+</svg>

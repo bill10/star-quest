@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skills · Star Quest</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,700..900&family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="mock.css">
+<script src="theme.js"></script>
+</head>
+<body class="space">
+<!-- Skills: the star chart (the mock docs/mocks/skills.html + stars.js), live on Star Quest's server: GET /api/skills and the install, uninstall and toggle routes (server/skill-packages.js). mock.css and mock.js are the mocks' own files, served from docs/mocks. -->
+<canvas id="field" aria-hidden="true"></canvas>
+<main class="room world">
+<nav class="bar" aria-label="Game menu">
+<div class="menu">
+  <button class="tab menu-open" type="button" popovertarget="menu"><i class="i i-menu"></i>Menu<span class="vh">: every destination</span></button>
+  <ul id="menu" popover>
+    <li class="menu-head"><b>Menu</b><button class="btn" type="button" popovertarget="menu" popovertargetaction="hide"><i class="i i-x"></i>Close</button></li>
+    <li><a class="tab" href="/" data-dest="home" aria-keyshortcuts="Escape H"><span class="mn">Home</span><span class="what">Vega and you</span><kbd aria-hidden="true">Esc</kbd></a></li>
+    <li><a class="tab" href="bulletin.html" data-dest="bulletin" aria-keyshortcuts="B"><span class="mn">Bulletin</span><span class="what">Open questions and notes</span><span class="count" hidden></span><kbd aria-hidden="true">B</kbd></a></li>
+    <li><a class="tab" href="quests.html" data-dest="quests" aria-keyshortcuts="Q"><span class="mn">Quests</span><span class="what">What the workers are on</span><span class="count" hidden></span><kbd aria-hidden="true">Q</kbd></a></li>
+    <li><a class="tab" href="skills.html" data-dest="skills" aria-keyshortcuts="K" aria-current="page"><span class="mn">Skills</span><span class="what">What workers know</span><kbd aria-hidden="true">K</kbd></a></li>
+    <li><a class="tab" href="backpack.html" data-dest="backpack" aria-keyshortcuts="I"><span class="mn">Backpack</span><span class="what">Your files and keys</span><span class="count" hidden></span><kbd aria-hidden="true">I</kbd></a></li>
+    <li><a class="tab" href="party.html" data-dest="party" aria-keyshortcuts="P"><span class="mn">Party</span><span class="what">Vega and the workers</span><kbd aria-hidden="true">P</kbd></a></li>
+    <li><a class="tab" href="map.html" data-dest="map" aria-keyshortcuts="M"><span class="mn">Map</span><span class="what">Your projects</span><kbd aria-hidden="true">M</kbd></a></li>
+    <li class="gear"><a class="tab" href="settings.html" data-dest="settings" aria-keyshortcuts="S"><i class="i i-gear"></i><span class="mn">Settings</span><span class="what">Version and updates</span><span class="dot" hidden><span class="vh">Updates available</span></span><kbd aria-hidden="true">S</kbd></a></li>
+  </ul>
+</div>
+</nav>
+<div class="pane sky-pane">
+<header class="screen-head">
+  <div>
+    <h1>Skills</h1>
+    <p class="meta" id="tally" aria-live="polite">Reading the chart…</p>
+    <ul class="chart-key" aria-label="What the stars mean">
+      <li data-k="lit"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 14.6 9.4 22.5 12 14.6 14.6 12 22.5 9.4 14.6 1.5 12 9.4 9.4Z"/></svg>Installed</li>
+      <li data-k="dim"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 14.6 9.4 22.5 12 14.6 14.6 12 22.5 9.4 14.6 1.5 12 9.4 9.4Z"/></svg>Not installed</li>
+      <li data-k="off"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 14.6 9.4 22.5 12 14.6 14.6 12 22.5 9.4 14.6 1.5 12 9.4 9.4Z"/></svg>Skill turned off</li>
+    </ul>
+  </div>
+  <aside class="word" aria-label="Vega says">
+    <span class="face"><img src="billion.svg" alt=""></span>
+    <div><b>Vega</b><p>Each star is a package of skills. The lit ones are installed: open one to see its skills, and I pick from those for each quest. A dim one isn't installed yet. Install it and its skills come out as a constellation.</p></div>
+  </aside>
+</header>
+</div>
+
+<section class="sky" id="sky" aria-label="Skills: every package, by region. Tab or the arrow keys move between stars, Enter opens one, Esc steps back.">
+  <noscript><p class="hint">The star chart is drawn by the page's script.</p></noscript>
+  <p class="hint sky-error" id="sky-error" hidden></p>
+  <button class="btn whole" id="whole" type="button"><i class="i i-x"></i>Whole chart<kbd aria-hidden="true">Esc</kbd></button>
+  <p class="hint sky-hint" id="sky-hint">Turn off and Turn on apply to Vega and the workers. Your own Claude Code sessions keep every skill.</p>
+</section>
+</main>
+
+<section class="skill-plate star-plate" id="plate" popover="manual" role="dialog" aria-labelledby="plate-name">
+  <h2 class="skill-tag" id="plate-name"></h2>
+  <div class="skill-body">
+    <span class="gem big" aria-hidden="true"><svg class="glyph" viewBox="0 0 24 24"><path d="M12 1.5 14.6 9.4 22.5 12 14.6 14.6 12 22.5 9.4 14.6 1.5 12 9.4 9.4Z"/></svg></span>
+    <div class="skill-say">
+      <p class="skill-what"></p>
+      <dl class="skill-facts"></dl>
+    </div>
+    <div class="skill-acts">
+      <button class="btn send" type="button" data-act></button>
+      <button class="btn plain" type="button" data-alt hidden></button>
+      <p class="skill-then" aria-live="polite"></p>
+      <button class="btn skill-close" type="button"><i class="i i-x"></i>Close<kbd aria-hidden="true">Esc</kbd></button>
+    </div>
+  </div>
+  <div class="uninstall" hidden>
+    <p class="uninstall-ask"></p>
+    <ul class="removes"></ul>
+    <fieldset class="keep-data" hidden>
+      <legend>And the money data on this computer?</legend>
+      <label class="keep-pick"><input type="radio" name="keep-data" value="keep" checked><b>Keep the money data</b><small>It stays on this computer, locked. Install Finnamon again and it’s all there.</small></label>
+      <label class="keep-pick"><input type="radio" name="keep-data" value="delete"><b>Delete the money data</b><small>The money store, its snapshots and backups, and your bank keys go from this computer. This can’t be undone.</small></label>
+      <div class="plaid-too" hidden>
+        <p>Deleting the data doesn’t tell Plaid: each bank linked through it stays connected there, and Plaid keeps billing for it, until it’s removed in Plaid’s dashboard.</p>
+        <label class="keep-pick check"><input type="checkbox" name="disconnect-plaid"><b>Also disconnect my banks at Plaid</b><small></small></label>
+      </div>
+    </fieldset>
+    <div class="uninstall-acts">
+      <button class="btn send" type="button" data-yes></button>
+      <button class="btn plain" type="button" data-no>Keep it</button>
+    </div>
+  </div>
+</section>
+<script src="mock.js"></script>
+<script type="module" src="skills.js"></script>
+</body>
+</html>

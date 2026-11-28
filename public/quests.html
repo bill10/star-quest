@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quests · Star Quest</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,700..900&family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="mock.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<!-- Quests: the mock (docs/mocks/quests.html), live on Star Quest's server (server/quests.js, billion.js quests()). mock.css and mock.js are the mocks' own files, served from docs/mocks. -->
+<main class="room world">
+<div class="set" aria-hidden="true"></div>
+<nav class="bar" aria-label="Game menu">
+<div class="menu">
+  <button class="tab menu-open" type="button" popovertarget="menu"><i class="i i-menu"></i>Menu<span class="vh">: every destination</span></button>
+  <ul id="menu" popover>
+    <li class="menu-head"><b>Menu</b><button class="btn" type="button" popovertarget="menu" popovertargetaction="hide"><i class="i i-x"></i>Close</button></li>
+    <li><a class="tab" href="/" data-dest="home" aria-keyshortcuts="Escape H"><span class="mn">Home</span><span class="what">Vega and you</span><kbd aria-hidden="true">Esc</kbd></a></li>
+    <li><a class="tab" href="bulletin.html" data-dest="bulletin" aria-keyshortcuts="B"><span class="mn">Bulletin</span><span class="what">Open questions and notes</span><span class="count" hidden></span><kbd aria-hidden="true">B</kbd></a></li>
+    <li><a class="tab" href="quests.html" data-dest="quests" aria-keyshortcuts="Q" aria-current="page"><span class="mn">Quests</span><span class="what">What the workers are on</span><span class="count" hidden></span><kbd aria-hidden="true">Q</kbd></a></li>
+    <li><a class="tab" href="skills.html" data-dest="skills" aria-keyshortcuts="K"><span class="mn">Skills</span><span class="what">What workers know</span><kbd aria-hidden="true">K</kbd></a></li>
+    <li><a class="tab" href="backpack.html" data-dest="backpack" aria-keyshortcuts="I"><span class="mn">Backpack</span><span class="what">Your files and keys</span><kbd aria-hidden="true">I</kbd></a></li>
+    <li><a class="tab" href="party.html" data-dest="party" aria-keyshortcuts="P"><span class="mn">Party</span><span class="what">Vega and the workers</span><kbd aria-hidden="true">P</kbd></a></li>
+    <li><a class="tab" href="map.html" data-dest="map" aria-keyshortcuts="M"><span class="mn">Map</span><span class="what">Your projects</span><kbd aria-hidden="true">M</kbd></a></li>
+    <li class="gear"><a class="tab" href="settings.html" data-dest="settings" aria-keyshortcuts="S"><i class="i i-gear"></i><span class="mn">Settings</span><span class="what">Version and updates</span><span class="dot" hidden><span class="vh">Updates available</span></span><kbd aria-hidden="true">S</kbd></a></li>
+  </ul>
+</div>
+</nav>
+<div class="pane">
+<header class="screen-head">
+  <div>
+    <h1>Quest log</h1>
+    <p class="meta" aria-live="polite"></p>
+  </div>
+  <aside class="word" aria-label="Vega says">
+    <span class="face"><img src="billion.svg" alt=""></span>
+    <div><b>Vega</b><p class="words" aria-live="polite">One moment.</p></div>
+  </aside>
+</header>
+
+<section class="leaf schedules" aria-labelledby="sched">
+  <h2 class="sec" id="sched">Schedules <span></span></h2>
+  <ol class="rows"></ol>
+</section>
+
+<div class="columns">
+  <section class="leaf col" aria-labelledby="todo">
+    <h2 class="sec" id="todo">To do <span></span></h2>
+    <ol class="qs"></ol>
+  </section>
+
+  <section class="leaf col" aria-labelledby="doing">
+    <h2 class="sec" id="doing">In progress <span></span></h2>
+    <ol class="qs"></ol>
+  </section>
+
+  <section class="leaf col" aria-labelledby="review">
+    <h2 class="sec" id="review">Review <span></span></h2>
+    <ol class="qs"></ol>
+  </section>
+</div>
+<details class="finished">
+  <summary class="archive"><u>Finished quests</u><span></span></summary>
+  <section class="leaf" aria-label="Finished quests"><ol class="rows"></ol></section>
+</details>
+
+<!-- A worker's terminal, opened from its In progress card (Party's, public/term.js): its live screen, and the keys typed into it (.typein has focus: Esc goes to the worker too). Back or a click outside closes it, and Esc once the keys are not on it -->
+<dialog class="term" id="term" closedby="any" aria-labelledby="th" aria-describedby="tk">
+  <header>
+    <h2 id="th"></h2>
+    <p class="job"></p>
+    <p class="where"></p>
+    <p class="vh" id="tk">Click its screen to type. While typing, Esc and Tab go to the terminal too: Back, a click outside or Ctrl ] leaves. Esc closes when not typing.</p>
+    <form method="dialog"><button class="btn" title="Back (Ctrl ] while typing; Esc when not)"><i class="i i-x"></i>Back</button></form>
+  </header>
+  <div class="screen" role="log" aria-live="off"></div>
+  <textarea class="typein" aria-label="Type into its terminal" aria-describedby="tk" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send"></textarea>
+</dialog>
+</div>
+</main>
+<script src="mock.js"></script>
+<script type="module" src="quests.js"></script>
+</body>
+</html>

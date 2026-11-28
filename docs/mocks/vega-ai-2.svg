@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1206" role="img" aria-label="Vega, the ship&#8217;s AI, as an android crew member: a pale ceramic head with seams, a dark visor with glowing eyes, a light-strip smile, ear modules and an antenna, in a graphite suit with a glowing chest core">
+<title>Vega (AI option 2: android)</title>
+<!-- Vega, non-human option 2 of 3 for the Space theme: the android. Original illustration for Star Quest, on billion.svg's
+     canvas and framing. Poses are picked with a fragment, as billion.svg: #work (thinking), #talk, #listen (default: idle).
+     Accent hook: the rim light and every light (eyes, mouth, ear rings, antenna tip, chest core and strips) are white shapes
+     in a <mask> over a full-canvas plate, <use href="#coat" fill="#c4ccd6"/> (body) or <use href="#hair" fill="#c4ccd6"/>
+     (head). Those are the exact strings server/theme.js recolours, so they all take the accent; the ceramic and graphite stay. -->
+<style>
+  .talk-only, .work-only, .listen-only { display: none; }
+  #talk:target ~ .fig .talk-only, #work:target ~ .fig .work-only, #listen:target ~ .fig .listen-only { display: inline; }
+  #talk:target ~ .fig .smile, #work:target ~ .fig .smile { display: none; }
+  #work:target ~ .fig .head { transform: rotate(-4deg) translate(-6px, 12px); }
+  #work:target ~ .fig .look { transform: translate(-12px, -10px) scaleY(.5); }
+  #work:target ~ .fig .brow-r { transform: translateY(-6px) rotate(-8deg); }
+  #listen:target ~ .fig .head { transform: rotate(5deg) translate(4px, 6px); }
+  #listen:target ~ .fig .look { transform: scale(1.12); }
+  #listen:target ~ .fig .brows { transform: translateY(-5px); }
+  .head { transform-origin: 450px 520px; transition: transform .4s; }
+  .look, .brows, .brow-r { transition: transform .3s; }
+  .look { transform-origin: 450px 336px; }
+  .brow-r { transform-origin: 496px 296px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .upper { animation: breathe 5.2s ease-in-out infinite; transform-origin: 450px 1000px; }
+    .head-wrap { animation: nod 5.2s -.6s ease-in-out infinite; transform-origin: 450px 520px; }
+    .eyes { animation: blink 6.3s linear infinite; transform-origin: 450px 336px; }
+    .jaw-a { animation: jaw .42s steps(1) infinite; }
+    .jaw-b { animation: jaw .42s -.21s steps(1) infinite; }
+    .tip { animation: pulse 2.4s ease-in-out infinite; }
+    .core { animation: pulse 3.2s ease-in-out infinite; }
+    .dot { animation: dot 1.2s ease-in-out infinite; }
+    .dot:nth-child(2) { animation-delay: .2s; } .dot:nth-child(3) { animation-delay: .4s; }
+    .ring { animation: ring 1.4s ease-out infinite; transform-origin: 604px 330px; }
+  }
+  @keyframes breathe { 50% { transform: translateY(-6px) scale(1.004); } }
+  @keyframes nod { 50% { transform: rotate(.9deg) translateY(2px); } }
+  @keyframes blink { 0%, 95.5%, 100% { transform: scaleY(1); } 97.2% { transform: scaleY(.06); } }
+  @keyframes jaw { 0% { opacity: 1; } 50% { opacity: 0; } }
+  @keyframes pulse { 50% { opacity: .45; } }
+  @keyframes dot { 50% { opacity: .25; } }
+  @keyframes ring { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
+</style>
+<defs>
+  <!-- the light plates the masks cut the accent out of: never drawn bare -->
+  <rect id="coat" x="-100" y="-100" width="1100" height="1406"/>
+  <rect id="hair" x="-100" y="-100" width="1100" height="1406"/>
+  <path id="torso" d="M376 552C314 566 254 582 208 608C162 636 140 692 126 770C104 900 92 1060 88 1206H812C808 1060 796 900 774 770C760 692 738 636 692 608C646 582 586 566 524 552C506 592 394 592 376 552Z"/>
+  <path id="shell" d="M450 136C548 136 610 206 608 300C606 362 594 410 566 448C540 484 498 504 450 504C402 504 360 484 334 448C306 410 294 362 292 300C290 206 352 136 450 136Z"/>
+  <path id="plate" d="M450 222C522 222 568 258 572 316C576 384 554 440 514 470C494 484 472 492 450 492C428 492 406 484 386 470C346 440 324 384 328 316C332 258 378 222 450 222Z"/>
+  <path id="visor" d="M332 290C380 268 520 268 568 290L562 380C516 398 384 398 338 380Z"/>
+  <clipPath id="torso-clip"><use href="#torso"/></clipPath>
+  <clipPath id="suit-clip"><use href="#torso" x="13" y="5"/></clipPath>
+  <clipPath id="shell-clip"><use href="#shell"/></clipPath>
+  <clipPath id="plate-clip"><use href="#plate"/></clipPath>
+  <filter id="bloom" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+
+<g id="idle"/><g id="talk"/><g id="work"/><g id="listen"/>
+
+<g class="fig">
+<g class="upper">
+  <!-- neck: segmented, behind the collar -->
+  <path d="M396 440V572H504V440Z" fill="#2a3242"/>
+  <path d="M396 440V572H418V440Z" fill="#1c2230"/>
+  <path d="M396 486H504M396 518H504M396 550H504" stroke="#131823" stroke-width="6"/>
+  <path d="M440 446V570" stroke="#3a4458" stroke-width="5"/>
+
+  <!-- rim light, then the suit set in from it -->
+  <mask id="m-rim" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406"><use href="#torso" fill="#fff"/></mask>
+  <g mask="url(#m-rim)"><use href="#coat" fill="#c4ccd6"/></g>
+  <g clip-path="url(#torso-clip)">
+    <use href="#torso" x="13" y="5" fill="#262e3e"/>
+    <!-- lit plane, right of the chest -->
+    <path d="M560 580C640 596 716 630 744 694C772 784 790 980 800 1206H620C646 1040 644 860 596 724Z" fill="#303a4d"/>
+    <!-- folds and panel seams -->
+    <path d="M196 760C186 880 180 1040 182 1206H96C102 1040 118 880 148 760C160 720 196 700 196 760Z" fill="#1b2230"/>
+    <path d="M286 820C300 940 304 1080 300 1206M626 820C636 940 638 1080 634 1206" stroke="#1b2230" stroke-width="6" fill="none"/>
+    <path d="M450 640V1206" stroke="#1b2230" stroke-width="5"/>
+  </g>
+  <!-- ceramic shoulder caps, set in from the rim like the suit -->
+  <g clip-path="url(#suit-clip)">
+    <path d="M100 790C170 724 270 684 380 660L376 540H100Z" fill="#c3cad6"/>
+    <path d="M100 760C170 700 260 666 370 646L366 600C260 610 170 650 100 700Z" fill="#a9b2c0"/>
+    <path d="M800 790C730 724 630 684 520 660L524 540H800Z" fill="#dfe4ec"/>
+    <path d="M800 760C730 700 640 666 530 646L534 600C640 610 730 650 800 700Z" fill="#c3cad6"/>
+    <path d="M150 742C220 700 300 676 378 662M750 742C680 700 600 676 522 662" stroke="#5a6374" stroke-width="4" fill="none"/>
+    <path d="M226 650L248 704M674 650L652 704" stroke="#7a8496" stroke-width="4"/>
+  </g>
+  <!-- chest core socket -->
+  <circle cx="450" cy="742" r="40" fill="#b4bdca"/><circle cx="450" cy="742" r="40" fill="none" stroke="#e3e8ef" stroke-width="5" stroke-dasharray="70 200" transform="rotate(200 450 742)"/>
+  <circle cx="450" cy="742" r="30" fill="#0e121c"/>
+
+  <!-- collar ring -->
+  <path d="M344 548C352 604 548 604 556 548C562 580 556 610 540 626C500 660 400 660 360 626C344 610 338 580 344 548Z" fill="#b4bdca"/>
+  <path d="M344 548C352 604 548 604 556 548C558 562 558 574 556 586C540 616 360 616 344 586C342 574 342 562 344 548Z" fill="#e3e8ef"/>
+
+  <!-- lights: chest core and the strips beside the plate -->
+  <mask id="m-lights" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <path class="core" d="M450 720L469 731V753L450 764L431 753V731Z" fill="#fff"/>
+    <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">
+      <path d="M396 650C388 760 380 900 376 1206"/><path d="M504 650C512 760 520 900 524 1206"/>
+    </g>
+    <g fill="#fff"><rect x="252" y="780" width="40" height="8" rx="4"/><rect x="252" y="796" width="24" height="8" rx="4" opacity=".6"/></g>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-lights)"><use href="#coat" fill="#c4ccd6"/></g></g>
+</g>
+
+<g class="head-wrap"><g class="head">
+  <!-- antenna, from the right ear module -->
+  <path d="M618 312L652 168" stroke="#8c96a6" stroke-width="9" stroke-linecap="round"/>
+  <path d="M618 312L652 168" stroke="#e3e8ef" stroke-width="3" stroke-linecap="round" transform="translate(-3 0)"/>
+
+  <!-- rim light, then the shell set in from it -->
+  <mask id="m-head-rim" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <use href="#shell" fill="#fff"/>
+  </mask>
+  <g mask="url(#m-head-rim)"><use href="#hair" fill="#c4ccd6"/></g>
+  <g clip-path="url(#shell-clip)">
+    <use href="#shell" x="11" y="5" fill="#cfd6e0"/>
+    <!-- the side away from the window -->
+    <path d="M300 220C336 250 344 330 352 400C360 450 392 490 440 520H280V200Z" fill="#a9b2c0"/>
+    <!-- crown: a centre ridge and a panel seam -->
+    <path d="M436 136H468C470 170 468 200 462 226H442C434 200 432 170 436 136Z" fill="#f1f4f8"/>
+    <path d="M436 140C432 172 434 202 442 226M468 140C470 172 468 202 462 226" stroke="#7a8496" stroke-width="3.5" fill="none"/>
+    <path d="M318 250C360 196 410 180 436 178M582 250C540 196 490 180 466 178" stroke="#7a8496" stroke-width="3.5" fill="none"/>
+  </g>
+
+  <!-- face plate -->
+  <use href="#plate" fill="#eef2f6"/>
+  <g clip-path="url(#plate-clip)">
+    <path d="M320 300C344 330 352 380 368 430C380 460 404 484 440 500H300Z" fill="#c3cad6"/>
+  </g>
+  <use href="#plate" fill="none" stroke="#5a6374" stroke-width="4"/>
+  <!-- mouth slot: dark, so the light reads on any accent -->
+  <rect x="398" y="414" width="104" height="44" rx="22" fill="#0e121c"/>
+  <path d="M412 420H488" stroke="#2a3346" stroke-width="3"/>
+
+  <!-- ear modules -->
+  <g>
+    <circle cx="296" cy="330" r="42" fill="#5a6374"/><circle cx="296" cy="330" r="34" fill="#2a3242"/>
+    <circle cx="604" cy="330" r="42" fill="#8c96a6"/><circle cx="604" cy="330" r="34" fill="#353f52"/>
+    <circle cx="296" cy="330" r="14" fill="#151a26"/><circle cx="604" cy="330" r="14" fill="#151a26"/>
+  </g>
+
+  <!-- visor band -->
+  <use href="#visor" fill="#0e121c"/>
+  <path d="M344 296C392 280 470 278 520 282C460 290 400 300 352 318Z" fill="#2a3346"/>
+  <path d="M338 380C384 398 516 398 562 380" stroke="#5a6374" stroke-width="4" fill="none"/>
+
+  <!-- every light on the head -->
+  <mask id="m-head" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1100" height="1406">
+    <!-- brows: short bars at the top of the visor -->
+    <g class="brows" fill="#fff">
+      <rect class="brow-l" x="380" y="290" width="48" height="8" rx="4" opacity=".7"/>
+      <rect class="brow-r" x="472" y="290" width="48" height="8" rx="4" opacity=".7"/>
+    </g>
+    <g class="look"><g class="eyes" fill="#fff">
+      <rect x="382" y="314" width="44" height="46" rx="20"/>
+      <rect x="474" y="314" width="44" height="46" rx="20"/>
+    </g></g>
+    <!-- mouth: a light strip in the plate -->
+    <path class="smile" d="M422 430C438 444 462 444 478 430" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+    <g class="talk-only" fill="#fff">
+      <path class="jaw-a" d="M418 424C438 428 462 428 482 424C480 444 468 452 450 452C432 452 420 444 418 424Z"/>
+      <path class="jaw-b" d="M422 428C440 431 460 431 478 428C476 440 466 444 450 444C434 444 424 440 422 428Z"/>
+    </g>
+    <path class="work-only" d="M426 438C442 438 458 436 474 430" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+    <!-- ear rings, antenna tip -->
+    <g fill="none" stroke="#fff" stroke-width="6"><circle cx="296" cy="330" r="24"/><circle cx="604" cy="330" r="24"/></g>
+    <circle class="tip" cx="652" cy="164" r="13" fill="#fff"/>
+    <!-- thinking: dots on the visor's edge; listening: the right ear ring ripples -->
+    <g class="work-only" fill="#fff"><circle class="dot" cx="664" cy="230" r="9"/><circle class="dot" cx="690" cy="206" r="11"/><circle class="dot" cx="720" cy="178" r="13"/></g>
+    <circle class="listen-only ring" cx="604" cy="330" r="30" fill="none" stroke="#fff" stroke-width="5"/>
+  </mask>
+  <g filter="url(#bloom)"><g mask="url(#m-head)"><use href="#hair" fill="#c4ccd6"/></g></g>
+  <!-- white sparks in the eyes, fixed -->
+  <g class="look"><g class="eyes" fill="#fff"><rect x="392" y="322" width="12" height="14" rx="6"/><rect x="484" y="322" width="12" height="14" rx="6"/></g></g>
+</g></g>
+</g>
+</svg>

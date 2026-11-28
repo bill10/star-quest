@@ -1,0 +1,105 @@
+// The theme and the accent on the page (server/theme.js, docs/themes.md). A classic script, not a module: GET /theme.js
+// is this file and then starQuestTheme.start(theme, accent), in every page's <head>, so <html> has them before the first
+// paint. public/billion.js calls the same functions when Settings changes either on any device (theme-state, accent-state).
+//
+// The theme: --set (the room's art), --veil (the vignette's tint), --menu-veil (the even layer menu screens add over it)
+// and the character's placement (--t-desk-h …, mock.css) as style on <html>, and its id on data-theme-art.
+// The character: every <img> of Vega the HTML names billion.svg (billion.svg#talk …: the fragment is the pose) becomes the
+// theme's pose as the parser adds it, marked data-pose so a later change finds it. A pose that is a video (webm, mp4)
+// is a muted looping <video> in its place. A still raster pose of a theme whose character.motion is "portrait" is marked
+// data-motion, and mock.css lets it breathe. Settings' thumbnails (.thumb) are drawn by Settings, each in its own theme.
+// The accent: --c, --c-hi, --c-lo and --on-c as style on <html>; mock.css mixes its glows from --c. An SVG pose is asked
+// for in the accent (?accent=), so the server draws its rim light in it.
+(() => {
+  const html = document.documentElement;
+  const FRAG = { '': 'idle', '#talk': 'talk', '#work': 'work', '#listen': 'listen' };
+  const SEEN = 'img[src^="billion.svg"]:not(.thumb img)';
+  let theme = null, accent = null, observer = null;
+
+  const rim = () => (accent?.tokens?.c || '#c4ccd6').slice(1);
+  // A pose's URL: its file, in the accent if it is an SVG (its rim light), with its fragment
+  const poseSrc = p => p.src + (p.svg ? `${p.src.includes('?') ? '&' : '?'}accent=${rim()}` : '') + p.frag;
+
+  // An element showing a pose: an <img>, or for a video a muted looping <video> (no controls, no sound, inline on a phone)
+  function poseElement(p, old) {
+    const want = p.video ? 'VIDEO' : 'IMG';
+    let el = old;
+    if (!old || old.tagName !== want) {
+      el = document.createElement(want);
+      if (p.video) Object.assign(el, { muted: true, loop: true, autoplay: true, playsInline: true, defaultMuted: true });
+      if (old) {
+        for (const a of old.getAttributeNames()) if (!['src', 'alt', 'role', 'aria-label'].includes(a)) el.setAttribute(a, old.getAttribute(a));
+        const label = old.tagName === 'IMG' ? old.getAttribute('alt') : old.getAttribute('aria-label');
+        if (label) el.dataset.alt = '1';
+        else if (old.dataset.alt) el.dataset.alt = old.dataset.alt;
+        old.replaceWith(el);
+      }
+    }
+    const src = poseSrc(p);
+    if (el.getAttribute('src') !== src) el.setAttribute('src', src);
+    if (p.video) el.play?.().catch(() => {});
+    return el;
+  }
+  const label = (el, text) => {
+    if (!el.dataset.alt) { if (el.tagName === 'IMG') el.alt = ''; else el.setAttribute('aria-hidden', 'true'); return; }
+    if (el.tagName === 'IMG') el.alt = text;
+    else { el.setAttribute('role', 'img'); el.setAttribute('aria-label', text); }
+  };
+
+  // One <img> of Vega, by the pose its fragment names, dressed as the theme's
+  function dress(img) {
+    const src = img.getAttribute('src') || '';
+    const pose = img.dataset.pose || FRAG[src.slice(11)] || 'idle';
+    if (!img.dataset.pose) { img.dataset.pose = pose; if (img.getAttribute('alt')) img.dataset.alt = '1'; }
+    if (!theme) return img;
+    const p = theme.poses[pose] ?? theme.poses.idle;
+    const el = poseElement(p, img);
+    label(el, theme.alt);
+    // a still raster pose in a theme that asks for motion breathes (mock.css); an SVG or a video moves by itself, or not at all
+    if (theme.motion === 'portrait' && !p.svg && !p.video) el.dataset.motion = 'portrait';
+    else delete el.dataset.motion;
+    return el;
+  }
+  const dressAll = () => { for (const i of document.querySelectorAll(`${SEEN}, [data-pose]`)) if (!i.closest('.thumb')) dress(i); };
+
+  function setTheme(t) {
+    if (!t?.poses) return;
+    theme = t;
+    html.dataset.themeArt = t.id;
+    // a still picture (png, jpg, webp…) is trimmed to the character, an SVG has its headroom drawn in: mock.css places them apart
+    if (!t.poses.idle.svg && !t.poses.idle.video) html.dataset.figure = 'picture'; else delete html.dataset.figure;
+    const s = html.style;
+    s.setProperty('--set', `url("${t.background}")`);
+    s.setProperty('--veil', t.veil);
+    s.setProperty('--menu-veil', String(t.menuVeil));
+    for (const v of [...s]) if (v.startsWith('--t-')) s.removeProperty(v);
+    for (const [k, v] of Object.entries(t.vars || {})) s.setProperty(k, v);
+    dressAll();
+  }
+  function setAccent(a) {
+    if (!a?.tokens) return;
+    const same = accent?.tokens?.c === a.tokens.c;
+    accent = a;
+    html.dataset.accent = a.value ?? 'theme';
+    const s = html.style, k = a.tokens;
+    s.setProperty('--c', k.c); s.setProperty('--c-hi', k.hi); s.setProperty('--c-lo', k.lo); s.setProperty('--on-c', k.on);
+    if (!same) dressAll();
+  }
+
+  window.starQuestTheme = {
+    start(t, a) {
+      setAccent(a);
+      setTheme(t);
+      // the parser is still adding the page: dress each Vega as it comes, so the HTML's billion.svg never shows first
+      observer = new MutationObserver(dressAll);
+      observer.observe(document, { childList: true, subtree: true });
+      document.addEventListener('DOMContentLoaded', () => { dressAll(); observer.disconnect(); });
+    },
+    setTheme, setAccent, poseSrc, poseElement,
+    // Markup made later (Party's portrait, the Purse's face) names billion.svg too: this dresses it
+    refresh: dressAll,
+    dress: img => (img.closest('.thumb') ? img : dress(img)),
+    get theme() { return theme; },
+    get accent() { return accent; },
+  };
+})();

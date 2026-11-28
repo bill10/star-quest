@@ -1,0 +1,15 @@
+# Finnamon's detectors, copied byte for byte from Finnamon v0.58.0.1 (61b4cd7; unchanged since v0.58.0.0, 490b240), finnamon/detectors/.
+# test/money-detect.test.js fails if any of these files changes, or a .sql file here has no line. A changed Finnamon detector: copy it in, update its line, run the tests.
+0fd12ee0d2f5cf8d02a33624ec8c960f118bffe6cd2ebe182833449de5a34f76  _prelude.sql
+d0fff8d846fd1b82319f7d80bf25a4be823cfae9aeeb61cc5428ecab88e60013  rules/budget_pace.sql
+b73e6655c2599f5d1c2faf2e52b8bc4ea2562da2037c9cc392a57a39ebc03f88  rules/duplicate_charge.sql
+46ed53c5137ad76341523669e40f1c8b89dac0690858df5a1ebd52d2ec36efda  rules/low_balance.sql
+ddbcbeb4768e5c9f361e5480ffb9ce10ab1d5dff0b11d1b95aa780b6d36e68a2  rules/new_recurring.sql
+0732c996781f62b3bc5e0e348ed979456064b93eea22d33abd86123f4c18d320  rules/recurring_price.sql
+fc89032cba2f9613a1fbbee548f84d5379e1db1a4e5738b49d1198b502109818  rules/sync_health.sql
+bb2ce9eb51d54488e6408d3ed3700d61ba438170d5329090fccef6cf95216c00  candidates/amount_outlier.sql
+e064fc92738141828c39fa0e7fcb59a530ee4ff463fbb87e0fa8d461a8da409d  candidates/first_merchant.sql
+918aa4a9b0157dbbbbe23349901ca43c083ac8adb07da002bd4e31b931ade51f  candidates/new_category.sql
+c8eec08816c2f4c7e7e05bbbcf237bbc09b6e3f2226e73c4938b01d8da8b7251  candidates/no_source.sql
+ea90e3657a95c965c37c43ab819ee88922944e2aef5a3b84dcb2e56ada0ebb47  candidates/recurring_changed.sql
+e1a3d71907447f65b4426c23a7e6f5e0bb4ad8021ac6b250551a83d533d75130  candidates/unmatched_transfer.sql

@@ -1,0 +1,232 @@
+{
+ "made_by": "Finnamon v0.58.0.0 (490b240) store.connect(), Python sqlite3 3.53.1",
+ "migrations": [
+  "001_init.sql",
+  "002_properties.sql",
+  "003_properties_nocase.sql",
+  "004_manual_items.sql",
+  "005_tx_now_view.sql",
+  "006_recurring_is_active.sql",
+  "007_suppression_stream.sql",
+  "008_tx_flow.sql",
+  "009_alert_resolution.sql",
+  "010_account_type.sql",
+  "011_tx_category_override.sql",
+  "012_budget_selectors.sql",
+  "013_unmerge_owner.sql",
+  "014_budget_limit_history.sql",
+  "015_budget_period.sql"
+ ],
+ "sqlite_master": [
+  {
+   "type": "index",
+   "name": "budget_limit_history_budget",
+   "tbl_name": "budget_limit_history",
+   "sql": "CREATE INDEX budget_limit_history_budget ON budget_limit_history (budget_id, effective_from)"
+  },
+  {
+   "type": "index",
+   "name": "idx_alerts_msg",
+   "tbl_name": "alerts",
+   "sql": "CREATE INDEX idx_alerts_msg       ON alerts(telegram_chat_id, telegram_message_id)"
+  },
+  {
+   "type": "index",
+   "name": "idx_alerts_txn",
+   "tbl_name": "alerts",
+   "sql": "CREATE INDEX idx_alerts_txn       ON alerts(transaction_id)"
+  },
+  {
+   "type": "index",
+   "name": "idx_alerts_unsent",
+   "tbl_name": "alerts",
+   "sql": "CREATE INDEX idx_alerts_unsent    ON alerts(sent_at) WHERE sent_at IS NULL"
+  },
+  {
+   "type": "index",
+   "name": "idx_bal_account_asof",
+   "tbl_name": "balances",
+   "sql": "CREATE INDEX idx_bal_account_asof ON balances(account_id, as_of)"
+  },
+  {
+   "type": "index",
+   "name": "idx_txn_account_date",
+   "tbl_name": "transactions",
+   "sql": "CREATE INDEX idx_txn_account_date ON transactions(account_id, date)"
+  },
+  {
+   "type": "index",
+   "name": "idx_txn_amount_date",
+   "tbl_name": "transactions",
+   "sql": "CREATE INDEX idx_txn_amount_date ON transactions(amount, date)"
+  },
+  {
+   "type": "index",
+   "name": "idx_txn_entity",
+   "tbl_name": "transactions",
+   "sql": "CREATE INDEX idx_txn_entity       ON transactions(merchant_entity_id)"
+  },
+  {
+   "type": "index",
+   "name": "idx_txn_name",
+   "tbl_name": "transactions",
+   "sql": "CREATE INDEX idx_txn_name         ON transactions(name)"
+  },
+  {
+   "type": "index",
+   "name": "idx_txn_pending_id",
+   "tbl_name": "transactions",
+   "sql": "CREATE INDEX idx_txn_pending_id   ON transactions(pending_transaction_id)"
+  },
+  {
+   "type": "table",
+   "name": "accounts",
+   "tbl_name": "accounts",
+   "sql": "CREATE TABLE accounts (\n  account_id            TEXT PRIMARY KEY,\n  item_id               TEXT NOT NULL REFERENCES items(item_id),\n  name                  TEXT,\n  official_name         TEXT,\n  type                  TEXT,\n  subtype               TEXT,\n  mask                  TEXT,\n  persistent_account_id TEXT,\n  owner                 TEXT NOT NULL,            -- 'bill' | 'jane' | 'joint'\n  mirror_of             TEXT REFERENCES accounts(account_id)  -- same real account as this one; hidden by the prelude\n, type_override TEXT, source_type TEXT, source_subtype TEXT, owner_before_merge TEXT)"
+  },
+  {
+   "type": "table",
+   "name": "alerts",
+   "tbl_name": "alerts",
+   "sql": "CREATE TABLE alerts (\n  id                  INTEGER PRIMARY KEY,\n  tier                TEXT NOT NULL,              -- 'rule' | 'anomaly'\n  kind                TEXT NOT NULL,\n  key                 TEXT NOT NULL UNIQUE,\n  account_id          TEXT,\n  transaction_id      TEXT,\n  payload_json        TEXT NOT NULL,\n  as_of               TEXT NOT NULL,\n  created_at          TEXT NOT NULL DEFAULT (datetime('now','localtime')),\n  verdict             TEXT,                       -- anomaly only: 'promote' | 'suppress'\n  confidence          TEXT,                       -- anomaly only: 'high' | 'low'\n  reason              TEXT,\n  triage_attempts     INTEGER NOT NULL DEFAULT 0,\n  sent_at             TEXT,\n  telegram_chat_id    TEXT,                       -- message ids are per chat; both are needed to resolve a reply\n  telegram_message_id INTEGER,\n  resolved_at         TEXT\n, resolution TEXT, suppression_id INTEGER)"
+  },
+  {
+   "type": "table",
+   "name": "balances",
+   "tbl_name": "balances",
+   "sql": "CREATE TABLE balances (\n  account_id TEXT NOT NULL REFERENCES accounts(account_id),\n  as_of      TEXT NOT NULL,\n  current    REAL,\n  available  REAL,\n  PRIMARY KEY (account_id, as_of)\n)"
+  },
+  {
+   "type": "table",
+   "name": "budget_limit_history",
+   "tbl_name": "budget_limit_history",
+   "sql": "CREATE TABLE budget_limit_history (\n  budget_id      INTEGER NOT NULL,             -- budgets.id\n  monthly_limit  REAL NOT NULL,\n  effective_from TEXT NOT NULL DEFAULT (datetime('now','localtime'))\n)"
+  },
+  {
+   "type": "table",
+   "name": "budget_selectors",
+   "tbl_name": "budget_selectors",
+   "sql": "CREATE TABLE budget_selectors (\n  budget_id INTEGER NOT NULL,                    -- budgets.id\n  kind      TEXT NOT NULL CHECK (kind IN ('category', 'merchant')),\n  value     TEXT NOT NULL,                       -- a pfc_primary or pfc_detailed; for a merchant, a tx_now.canonical (budgets.resolve_merchant: one row each)\n  label     TEXT,                                -- the merchant as the person typed it\n  PRIMARY KEY (budget_id, kind, value)\n)"
+  },
+  {
+   "type": "table",
+   "name": "budgets",
+   "tbl_name": "budgets",
+   "sql": "CREATE TABLE budgets (\n  id            INTEGER PRIMARY KEY,\n  name          TEXT NOT NULL UNIQUE,\n  category      TEXT NOT NULL,                    -- a pfc_primary or a pfc_detailed\n  monthly_limit REAL NOT NULL,\n  active        INTEGER NOT NULL DEFAULT 1,\n  created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime'))\n, fixed INTEGER NOT NULL DEFAULT 0, period TEXT NOT NULL DEFAULT 'monthly', anchor INTEGER)"
+  },
+  {
+   "type": "table",
+   "name": "category_override",
+   "tbl_name": "category_override",
+   "sql": "CREATE TABLE category_override (\n  canonical    TEXT PRIMARY KEY,\n  pfc_primary  TEXT NOT NULL,\n  pfc_detailed TEXT NOT NULL,\n  created_at   TEXT NOT NULL DEFAULT (datetime('now','localtime'))\n)"
+  },
+  {
+   "type": "table",
+   "name": "feedback",
+   "tbl_name": "feedback",
+   "sql": "CREATE TABLE feedback (\n  id            INTEGER PRIMARY KEY,\n  alert_id      INTEGER REFERENCES alerts(id),\n  owner         TEXT,\n  text          TEXT,\n  parsed_action TEXT,\n  created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime'))\n)"
+  },
+  {
+   "type": "table",
+   "name": "holdings",
+   "tbl_name": "holdings",
+   "sql": "CREATE TABLE holdings (\n  account_id  TEXT NOT NULL REFERENCES accounts(account_id),\n  security_id TEXT NOT NULL,\n  as_of       TEXT NOT NULL,\n  name        TEXT,\n  ticker      TEXT,\n  quantity    REAL,\n  price       REAL,\n  value       REAL,\n  PRIMARY KEY (account_id, security_id, as_of)\n)"
+  },
+  {
+   "type": "table",
+   "name": "items",
+   "tbl_name": "items",
+   "sql": "CREATE TABLE items (\n  item_id          TEXT PRIMARY KEY,\n  institution_id   TEXT,\n  institution      TEXT,\n  cursor           TEXT,\n  owner            TEXT NOT NULL REFERENCES owners(owner),\n  status           TEXT NOT NULL DEFAULT 'good',   -- 'good' | plaid error_code\n  last_error       TEXT,\n  first_synced_at  TEXT,                          -- set on the first sync that returns transactions\n  last_synced_at   TEXT,\n  created_at       TEXT NOT NULL DEFAULT (datetime('now','localtime'))\n, source TEXT NOT NULL DEFAULT 'plaid' CHECK (source IN ('plaid', 'manual')))"
+  },
+  {
+   "type": "table",
+   "name": "merchant_alias",
+   "tbl_name": "merchant_alias",
+   "sql": "CREATE TABLE merchant_alias (\n  name       TEXT PRIMARY KEY,                    -- raw transactions.name\n  canonical  TEXT NOT NULL,\n  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))\n)"
+  },
+  {
+   "type": "table",
+   "name": "owners",
+   "tbl_name": "owners",
+   "sql": "CREATE TABLE owners (\n  owner            TEXT PRIMARY KEY,           -- 'bill', 'jane'; 'joint' is an account owner value, not a row\n  telegram_user_id INTEGER,\n  display_name     TEXT\n)"
+  },
+  {
+   "type": "table",
+   "name": "properties",
+   "tbl_name": "properties",
+   "sql": "CREATE TABLE \"properties\" (\n  name       TEXT PRIMARY KEY COLLATE NOCASE,\n  value      REAL NOT NULL,\n  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))\n)"
+  },
+  {
+   "type": "table",
+   "name": "recurring",
+   "tbl_name": "recurring",
+   "sql": "CREATE TABLE recurring (\n  stream_id           TEXT PRIMARY KEY,\n  account_id          TEXT NOT NULL REFERENCES accounts(account_id),\n  direction           TEXT NOT NULL,             -- 'inflow' | 'outflow'\n  merchant_entity_id  TEXT,\n  merchant_name       TEXT,\n  description         TEXT,\n  frequency           TEXT,\n  avg_amount          REAL,\n  last_amount         REAL,\n  first_date          TEXT,\n  last_date           TEXT,\n  predicted_next_date TEXT,\n  status              TEXT,\n  first_seen_at       TEXT NOT NULL\n, is_active INTEGER)"
+  },
+  {
+   "type": "table",
+   "name": "roundup_items",
+   "tbl_name": "roundup_items",
+   "sql": "CREATE TABLE roundup_items (\n  telegram_chat_id    TEXT NOT NULL,\n  telegram_message_id INTEGER NOT NULL,\n  n                   INTEGER NOT NULL,\n  alert_id            INTEGER NOT NULL REFERENCES alerts(id),\n  PRIMARY KEY (telegram_chat_id, telegram_message_id, n)\n)"
+  },
+  {
+   "type": "table",
+   "name": "schema_migrations",
+   "tbl_name": "schema_migrations",
+   "sql": "CREATE TABLE schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now','localtime')))"
+  },
+  {
+   "type": "table",
+   "name": "settings",
+   "tbl_name": "settings",
+   "sql": "CREATE TABLE settings (\n  account_id TEXT NOT NULL DEFAULT '*',           -- '*' = global; a real account_id overrides\n  key        TEXT NOT NULL,\n  value      TEXT,\n  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),\n  PRIMARY KEY (account_id, key)\n)"
+  },
+  {
+   "type": "table",
+   "name": "state",
+   "tbl_name": "state",
+   "sql": "CREATE TABLE state (\n  key   TEXT PRIMARY KEY,\n  value TEXT\n)"
+  },
+  {
+   "type": "table",
+   "name": "suppressions",
+   "tbl_name": "suppressions",
+   "sql": "CREATE TABLE suppressions (\n  id         INTEGER PRIMARY KEY,\n  kind       TEXT,                                -- NULL = any kind\n  canonical  TEXT,                                -- NULL = any merchant\n  account_id TEXT,                                -- NULL = any account\n  max_amount REAL,                                -- NULL = any amount\n  note       TEXT,\n  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')), stream_id TEXT,\n  CHECK (canonical IS NOT NULL OR account_id IS NOT NULL OR (kind IS NOT NULL AND max_amount IS NOT NULL))  -- never an all-wildcard row\n)"
+  },
+  {
+   "type": "table",
+   "name": "transactions",
+   "tbl_name": "transactions",
+   "sql": "CREATE TABLE transactions (\n  transaction_id         TEXT PRIMARY KEY,\n  account_id             TEXT NOT NULL REFERENCES accounts(account_id),\n  date                   TEXT NOT NULL,\n  datetime               TEXT,\n  amount                 REAL NOT NULL,\n  name                   TEXT,\n  merchant_name          TEXT,\n  merchant_entity_id     TEXT,\n  pfc_primary            TEXT,\n  pfc_detailed           TEXT,\n  pfc_confidence         TEXT,\n  pending                INTEGER NOT NULL DEFAULT 0,\n  pending_transaction_id TEXT,\n  location_city          TEXT,\n  location_region        TEXT,\n  raw_json               TEXT\n)"
+  },
+  {
+   "type": "table",
+   "name": "tx_category_override",
+   "tbl_name": "tx_category_override",
+   "sql": "CREATE TABLE tx_category_override (\n  transaction_id TEXT PRIMARY KEY,               -- transactions.transaction_id; no FK: a row whose transaction is gone just matches nothing\n  pfc_primary    TEXT NOT NULL,\n  pfc_detailed   TEXT NOT NULL,\n  created_at     TEXT NOT NULL DEFAULT (datetime('now','localtime'))\n)"
+  },
+  {
+   "type": "trigger",
+   "name": "budget_limit_insert",
+   "tbl_name": "budgets",
+   "sql": "CREATE TRIGGER budget_limit_insert AFTER INSERT ON budgets BEGIN\n  INSERT INTO budget_limit_history (budget_id, monthly_limit) VALUES (NEW.id, NEW.monthly_limit);\nEND"
+  },
+  {
+   "type": "trigger",
+   "name": "budget_limit_update",
+   "tbl_name": "budgets",
+   "sql": "CREATE TRIGGER budget_limit_update AFTER UPDATE OF monthly_limit ON budgets WHEN NEW.monthly_limit IS NOT OLD.monthly_limit BEGIN\n  INSERT INTO budget_limit_history (budget_id, monthly_limit) VALUES (NEW.id, NEW.monthly_limit);\nEND"
+  },
+  {
+   "type": "view",
+   "name": "tx_all_accounts",
+   "tbl_name": "tx_all_accounts",
+   "sql": "CREATE VIEW tx_all_accounts AS\nSELECT r.*,\n  CASE\n    WHEN r.account_type IS NULL OR r.account_type NOT IN ('depository', 'credit') THEN 'skipped'\n    WHEN r.overridden AND r.category IN ('TRANSFER_OUT_ACCOUNT_TRANSFER', 'TRANSFER_OUT_SAVINGS', 'TRANSFER_OUT_INVESTMENT_AND_RETIREMENT_FUNDS',\n                                         'TRANSFER_IN_ACCOUNT_TRANSFER', 'TRANSFER_IN_SAVINGS', 'TRANSFER_IN_INVESTMENT_AND_RETIREMENT_FUNDS') THEN 'transfer'\n    WHEN r.amount > 0 AND r.account_type = 'depository' AND (r.category = 'LOAN_PAYMENTS_MORTGAGE_PAYMENT' OR EXISTS (\n           SELECT 1 FROM transactions u JOIN accounts ua ON ua.account_id = u.account_id AND ua.mirror_of IS NULL JOIN items ui ON ui.item_id = ua.item_id\n           WHERE u.amount = -r.amount AND u.account_id <> r.account_id AND u.date BETWEEN date(r.date, '-5 days') AND date(r.date, '+5 days')\n             AND ua.type = 'loan' AND COALESCE(ua.subtype, 'mortgage') IN ('mortgage', 'home equity', 'loan')\n             AND (u.pfc_primary IS NOT NULL OR ui.source <> 'manual') AND (r.category_primary IS NOT NULL OR r.source <> 'manual'))) THEN 'mortgage'\n    WHEN r.amount > 0 AND (r.category_primary IN ('TRANSFER_OUT', 'LOAN_PAYMENTS') OR (r.category_primary IS NULL AND r.source <> 'manual')) AND EXISTS (\n           SELECT 1 FROM transactions u JOIN accounts ua ON ua.account_id = u.account_id AND ua.mirror_of IS NULL JOIN items ui ON ui.item_id = ua.item_id\n           WHERE u.amount = -r.amount AND u.account_id <> r.account_id AND u.date BETWEEN date(r.date, '-5 days') AND date(r.date, '+5 days')\n             AND ua.type IN ('depository', 'credit') AND (u.pfc_primary IS NOT NULL OR ui.source <> 'manual')) THEN 'transfer'\n    WHEN r.amount > 0 AND r.category IN ('TRANSFER_OUT_ACCOUNT_TRANSFER', 'TRANSFER_OUT_SAVINGS', 'TRANSFER_OUT_INVESTMENT_AND_RETIREMENT_FUNDS')\n         AND lower(COALESCE(r.name, '')) NOT LIKE '%zelle%' THEN 'transfer'\n    WHEN r.amount > 0 THEN 'expense'\n    WHEN r.account_type = 'credit' THEN\n      CASE WHEN r.category_primary IN ('LOAN_PAYMENTS', 'INCOME', 'TRANSFER_IN') OR EXISTS (\n             SELECT 1 FROM transactions u JOIN accounts ua ON ua.account_id = u.account_id AND ua.mirror_of IS NULL JOIN items ui ON ui.item_id = ua.item_id\n             WHERE u.amount = -r.amount AND u.account_id <> r.account_id AND u.date BETWEEN date(r.date, '-5 days') AND date(r.date, '+5 days')\n               AND ua.type IN ('depository', 'credit') AND (u.pfc_primary IS NOT NULL OR ui.source <> 'manual')\n               AND (r.category_primary IS NOT NULL OR r.source <> 'manual')) THEN 'card_payment' ELSE 'refund' END\n    WHEN r.category IN ('TRANSFER_IN_ACCOUNT_TRANSFER', 'TRANSFER_IN_SAVINGS', 'TRANSFER_IN_INVESTMENT_AND_RETIREMENT_FUNDS')\n         AND lower(COALESCE(r.name, '')) NOT LIKE '%zelle%' THEN 'transfer'\n    WHEN r.category_primary = 'TRANSFER_IN' AND EXISTS (\n           SELECT 1 FROM transactions u JOIN accounts ua ON ua.account_id = u.account_id AND ua.mirror_of IS NULL JOIN items ui ON ui.item_id = ua.item_id\n           WHERE u.amount = -r.amount AND u.account_id <> r.account_id AND u.date BETWEEN date(r.date, '-5 days') AND date(r.date, '+5 days')\n             AND ua.type IN ('depository', 'credit') AND (u.pfc_primary IS NOT NULL OR ui.source <> 'manual')) THEN 'transfer'\n    WHEN r.category_primary IS NULL OR r.category_primary IN ('INCOME', 'TRANSFER_IN', 'LOAN_PAYMENTS') THEN 'income'\n    ELSE 'refund'\n  END AS flow\nFROM (\n  SELECT\n    t.transaction_id, t.account_id, acc.item_id, acc.owner, acc.type AS account_type, acc.subtype AS account_subtype,\n    acc.name AS account_name, acc.mask, acc.mirror_of,\n    i.first_synced_at, i.source,\n    t.date, t.datetime, t.amount, t.name, t.merchant_name, t.merchant_entity_id, t.pfc_confidence, t.pending,\n    t.pfc_primary, t.pfc_detailed, t.alias_canonical,\n    COALESCE(t.merchant_entity_id, t.alias_canonical, t.merchant_name, t.name)    AS canonical,\n    COALESCE(t.alias_canonical, t.merchant_name, t.name)                          AS display,\n    COALESCE(x.pfc_detailed, o.pfc_detailed, t.pfc_detailed)                     AS category,\n    COALESCE(x.pfc_primary,  o.pfc_primary,  t.pfc_primary)                      AS category_primary,\n    x.transaction_id IS NOT NULL OR o.canonical IS NOT NULL                       AS overridden\n  FROM (\n    SELECT t.*,\n           (SELECT a.canonical FROM merchant_alias a\n             WHERE (a.name = t.name OR (instr(a.name, '%') > 0 AND t.name LIKE a.name))\n             ORDER BY instr(a.name, '%') > 0, length(a.name) DESC, a.name LIMIT 1) AS alias_canonical   -- exact (no %) first, then the longest pattern, then by name so a tie is stable\n    FROM transactions t\n  ) t\n  JOIN accounts acc ON acc.account_id = t.account_id\n  JOIN items i ON i.item_id = acc.item_id\n  LEFT JOIN category_override o\n         ON o.canonical = COALESCE(t.merchant_entity_id, t.alias_canonical, t.merchant_name, t.name)\n  LEFT JOIN tx_category_override x ON x.transaction_id = t.transaction_id\n) r"
+  },
+  {
+   "type": "view",
+   "name": "tx_now",
+   "tbl_name": "tx_now",
+   "sql": "CREATE VIEW tx_now AS\nSELECT transaction_id, account_id, item_id, owner, account_type, account_subtype, account_name, mask,\n       first_synced_at, source, date, datetime, amount, name, merchant_name, merchant_entity_id,\n       pfc_confidence, pending, pfc_primary, pfc_detailed, alias_canonical, canonical, display,\n       category, category_primary, flow\nFROM tx_all_accounts WHERE mirror_of IS NULL"
+  }
+ ]
+}

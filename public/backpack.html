@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backpack · Star Quest</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,700..900&family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="mock.css">
+<link rel="stylesheet" href="money.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<!-- Backpack: the mock (docs/mocks/backpack.html), live on Star Quest's server (billion.js backpack(), server/backpack.js for the items, server/keys.js for the keys). mock.css and mock.js are the mocks' own files, served from docs/mocks. -->
+<main class="room world">
+<div class="set" aria-hidden="true"></div>
+<nav class="bar" aria-label="Game menu">
+<div class="menu">
+  <button class="tab menu-open" type="button" popovertarget="menu"><i class="i i-menu"></i>Menu<span class="vh">: every destination</span></button>
+  <ul id="menu" popover>
+    <li class="menu-head"><b>Menu</b><button class="btn" type="button" popovertarget="menu" popovertargetaction="hide"><i class="i i-x"></i>Close</button></li>
+    <li><a class="tab" href="/" data-dest="home" aria-keyshortcuts="Escape H"><span class="mn">Home</span><span class="what">Vega and you</span><kbd aria-hidden="true">Esc</kbd></a></li>
+    <li><a class="tab" href="bulletin.html" data-dest="bulletin" aria-keyshortcuts="B"><span class="mn">Bulletin</span><span class="what">Open questions and notes</span><span class="count" hidden></span><kbd aria-hidden="true">B</kbd></a></li>
+    <li><a class="tab" href="quests.html" data-dest="quests" aria-keyshortcuts="Q"><span class="mn">Quests</span><span class="what">What the workers are on</span><span class="count" hidden></span><kbd aria-hidden="true">Q</kbd></a></li>
+    <li><a class="tab" href="skills.html" data-dest="skills" aria-keyshortcuts="K"><span class="mn">Skills</span><span class="what">What workers know</span><kbd aria-hidden="true">K</kbd></a></li>
+    <li><a class="tab" href="backpack.html" data-dest="backpack" aria-keyshortcuts="I" aria-current="page"><span class="mn">Backpack</span><span class="what">Your files and keys</span><span class="count" hidden></span><kbd aria-hidden="true">I</kbd></a></li>
+    <li><a class="tab" href="party.html" data-dest="party" aria-keyshortcuts="P"><span class="mn">Party</span><span class="what">Vega and the workers</span><kbd aria-hidden="true">P</kbd></a></li>
+    <li><a class="tab" href="map.html" data-dest="map" aria-keyshortcuts="M"><span class="mn">Map</span><span class="what">Your projects</span><kbd aria-hidden="true">M</kbd></a></li>
+    <li class="gear"><a class="tab" href="settings.html" data-dest="settings" aria-keyshortcuts="S"><i class="i i-gear"></i><span class="mn">Settings</span><span class="what">Version and updates</span><span class="dot" hidden><span class="vh">Updates available</span></span><kbd aria-hidden="true">S</kbd></a></li>
+  </ul>
+</div>
+</nav>
+<div class="pane">
+<header class="screen-head">
+  <div>
+    <h1>Backpack</h1>
+    <p class="meta" aria-live="polite"></p>
+  </div>
+  <aside class="word" aria-label="Vega says">
+    <span class="face"><img src="billion.svg" alt=""></span>
+    <div><b>Vega</b><p></p></div>
+  </aside>
+</header>
+
+<!-- The Purse (public/purse.js): closed it is one slim plate, net worth and its change since the 1st; open it is Finnamon's
+     top band in Star Quest's dress. Shown only while Finance is installed (docs/designs/money-v2.md, journey 3-5). -->
+<section class="purse" aria-labelledby="purse-h" id="purse" hidden>
+  <div class="purse-bar">
+    <span class="coin" aria-hidden="true"></span>
+    <h2 class="vh" id="purse-h">Purse</h2>
+    <div class="pb-fig">
+      <p class="gold-label"><span class="pb-t">Net worth</span> <small class="pb-when" data-k="when"></small></p>
+      <p class="pb-n"><span class="amt" data-k="nw0"></span></p>
+    </div>
+    <p class="pb-change" data-k="chg"></p>
+    <div class="pb-acts">
+      <button class="btn eye" type="button" aria-pressed="false" id="eye"><i class="i i-eye"></i><i class="i i-eye-off"></i><span class="lbl">Hide amounts</span></button>
+      <button class="btn fold" type="button" aria-expanded="false" aria-controls="purse-body" aria-keyshortcuts="G" id="fold"><span class="lbl">Open the purse</span><i class="chev" aria-hidden="true"></i><kbd aria-hidden="true">G</kbd></button>
+    </div>
+  </div>
+  <div class="purse-body" id="purse-body" hidden>
+    <div class="pt-left">
+      <p class="gold-label">Net worth</p>
+      <p class="gold-n"><span class="amt" data-k="nw"></span></p>
+      <p class="gold-sub" data-k="chg2"></p>
+      <table class="nw-ledger" aria-label="What makes up your net worth">
+        <thead class="vh"><tr><th>Kind</th><th>Total</th><th>Share</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="pt-foot"><span data-k="counted"></span> <button class="lnk" type="button" data-accounts></button></p>
+    </div>
+    <figure class="trend" aria-labelledby="trend-h">
+      <figcaption>
+        <span id="trend-h" class="t-key"><i aria-hidden="true"></i>Net worth, week by week</span>
+        <span class="seg range" role="group" aria-label="How far back">
+          <button type="button" data-r="13">3M</button><button type="button" data-r="26">6M</button><button type="button" data-r="52">1Y</button>
+        </span>
+      </figcaption>
+      <svg role="img" aria-label=""></svg>
+    </figure>
+    <!-- Budgets, month to date (journey 13): Overall and only the budgets over or close; every one is behind All budgets -->
+    <section class="budgets" id="budgets" aria-labelledby="bud-h" hidden>
+      <header class="bud-head"><h3 id="bud-h" class="gold-label">Budgets, month to date</h3><span class="bud-when"></span><button class="lnk" type="button" data-budgets>All budgets</button></header>
+      <div class="bud-overall"></div>
+      <ul class="bud-cats" aria-label="Budgets over or close to their limit"></ul>
+    </section>
+  </div>
+  <p class="veiled-note"><i class="i i-eye-off"></i>Amounts hidden on this browser. The eye shows them again.</p>
+</section>
+
+<div class="pack">
+  <section class="bag" aria-labelledby="items">
+    <div class="bag-head">
+      <h2 class="sec-dark" id="items" tabindex="-1">Items <span></span></h2>
+      <button class="btn pick-mode" type="button" aria-pressed="false" hidden><i class="i i-tick"></i>Select</button>
+    </div>
+    <ul class="slots"></ul>
+    <div class="selbar" role="region" aria-label="Selected files" hidden>
+      <span class="n" aria-live="polite"></span>
+      <button class="btn all" type="button">Select all</button>
+      <button class="btn del" type="button" aria-keyshortcuts="Delete"><i class="i i-x"></i>Delete</button>
+      <button class="btn cancel" type="button" aria-keyshortcuts="Escape">Cancel</button>
+    </div>
+    <p class="hint">What you attach on Home, with the clip by the input, lands here, and so do the files Vega gives you to keep. A worker's screenshots sit on its quest's card instead. Click one to see it large, with who handed it over and why. Select picks several at once: shift-click for a run of them, Delete to delete, Esc to stop. Deleting takes the file off this machine.</p>
+  </section>
+
+  <section class="ring" aria-labelledby="keys">
+    <h2 class="sec-dark" id="keys">Keys <span></span></h2>
+    <ul class="keys"></ul>
+    <p class="hint">Secrets stay locked on this machine. This page shows a key's name, what it opens and whether it works, never the secret.</p>
+  </section>
+</div>
+</div>
+</main>
+<dialog class="inspect" id="peek" closedby="any" aria-labelledby="peek-h">
+  <header>
+    <h2 id="peek-h"></h2>
+    <p class="at" aria-live="polite"></p>
+    <div class="acts">
+      <button class="btn nav go-prev" type="button" aria-keyshortcuts="ArrowLeft"><kbd aria-hidden="true">←</kbd><span class="vh">Previous file</span></button>
+      <button class="btn nav go-next" type="button" aria-keyshortcuts="ArrowRight"><kbd aria-hidden="true">→</kbd><span class="vh">Next file</span></button>
+      <a class="btn open" target="_blank" rel="noopener noreferrer"><i class="i i-doc"></i>Open</a>
+      <button class="btn del" type="button"><i class="i i-x"></i>Delete</button>
+      <form method="dialog"><button class="btn close" aria-keyshortcuts="Escape"><kbd aria-hidden="true">Esc</kbd>Close</button></form>
+    </div>
+  </header>
+  <div class="view"></div>
+  <dl class="facts"></dl>
+</dialog>
+<dialog class="confirm" id="ask" aria-labelledby="ask-h" aria-describedby="ask-p">
+  <form method="dialog">
+    <h2 id="ask-h"></h2>
+    <p id="ask-p"></p>
+    <div class="acts"><button class="btn keep" value="keep">Cancel</button><button class="btn send go" value="delete"></button></div>
+  </form>
+</dialog>
+<!-- Financial accounts: every bank and account, like Finnamon's Accounts window. A plate dialog with a plain tag (a list, not Vega speaking) -->
+<dialog class="accts" id="accts" aria-labelledby="accts-h">
+  <h2 id="accts-h">Financial accounts</h2>
+  <div class="ac-top">
+    <label class="search"><i class="i i-search" aria-hidden="true"></i><span class="vh">Search accounts</span><input type="search" id="acq" placeholder="Search accounts" autocomplete="off" spellcheck="false"></label>
+    <button class="btn" type="button" id="expand-all">Expand all</button>
+    <button class="btn add-bank" type="button" id="add-account"><i class="i i-plus"></i>Add an account</button>
+    <button class="btn close" type="button" data-close aria-keyshortcuts="Escape"><i class="i i-x"></i>Close<kbd aria-hidden="true">Esc</kbd></button>
+  </div>
+  <div class="ac-sum"><p id="ac-line" aria-live="polite"></p><div class="ac-filt"><div class="ac-who" id="ac-who" role="group" aria-label="Whose accounts" hidden></div><button class="btn quiet hid-toggle" type="button" aria-pressed="false" id="hid-toggle" hidden></button></div></div>
+  <p class="ac-note" id="ac-note" role="status" hidden></p>
+  <div class="ac-list" id="ac-list"></div>
+</dialog>
+<!-- Budgets (journey 14): every budget, and Manage. A list, so a plain tag like the accounts modal -->
+<dialog class="accts budg" id="budg" aria-labelledby="budg-h">
+  <h2 id="budg-h">Budgets</h2>
+  <div class="ac-top">
+    <p class="bg-when" id="bg-when"></p>
+    <button class="btn manage" type="button" aria-pressed="false" id="manage"><i class="i i-edit"></i><span>Manage</span></button>
+    <button class="btn close" type="button" data-close aria-keyshortcuts="Escape"><i class="i i-x"></i>Close<kbd aria-hidden="true">Esc</kbd></button>
+  </div>
+  <p class="ac-note" id="bg-note" role="status" hidden></p>
+  <div class="bg-list" id="bg-list"></div>
+  <p class="ac-foot" id="bg-foot"></p>
+</dialog>
+<!-- A ledger row (journeys 15 and 16): Cash, Investments or Liabilities with their accounts and recent transactions, each
+     with its category picker; Property with each thing's value history and its pencil. A list, so a plain tag -->
+<dialog class="accts lgr" id="ledger" aria-labelledby="lg-h">
+  <h2 id="lg-h">Cash</h2>
+  <div class="ac-top">
+    <label class="search"><i class="i i-search" aria-hidden="true"></i><span class="vh">Search these transactions</span><input type="search" id="lgq" placeholder="Search transactions" autocomplete="off" spellcheck="false"></label>
+    <span class="lg-intro" id="lg-intro" hidden></span>
+    <button class="btn lg-add" type="button" id="lg-add" hidden><i class="i i-plus"></i>Add something you own</button>
+    <button class="btn close" type="button" data-close aria-keyshortcuts="Escape"><i class="i i-x"></i>Close<kbd aria-hidden="true">Esc</kbd></button>
+  </div>
+  <p class="lg-sum" id="lg-sum" aria-live="polite"></p>
+  <p class="ac-note" id="lg-note" role="status" hidden></p>
+  <div class="lg-list" id="lg-list"><div class="lg-body" id="lg-body"></div></div>
+  <p class="ac-foot" id="lg-foot"></p>
+</dialog>
+<!-- Add an account and Reconnect (money-v2-backpack.html?add=…): Vega leads it, so its tag is the accent. purse.js fills the body -->
+<dialog class="addbank" id="add" aria-labelledby="add-h">
+  <h2 id="add-h">Add an account</h2>
+  <div class="ab-body"></div>
+</dialog>
+<!-- Remove a bank, any kind, or a thing by hand (?remove=1): what goes, then keep or delete its history. purse.js says what goes per kind -->
+<dialog class="confirm wide" id="rm-bank" aria-labelledby="rm-h" aria-describedby="rm-p">
+  <form method="dialog">
+    <h2 id="rm-h"></h2>
+    <p id="rm-p"></p>
+    <ul class="lose"></ul>
+    <p class="alt-hide">Only closing an account? Hide it instead, with its eye in the list: it leaves net worth and keeps its history.</p>
+    <p class="ab-err" role="alert" hidden></p>
+    <div class="acts"><button class="btn keep" value="cancel" autofocus>Cancel</button><button class="btn under plain" value="delete">Remove and delete history</button><button class="btn send go" value="keep">Remove, keep history</button></div>
+  </form>
+</dialog>
+<!-- An account's detail: the Backpack's own overlay, over the accounts modal -->
+<dialog class="inspect money" id="acct" aria-labelledby="acct-h">
+  <header>
+    <h2 id="acct-h"></h2>
+    <p class="at"></p>
+    <div class="acts">
+      <button class="btn nav go-prev" type="button" aria-keyshortcuts="ArrowLeft"><kbd aria-hidden="true">←</kbd><span class="vh">Previous account</span></button>
+      <button class="btn nav go-next" type="button" aria-keyshortcuts="ArrowRight"><kbd aria-hidden="true">→</kbd><span class="vh">Next account</span></button>
+      <a class="btn" href="/"><i class="i i-reply"></i>Ask Vega about it</a>
+      <form method="dialog"><button class="btn close" aria-keyshortcuts="Escape"><kbd aria-hidden="true">Esc</kbd>Back to accounts</button></form>
+    </div>
+  </header>
+  <div class="view">
+    <section class="flow30" aria-labelledby="f30">
+      <header><h3 id="f30">Last 30 days</h3><p class="sum"></p></header>
+      <svg role="img" aria-label=""></svg>
+      <p class="cap"></p>
+    </section>
+    <ol class="tx" aria-label="Recent transactions, newest first"></ol>
+  </div>
+  <dl class="facts"></dl>
+</dialog>
+<script src="mock.js"></script>
+<script type="module" src="backpack.js"></script>
+<script type="module" src="purse.js"></script>
+</body>
+</html>

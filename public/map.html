@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map · Star Quest</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,700..900&family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="mock.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<!-- Map: the mock (docs/mocks/map.html), live on Star Quest's server (billion.js map(), server/map.js): the repos on the board as places. Read-only. mock.css and mock.js are the mocks' own files, served from docs/mocks. -->
+<main class="room world">
+<div class="set" aria-hidden="true"></div>
+<nav class="bar" aria-label="Game menu">
+<div class="menu">
+  <button class="tab menu-open" type="button" popovertarget="menu"><i class="i i-menu"></i>Menu<span class="vh">: every destination</span></button>
+  <ul id="menu" popover>
+    <li class="menu-head"><b>Menu</b><button class="btn" type="button" popovertarget="menu" popovertargetaction="hide"><i class="i i-x"></i>Close</button></li>
+    <li><a class="tab" href="/" data-dest="home" aria-keyshortcuts="Escape H"><span class="mn">Home</span><span class="what">Vega and you</span><kbd aria-hidden="true">Esc</kbd></a></li>
+    <li><a class="tab" href="bulletin.html" data-dest="bulletin" aria-keyshortcuts="B"><span class="mn">Bulletin</span><span class="what">Open questions and notes</span><span class="count" hidden></span><kbd aria-hidden="true">B</kbd></a></li>
+    <li><a class="tab" href="quests.html" data-dest="quests" aria-keyshortcuts="Q"><span class="mn">Quests</span><span class="what">What the workers are on</span><span class="count" hidden></span><kbd aria-hidden="true">Q</kbd></a></li>
+    <li><a class="tab" href="skills.html" data-dest="skills" aria-keyshortcuts="K"><span class="mn">Skills</span><span class="what">What workers know</span><kbd aria-hidden="true">K</kbd></a></li>
+    <li><a class="tab" href="backpack.html" data-dest="backpack" aria-keyshortcuts="I"><span class="mn">Backpack</span><span class="what">Your files and keys</span><span class="count" hidden></span><kbd aria-hidden="true">I</kbd></a></li>
+    <li><a class="tab" href="party.html" data-dest="party" aria-keyshortcuts="P"><span class="mn">Party</span><span class="what">Vega and the workers</span><kbd aria-hidden="true">P</kbd></a></li>
+    <li><a class="tab" href="map.html" data-dest="map" aria-keyshortcuts="M" aria-current="page"><span class="mn">Map</span><span class="what">Your projects</span><kbd aria-hidden="true">M</kbd></a></li>
+    <li class="gear"><a class="tab" href="settings.html" data-dest="settings" aria-keyshortcuts="S"><i class="i i-gear"></i><span class="mn">Settings</span><span class="what">Version and updates</span><span class="dot" hidden><span class="vh">Updates available</span></span><kbd aria-hidden="true">S</kbd></a></li>
+  </ul>
+</div>
+</nav>
+<div class="pane">
+<header class="screen-head">
+  <div>
+    <h1>Map</h1>
+    <p class="meta" aria-live="polite"></p>
+  </div>
+  <aside class="word" aria-label="Vega says">
+    <span class="face"><img src="billion.svg" alt=""></span>
+    <div><b>Vega</b><p class="words">One moment.</p></div>
+  </aside>
+</header>
+
+<div class="atlas">
+  <figure class="leaf chart">
+    <div class="terrain">
+      <svg viewBox="0 0 1000 620" aria-hidden="true" fill="none" stroke="#211b15" stroke-linecap="round" stroke-linejoin="round">
+        <g stroke-width="2" opacity=".5">
+          <path d="M760 0C720 80 790 150 750 230C712 305 800 360 772 440C748 510 822 560 800 620"/>
+          <path d="M838 120q10-6 20 0t20 0M868 300q10-6 20 0t20 0M850 470q10-6 20 0t20 0M905 200q10-6 20 0t20 0M890 390q10-6 20 0t20 0"/>
+          <path d="M180 60C260 160 330 180 380 262C430 342 560 330 640 380C700 420 740 432 772 448" stroke-width="3"/>
+          <path d="M70 150l34-56 34 56M118 140l40-70 40 70M176 150l30-50 30 50M40 230l28-46 28 46"/>
+          <path d="M120 520l14-30 14 30zM150 540l14-30 14 30zM96 556l14-30 14 30zM182 512l14-30 14 30zM210 552l14-30 14 30zM70 498l14-30 14 30z"/>
+        </g>
+        <g class="roads" stroke-width="2" stroke-dasharray="2 9" opacity=".75"></g>
+        <g class="sites" stroke-width="2.5" fill="#e9dfcd"></g>
+        <path d="M680 168l4 12 12 4-12 4-4 12-4-12-12-4 12-4z" fill="#211b15" stroke="none"/>
+        <g stroke-width="2"><path d="M920 548v-48M920 494l-8 22 8-4 8 4z" fill="#211b15"/></g>
+        <text x="914" y="486" fill="#211b15" stroke="none" font-family="Atkinson Hyperlegible Mono, monospace" font-size="18" font-weight="700">N</text>
+      </svg>
+    </div>
+    <figcaption><span class="sites-are"></span><span class="roads-are">Roads run between the places in the order I added them.</span></figcaption>
+  </figure>
+
+  <ol class="places"></ol>
+</div>
+<p class="hint" hidden></p>
+</div>
+</main>
+<script src="mock.js"></script>
+<script type="module" src="map.js"></script>
+</body>
+</html>

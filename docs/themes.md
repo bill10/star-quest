@@ -1,0 +1,145 @@
+# Themes
+
+A theme is a folder, not code: the room's art, the character standing in it (Vega, in one file per pose), where the
+character stands, and the theme's own accent colour. Pick one in **Settings → Theme**.
+
+Two themes ship with Star Quest, in `themes/`: **Space** (`themes/space`, the default) and **Library** (`themes/library`).
+Your own go in the `themes` folder beside `config.json`, in Star Quest's data folder (`~/.star-quest/themes/` unless
+`STAR_QUEST_DIR` says otherwise; Settings shows the exact path under the theme picks).
+
+## Add a theme
+
+1. Make a folder in that `themes` folder. Its name is the theme's id: lower-case letters, digits, `-` and `_`, up to 40
+   characters, and not `space` or `library`.
+2. Put the background and the character's files in it.
+3. Write a `theme.json` beside them (below).
+4. Open Settings again (or reload it). The theme is listed with a thumbnail. No restart.
+
+Replacing a file in the folder (a new `bg.png` under the same name) shows on the next page load. A folder whose
+`theme.json` is broken, or names a file that isn't there, is not listed: Settings says which and why, under the picks,
+and the server's log says it once. If the theme in use breaks, every page falls back to Space until it is fixed; your
+choice stays in `config.json`.
+
+## Make a theme
+
+From a background picture, a character picture and an accent colour, one command makes the whole folder. Vega runs it for
+the user (from the repo's folder):
+
+```sh
+node scripts/make-theme.js --id dunes --name "Dunes" \
+  --background ~/Downloads/dusk.png --character ~/Downloads/navigator.png --accent "#ff7a3d" \
+  --description "A caravan tent at dusk, and a navigator" --alt "Vega as a desert navigator, holding a brass astrolabe"
+```
+
+It writes the theme's folder in the data folder's `themes` (`--data` for another data folder than the server's), checks the
+`theme.json` it wrote with the same reader the server uses, and prints each step, the placement it chose, any notes, and the
+folder. Then pick it in Settings → Theme. What it does:
+
+1. **Background**: scaled to a long side of 2560 at the most (`background.jpg`). The veil is the average of the art's darkest
+   tenth, pressed down to a deep shade of that hue, so text over the vignette reads; the menu veil grows with the art's
+   lightness. A 16:10 thumbnail (`thumb.jpg`) shows the character standing in it.
+2. **Cut-out**: a character with a transparent background keeps it. Otherwise macOS's own Vision lifts the character off
+   its background, and on a plain backdrop (a white or green sheet) the backdrop's colour is also flooded out of the edges
+   and the gaps between curls of hair, and its tint taken out of soft edge pixels, so no pale fringe shows in a dark room.
+   Then it is trimmed to the character. A plain or transparent background cuts out best; a busy photo is left to Vision.
+   Only the backdrop that reaches the picture's edge is cleared, and a gap that opens onto it (between curls): what the
+   character's outline encloses stays, so line art of a white character on a white sheet keeps its white body. A region of
+   the backdrop's colour that the outline encloses is a hole only when Vision calls most of it background (the sheet between
+   an arm and the body), and an inked part Vision left out (an ear) is kept when it is joined to the character.
+3. **Poses**: talk, work and listen are drawn from the character picture by an image model (the Codex CLI, on the user's
+   ChatGPT plan), told to keep the same character, style, colours, framing and size and change only the expression and the
+   hands. When the character is much the colour of its own backdrop (over a quarter of it), the model is asked for a flat
+   backdrop far from every colour in the character instead (the tool picks it: magenta, green, blue…), so the pose cuts out
+   cleanly. Each is cut out the same way and aligned onto idle's canvas (scaled and moved to overlap idle's silhouette most), so
+   the page's cross-fade doesn't jump. One whose silhouette still overlaps idle's less than 72% has drifted and is idle
+   instead; one that fails is idle too. Each says so in a note.
+4. **Motion**: `character.motion: "portrait"`, so the still character breathes on the page (see the table below).
+5. **Placement**: from the character's proportions, or its face when Vision finds one, the height and top per layout that
+   keep its chin above the dialog box. Printed, to tune in `theme.json`.
+
+| Option | What it does |
+| --- | --- |
+| `--no-generate` | No image model: talk, work and listen are idle (with motion, the character still lives). |
+| `--redraw talk,work` | Draw those poses again. Drawings are cached in `themes/.make-theme-cache` by the picture and the prompt, so running again (to change the name or the accent, with `--force`) costs nothing. |
+| `--force` | Replace a theme already in that folder. Without it an existing folder is refused. |
+| `--codex <path>` | The Codex CLI to run, when it isn't `codex` on the PATH. |
+| `--provider codex` | The image model. Codex is the only one now; a video provider (looping poses) can sit beside it in `scripts/theme-maker.js`. |
+
+**What it needs.** The pixel work (`scripts/theme-image.swift`) is compiled on first use with `swiftc`: macOS with the
+Command Line Tools (`xcode-select --install`); Vision's cut-out needs macOS 14 or later. Nothing else is installed and
+nothing goes over the network but Codex's own calls. Without Swift the pictures are copied as they are (no cut-out, no
+resizing, poses all idle) and a note says so. Without Codex, or with it logged out, the poses are idle and a note says so.
+Each pose drawn is one image from the user's ChatGPT plan allowance: three per theme, none on a cached run.
+
+**Reading the notes.** "The cut-out's top and sides are still N% solid" means the background may show round the character:
+give a picture on a plain or transparent background. "The character is much the colour of its background" (a pale
+character on a pale sheet) means a gap in its outline would let the background in: look that no part is see-through, or
+give the picture on a contrasting plain background or with transparency. "The cut-out cleared N% of what looks like the
+character" means parts of it are see-through: give it that way too. "talk drifted from idle" means the model changed the framing: run again
+with `--redraw talk`, or keep idle. To tune where the character stands, change `character.placement` in `theme.json` and
+reload; the page reads it on every load.
+
+## The smallest theme
+
+```json
+{
+  "name": "Dunes",
+  "background": "dunes.png",
+  "character": { "poses": { "idle": "keeper.png" } }
+}
+```
+
+## Every field
+
+```json
+{
+  "name": "Dunes",
+  "description": "Dusk over the dunes, and a lantern keeper",
+  "background": { "file": "dunes.png", "veil": "#140c08", "menuVeil": 0.3 },
+  "accent": "#7fe0c4",
+  "thumbnail": "thumb.png",
+  "character": {
+    "alt": "Vega as a hooded lantern keeper, holding a glowing lantern",
+    "poses": { "idle": "idle.webp", "talk": "talk.webm", "work": "work.png", "listen": "idle.webp" },
+    "motion": "portrait",
+    "placement": {
+      "desktop": { "height": "112svh", "x": "50%", "y": "7svh" },
+      "aside": { "height": "92svh", "y": "11svh" },
+      "phone": { "height": "80svh", "x": "50%", "y": "2.5rem" },
+      "voice": { "height": "118svh", "y": "3svh" }
+    }
+  }
+}
+```
+
+| Field | Needed | What it is |
+| --- | --- | --- |
+| `name` | yes | The name on the Settings pick, up to 40 characters. |
+| `description` | no | One line under the name, up to 120 characters. |
+| `background` | yes | The room's art: a file name, or `{ "file", "veil", "menuVeil" }`. svg, png, jpg, webp, avif or gif. Drawn to cover the window, anchored at the bottom centre; the built-ins are drawn on a 1600×1000 frame. Keep the bottom third (where the dialog box sits) and the area behind the character's head dark enough for the plates in front. |
+| `background.veil` | no | The vignette's tint over the art, a hex. Default `#14110e` (the hall's charcoal); Space uses `#070812`. |
+| `background.menuVeil` | no | An even layer of the veil, 0 to 1, that the menu screens (Bulletin, Quests…) add over a busy art, since their headings sit straight on it. Default 0; Space uses 0.38. |
+| `accent` | no | The theme's own accent: a hex (`"#7fe0c4"`) or a preset's name (`citron`, `blue`, `grey`, `orange`, `violet`, `rose`). Shown when Settings → Accent is on *Theme's own* (the default). Default Space grey. |
+| `thumbnail` | no | The picture on the Settings pick. Without one, the pick shows the background with the idle pose standing in it. |
+| `character.alt` | no | What the character looks like, for screen readers. Default `Vega`. |
+| `character.poses` | yes | One file per pose: `idle` (needed), `talk` (while a line types or Voice speaks), `work` (while Vega works), `listen` (Voice, listening). A pose left out is the idle one. Each is a still image (svg, png, webp…), an animated one (apng, animated webp or gif) or a looping video (webm, mp4: played muted, on a loop). An SVG may carry its poses as fragments of one file, `"billion.svg#talk"`, as the built-ins do. |
+| `character.motion` | no | `"portrait"`: a still raster pose (png, jpg, webp…, not an SVG or a video) breathes: a slow rise from its feet at idle and listening, a small bob while a line types, a soft pulse of light while Vega works. Still for anyone whose system asks for reduced motion. `"none"`, the default, keeps it still. |
+| `character.placement` | no | Where the character stands, per layout, as CSS lengths (`svh`, `vh`, `vw`, `rem`, `px`, `%`). Leave a value out to keep the built-in one, shown above. `desktop`: Home on a wide screen; `aside`: when paper takes the right of the room (Working, the Bulletin, evidence), where the layout sets `x`; `phone`: a narrow screen (a phone's Voice is 1.2× its height); `voice`: Voice on a wide screen. `height` is the image's height, `y` its top, `x` its centre. |
+
+All files are named relative to the theme's folder (subfolders are fine; `..` and paths outside the folder are not), and
+only the files `theme.json` names are served.
+
+## The character's accent
+
+Settings → Accent is the one glowing colour of the interface. A character drawn as SVG can follow it: any
+`<use href="#coat" fill="#c4ccd6"/>` or `<use href="#hair" fill="#c4ccd6"/>` in the file (the rim light, in Space grey) is
+redrawn in the accent when the page asks for it. Library's steward keeps his citron sash; Space's hologram is all light, so
+all of it follows. A raster or video character keeps its own colours.
+
+## The accent
+
+Settings → Accent offers *Theme's own*, six presets and *Your colour*, any colour. From one colour, `public/accent.js`
+derives the hover and pressed shades and the ink drawn on it. A colour too dark to read as text on the dark plates
+(6:1 on the Raised Plate) is lightened, in lightness only, until it reads; Settings says so and shows both colours.
+`config.json` keeps a preset by its name (`"accent": "blue"`), your colour as a hex (`"accent": "#1e3a8a"`), and nothing
+for the theme's own.
