@@ -237,6 +237,7 @@ test('claudeCommand: the first-run prompt until STATE.md says "Status: introduct
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const prompt = created => claudeCommand({ dir, mcpConfig: '/c.json', created, model: '' }).args.at(-1);
   assert.match(prompt(true), /first run/);
+  assert.match(prompt(true), /Voice on this computer: Home's mic is not set up, Read aloud is not\./, 'a fresh config dir: no voice');
   assert.match(prompt(false), /first run/, 'an existing desk with no STATE.md');
   writeFileSync(join(dir, 'STATE.md'), '# State\n\nStatus: introduction not finished\n');
   assert.match(prompt(false), /first run/, 'an existing desk, introduction incomplete');

@@ -284,6 +284,26 @@ test('a cron schedule posts run quests when due, one unfinished run at a time', 
   } finally { await s.cleanup(); }
 });
 
+// Value: protects=the Bulletin's summary for a new user: Vega's Daily routine runs as Vega's own steps; fails_when=a run goes to a worker (no bulletin tools), the routine needs a repo, or a run is lost silently; why_new=First run now posts the routine before any repo; seam=fireSchedules with a stub Vega
+test('the Daily routine: posted with no repo, each run is a [Daily routine] line to Vega, not a worker\'s quest', async () => {
+  const s = await setup();
+  try {
+    const sched = s.q.post({ title: 'Daily routine', detail: 'list_bulletin, drop_item the moot ones, rank_questions, release_bulletin with a brief.', schedule: '0 8,15,20 * * *', requiresPr: false }).card;
+    assert.equal(sched.repo, join(s.dir, 'billion'), 'no repo needed: filed under Vega\'s folder');
+    assert.equal(sched.nextRunAt, new Date(2026, 10, 8, 15, 0).toISOString());
+    s.clock.t = new Date(2026, 10, 8, 15, 0).getTime();
+    await s.q.dispatch();
+    assert.equal(s.q.view().cards.length, 0, 'no run quest for a worker');
+    const line = s.told.find(x => x.startsWith('[Daily routine]'));
+    assert.match(line, new RegExp(`schedule ${sched.id}`));
+    assert.match(line, /rank_questions, release_bulletin with a brief/);
+    assert.equal(s.card(sched.id).runCount, 1);
+    assert.equal(s.card(sched.id).nextRunAt, new Date(2026, 10, 8, 20, 0).toISOString());
+    // A routine that ends in a PR is an ordinary schedule, and still needs a repo when there are two
+    assert.equal(s.q.post({ title: 'Daily routine', detail: 'FAKE:wait', schedule: '@daily', requiresPr: true }).card.repo, s.repo);
+  } finally { await s.cleanup(); }
+});
+
 test('persistence: quests.json keeps the cards; after a restart an In progress quest waits to be resumed (test/worker-status.test.js)', async () => {
   const s = await setup();
   try {

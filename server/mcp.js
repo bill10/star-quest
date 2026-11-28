@@ -9,10 +9,11 @@
 import { MAX_STATUS_CHARS, MAX_CHOICES, MAX_CHOICE_CHARS, MAX_EMAIL_CHARS, MAX_ASKS, MAX_ASK_CHARS, MAX_NOTE_CHARS, MAX_NAME_CHARS, MAX_SUBJECT_CHARS, MAX_DRAFT_ID_CHARS } from './chat.js';
 import { MAX_FILES } from './backpack.js';
 import { MAX_BRIEF_CHARS, MAX_TITLE_CHARS } from './bulletin.js';
-import { LABELS, MAX_PER_REPO, MAX_STEP, STATES } from './quests.js';
+import { LABELS, MAX_PER_REPO, MAX_STEP, STATES, isVegaRoutine } from './quests.js';
 import { randomBytes } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { isRoutineTitle } from './reasons.js';
 import { LINES_DEFAULT, LINES_MAX } from './screen.js';
 import { WAKE_BUSY_MIN, WAKE_MAX_MIN, WAKE_MIN_MIN, WAKE_QUIET_MIN } from './wake.js';
 
@@ -521,11 +522,13 @@ function cardLine(c) {
 // or not yet (or nothing), the user has not said yes to work on their repos, so post_job holds every quest; after
 // "only look" it takes only quests that end in a summary (requires_pr false, a schedule's default), and their detail
 // is led by READ_ONLY so the worker changes nothing. Any other value (a yes kept as "go ahead") holds nothing, and no
-// line or no desk holds nothing: an install set up before the go-ahead existed has none. The line may be a list item
+// line or no desk holds nothing: an install set up before the go-ahead existed has none. Vega's Daily routine (a
+// schedule titled so, not requiring a PR) is never held: First run posts it right after asking, and it only reads. The line may be a list item
 // or bold (`- **Go-ahead:** waiting`). A backstop for the charter, not a lock: STATE.md is Vega's own.
 // null | { error } | { readOnly: true }
 export const READ_ONLY = 'Read only: the user said "only look, don\'t change anything". Change nothing in the repo: no edits, commits, branches, pushes, issues or pull requests. Report what you find in your summary.';
-export function goAheadHold(desk, { requiresPr, schedule } = {}) {
+export function goAheadHold(desk, { requiresPr, schedule, title } = {}) {
+  if (schedule && requiresPr !== true && isRoutineTitle(title)) return null;
   let raw;
   try { raw = readFileSync(join(desk, 'STATE.md'), 'utf8').match(/^[ \t]*(?:[-*+][ \t]+)?\**go[- ]ahead\**:\**[ \t]*(.*)$/mi)?.[1].replace(/\*+/g, '').trim(); } catch { return null; }
   if (raw == null) return null;
@@ -540,13 +543,13 @@ export function goAheadHold(desk, { requiresPr, schedule } = {}) {
 }
 const BOARD = {
   post_job: (a, q, desk) => {
-    const held = desk && goAheadHold(desk, { requiresPr: a.requires_pr, schedule: a.schedule });
+    const held = desk && goAheadHold(desk, { requiresPr: a.requires_pr, schedule: a.schedule, title: a.title });
     if (held?.error) return held;
     const detail = held?.readOnly ? `${READ_ONLY}${a.detail ? `\n\n${a.detail}` : ''}` : a.detail;
     const r = q.post({ title: a.title, detail, repo: a.repo, agent: a.agent, model: a.model, requiresPr: a.requires_pr, runAt: a.run_at, schedule: a.schedule, skills: a.skills });
     if (r.error) return r;
     const c = r.card;
-    if (c.schedule) return `Posted the schedule "${c.title}" (${c.id}) in ${where(c)}: ${c.schedule}, next run ${c.nextRunAt ? when(c.nextRunAt) : 'never (that cron matches no future date)'}. Each run posts a quest of its own${c.requiresPr ? ' that ends in a pull request' : ' that reports a summary'}.`;
+    if (c.schedule) return `Posted the schedule "${c.title}" (${c.id}) in ${where(c)}: ${c.schedule}, next run ${c.nextRunAt ? when(c.nextRunAt) : 'never (that cron matches no future date)'}. ${isVegaRoutine(c) ? 'Each run comes to you as a [Daily routine] line with its steps; no worker takes it.' : `Each run posts a quest of its own${c.requiresPr ? ' that ends in a pull request' : ' that reports a summary'}.`}`;
     return `Posted "${c.title}" as ${c.id} in ${where(c)}, in To do${c.runAt ? `, waiting until ${when(c.runAt)}` : ''}. A worker takes it ${c.runAt ? 'then' : 'as soon as the repo has room'}; you are told "[Job board] … is in Review" when it is done.`;
   },
   list_jobs: (a, q) => {

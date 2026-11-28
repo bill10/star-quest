@@ -18,7 +18,7 @@
 // without finish_job). Vega hears of each with a [Job board] line. The worker's Claude Code runs
 // with --session-id <sessionId>, so after a restart its conversation resumes (--resume) in its
 // worktree, once (Agent 007's orphanResumePlan, cut down).
-import { REASON_OTHER, REASON_RESTART, reviewReason, stoppedReason } from './reasons.js';
+import { REASON_OTHER, REASON_RESTART, REASON_ROUTINE, isRoutineTitle, reviewReason, stoppedReason } from './reasons.js';
 import { spawn } from 'node-pty';
 import { execFile, execFileSync } from 'child_process';
 import { randomBytes, randomUUID, timingSafeEqual } from 'crypto';
@@ -224,6 +224,8 @@ export function quoteDialog(dialog) {
   return `${q ? `"${q.replace(/"/g, "'")}"` : '(no question text)'}${opts ? ` (${opts})` : ''}`;
 }
 const isSchedule = c => !!c.schedule;
+// Vega's Daily routine: a schedule by that title whose runs end in no PR. Each run is a line to Vega, not a worker's quest.
+export const isVegaRoutine = c => !!c.schedule && c.requiresPr !== true && isRoutineTitle(c.title);
 const open = c => c.state !== 'done';
 // A schedule run, a card with run_at, a card held after a failed start: due when its time has come
 const due = (c, now) => !(c.holdUntil && Date.parse(c.holdUntil) > now) && !(c.runAt && Date.parse(c.runAt) > now);
@@ -404,7 +406,9 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     let at = null, cron = null;
     if (runAt) { const r = parseRunAt(runAt, now()); if (r.error) return r; at = r.runAt; }
     if (schedule) { const p = parseCron(schedule); if (p.error) return { error: p.error }; cron = String(schedule).trim(); }
-    const where = findRepo(repo);
+    // Vega's Daily routine needs no repo: its runs go to Vega (fireSchedules), not to a worker, and First run posts it
+    // before any repo of the user's is added. Without one it is filed under Vega's own folder.
+    const where = !repo && isVegaRoutine({ title: t, schedule: cron, requiresPr }) ? { path: join(configDir, 'billion') } : findRepo(repo);
     if (where.error) return where;
     const fams = skills == null || skills === '' ? { skills: null } : cardSkills(skills, skillBook());
     if (fams.error) return fams;
@@ -796,6 +800,14 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
       if (s.nextRunAt ? Date.parse(s.nextRunAt) > now() : !nextCronIso(s.schedule, now())) continue;
       changed = true;
       s.nextRunAt = nextCronIso(s.schedule, now()); // from now: a missed firing is never replayed
+      if (isVegaRoutine(s)) { // Vega's own steps (list_bulletin … release_bulletin): no worker has those tools
+        const b = billion();
+        if (!b) { s.lastSkip = 'Vega was not running'; continue; }
+        b.send([`[Daily routine] Time for your Daily routine (schedule ${s.id}, ${describeCron(s.schedule)}). Its steps:`, s.detail || 'list_bulletin, drop_item what is moot, rank_questions, then release_bulletin with a brief.'].join('\n'), { reason: REASON_ROUTINE });
+        Object.assign(s, { lastRunAt: new Date(now()).toISOString(), runCount: (s.runCount || 0) + 1 });
+        delete s.lastSkip;
+        continue;
+      }
       const hold = scheduleHold(s, data.cards);
       if (hold) { s.lastSkip = hold; continue; }
       const run = {
