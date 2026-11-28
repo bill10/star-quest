@@ -267,6 +267,6 @@ test('the finance skill comes and goes with Finance, in Vega\'s desk; the charte
 
 // Value: protects=the scrubber on its own; fails_when=a path, token or long digit run survives outside an id; why_new=new; seam=none; no_claim=none
 test('scrub drops raw_json and paths, hides tokens and long digit runs, keeps ids', () => {
-  const out = scrub({ raw_json: '{}', payload_json: '{}', name: 'PAYMENT 0012345678901 /Users/someone/x access-sandbox-12345678-aaaa', transaction_id: 'import:123456789012345', ids: ['123456789012'] });
-  assert.deepEqual(out, { name: 'PAYMENT …8901 [a path] [hidden]', transaction_id: 'import:123456789012345', ids: ['123456789012'] });
+  const out = scrub({ raw_json: '{}', payload_json: '{}', name: 'PAYMENT 0012345678901 /Users/someone/x access-sandbox-12345678-aaaa', transaction_id: 'import:123456789012345', ids: ['123456789012'], txn_a: 'simplefin:a:123456789012' });
+  assert.deepEqual(out, { name: 'PAYMENT …8901 [a path] [hidden]', transaction_id: 'import:123456789012345', ids: ['123456789012'], txn_a: 'simplefin:a:123456789012' });
 });
