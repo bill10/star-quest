@@ -144,10 +144,10 @@ test('unjudged charges go to Vega; its verdicts reach the Bulletin through money
 test('a group with a long digit run in its id is listed whole and judged by group or by alert_id; bank text stays masked', () => {
   const t = setup();
   try {
-    const stream = 'sq:ab12345678901234cd'; // made up
+    const stream = 'sq:ab1234567890123456cd'; // made up
     const add = t.db.prepare("INSERT INTO alerts (tier, kind, key, account_id, payload_json, as_of) VALUES ('anomaly', 'anomaly:recurring_changed', ?, 'demo-chk', ?, '2026-11-03 12:00:00')");
     const key = month => `anom:rec:${stream}:${month}`;
-    for (const month of ['2026-10', '2026-11']) add.run(key(month), JSON.stringify({ merchant: 'Example Gym 000011112222', stream_id: stream }));
+    for (const month of ['2026-10', '2026-11']) add.run(key(month), JSON.stringify({ merchant: 'Example Gym 000011112222', memo: 'import:11112222333344445555 sq:a123456789012345', stream_id: stream }));
     // A charge with no transaction id: its "tx:" group ends in the merchant's name, which is bank text
     add.run('anom:outlier:made-up-1', JSON.stringify({ merchant: 'Example Pay 000033334444', date: '2026-11-02', amount: 12 }));
     const tools = createMoneyTools({ configDir: t.dir });
@@ -163,6 +163,7 @@ test('a group with a long digit run in its id is listed whole and judged by grou
     assert.equal(first.group, key('2026-10'));
     assert.equal(first.candidates[0].payload.stream_id, stream);
     assert.equal(first.candidates[0].payload.merchant, 'Example Gym …2222');
+    assert.equal(first.candidates[0].payload.memo, 'import:…5555 sq:a…2345', 'bank text shaped like an id is still bank text');
     assert.equal(byKey('anom:outlier:made-up-1').group, 'anom:outlier:made-up-1', 'named by its key, not by the merchant');
     assert.ok(!text.includes('000011112222') && !text.includes('000033334444'));
 

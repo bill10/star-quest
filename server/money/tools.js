@@ -11,7 +11,7 @@
 // Every answer is JSON under one line that marks bank text as data. It is capped (rows at MAX_ROWS, the whole at
 // MAX_CHARS, halving the longest list until it fits), and scrubbed: no raw_json or payload_json, no file path, nothing
 // shaped like a Plaid or SimpleFIN secret, and no run of digits long enough to be a full account number outside an internal id
-// (an id field, a group, an alert key, or a stream's or file import's id wherever it is written).
+// (an id field, a group, an alert key, or, in a refusal, a stream's or file import's id).
 // Hidden accounts are left out unless Vega names one.
 import { DatabaseSync } from 'node:sqlite';
 import { chmodSync, existsSync } from 'fs';
@@ -254,24 +254,25 @@ const NAMES = new Set(MONEY_TOOLS.map(t => t.name));
 const DROP = new Set(['raw_json', 'payload_json', 'path', 'file', 'file_path', 'dir', 'token', 'access_token', 'secret', 'client_id', 'cursor', 'telegram_chat_id', 'telegram_message_id']);
 const PATHS = /(?:~|\/(?:Users|home|private|var|tmp|opt|Volumes|etc|root))\/[^\s"'`,;)]*/g;
 const SECRETS = /\b(?:access|public|link)-(?:sandbox|development|production)-[0-9a-f-]{8,}\b|https?:\/\/[^\s/@:]+:[^\s/@]+@[^\s"']+|\b[0-9a-f]{30}\b|\b[0-9a-f]{24}\b/gi; // tokens, a URL with credentials (SimpleFIN), Plaid's secret and client_id shapes
-// A run of digits long enough to be an account number, or (matched first, so it is kept whole) an id Star Quest makes
-// itself: a recurring stream's (recurring.js) or a file import's transaction (imports.js), hex that may hold such a run
-const ID_OR_DIGITS = /\b(?:sq:(?=\d*[a-f])[0-9a-f]{16,20}|import:[0-9a-f]{20})\b|\d{9,}/g;
+const LONG_DIGITS = /\d{9,}/g; // long enough to be an account number
+// For a refusal, which quotes the id it was given: a stream's (recurring.js) or a file import's (imports.js) id is
+// matched first and kept whole. Never for data, where bank text could be written in the same shape.
+const ID_OR_DIGITS = /\b(?:sq|import):(?=\d*[a-f])[0-9a-f]{20}\b|\d{9,}/g;
 // A field that holds an internal id, never masked: Vega hands it back to a tool. A "tx:" group (store.ALERT_GROUP's
 // stand-in for a charge with no transaction id) ends in the merchant's name, so it is bank text.
-const isId = (k, v) => /(^|_)ids?$/.test(k) || ((k === 'group' || k === 'key') && !v.startsWith('tx:'));
+const isId = (k, v) => /(^|_)ids?$|^txn_[ab]$/.test(k) || ((k === 'group' || k === 'key') && !v.startsWith('tx:'));
 
-export function scrub(v, key = '') {
-  if (Array.isArray(v)) return v.map(x => scrub(x, key));
+export function scrub(v, key = '', digits = LONG_DIGITS) {
+  if (Array.isArray(v)) return v.map(x => scrub(x, key, digits));
   if (v && typeof v === 'object') {
     const out = {};
-    for (const [k, x] of Object.entries(v)) if (!DROP.has(k) && !k.endsWith('_path')) out[k] = scrub(x, k);
+    for (const [k, x] of Object.entries(v)) if (!DROP.has(k) && !k.endsWith('_path')) out[k] = scrub(x, k, digits);
     return out;
   }
   if (typeof v === 'bigint') return Number(v);
   if (typeof v !== 'string') return v;
   let s = v.replace(PATHS, '[a path]').replace(SECRETS, '[hidden]');
-  if (!isId(key, v)) s = s.replace(ID_OR_DIGITS, d => (d.includes(':') ? d : `…${d.slice(-4)}`)); // never a full account number
+  if (!isId(key, v)) s = s.replace(digits, d => (d.includes(':') ? d : `…${d.slice(-4)}`)); // never a full account number
   return s;
 }
 
@@ -758,7 +759,7 @@ export function createMoneyTools({ configDir, afterWrite = null }) {
         return { error: `${err.message}${c.length ? `: ${c.join(', ')}` : ''}. Nothing was changed.` };
       }
       if (err instanceof Error && !(err instanceof TypeError) && !(err instanceof ReferenceError) && !/SQLITE|database|sqlite/i.test(`${err.code ?? ''} ${err.message}`)) {
-        return { error: `${scrub(err.message).replace(/[.\s]+$/, "")}. Nothing was changed.` };
+        return { error: `${scrub(err.message, '', ID_OR_DIGITS).replace(/[.\s]+$/, "")}. Nothing was changed.` };
       }
       console.error(`Money tool ${name}:`, err); // may name a path: Vega gets none
       return { error: 'The money store could not answer that; the server\'s log says why. Nothing was changed.' };
