@@ -108,7 +108,8 @@ function renderLog(messages) {
   if (end) logbook.scrollTop = logbook.scrollHeight;
 }
 
-// ----- the input: Enter sends what you typed, Shift+Enter is a new line. Empty, Enter shows Vega's next page
+// ----- the input: Enter sends what you typed, Shift+Enter is a new line. Empty, Enter shows Vega's next page. Nothing else typed
+// there turns a page while pages remain (11/27): not a letter, not a Space, not a page read aloud to its end while you type
 const words = () => { const r = input.getBoundingClientRect(), s = getComputedStyle(input); return { x: r.left + input.clientLeft + parseFloat(s.paddingLeft), y: r.top + input.clientTop + parseFloat(s.paddingTop) }; };
 const clearInput = () => { input.value = ''; input.dispatchEvent(new Event('input')); };
 // What you typed and haven't sent: kept for the tab, so going to Party and back (or a reload) finds it still in the input.
@@ -144,7 +145,7 @@ input.addEventListener('keydown', e => {
 addEventListener('keydown', e => {
   if (!more() || typing() || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open) return;
   if (e.key !== 'Enter' && e.key !== ' ') return;
-  if (e.target.matches('textarea') && (e.key === 'Enter' || input.value)) return;
+  if (e.target.closest('textarea, input')) return; // in the input a Space is a space, never a page (11/27); its own handler has Enter
   if (e.target.closest('a, button, [contenteditable]')) return;
   e.preventDefault();
   forth();
@@ -669,7 +670,7 @@ let reflow = null, reflowing = 0;
 addEventListener('resize', () => { clearTimeout(reflowing); reflowing = setTimeout(() => reflow?.(), 150); });
 let gen = 0; // each change of what the box shows: a line still paging from before stops where it is
 // said: the message, when it is new and read aloud is on (see Read aloud below): each page is spoken as it types in,
-// and once spoken, the next page turns by itself; Enter turns it sooner, cutting the voice off for the next page
+// and once spoken, the next page turns by itself (not while you are typing a reply); Enter turns it sooner, cutting the voice off for the next page
 // files: the line's own (tell_user, notify_user, post_note: files), shown under its last page once it has typed in: a picture large,
 // fitted to the box's width (and a height that keeps the plate in view), opening full size in a new tab. Never read aloud.
 // A tall picture scrolls in its frame on a desktop: its foot fades while there is more below, as the line's does.
@@ -711,7 +712,8 @@ async function speak(text, g, id, sub = '', said = null, files = null) {
       skipPages = () => r(true);
       reflow = () => { if (!growing && say.clientHeight !== tall) r('reflow'); }; // not while the box grows to the height it was paged for
       reflow();
-      voiced?.then(done => { if (done) setTimeout(() => r(false), 400); }); // read to its end: on to the next page
+      // read to its end: on to the next page, unless you are typing a reply: then the page waits for Enter (empty), the hint or a tap (11/27)
+      voiced?.then(done => { if (done) setTimeout(() => { if (!input.value.trim()) r(false); }, 400); });
       pageAt = `${i + 1}/${all.length}`;
       cue();
     });
