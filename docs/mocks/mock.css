@@ -1349,6 +1349,7 @@ button.opt { background: none; color: inherit; font: inherit; font-weight: 700; 
 a.ptag { text-decoration: none; }
 a.ptag:hover { text-decoration: underline 2px; text-underline-offset: .2em; }
 a.ptag::after { content: ""; position: absolute; inset: -.35rem 0; } /* a finger's target round the small tag */
+@media (max-width: 760px) { a.ptag::after { inset: -.7rem 0; } } /* 44px on a phone */
 .qs > li { padding: .8rem 0 .85rem; border-bottom: 1px solid var(--paper-line); }
 .qs > li.hit, .finished li.hit { box-shadow: -.75rem 0 0 -.45rem var(--paper-ink); } /* the card a Backpack file's quest link came for: an ink bar at its left */
 .q-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; }

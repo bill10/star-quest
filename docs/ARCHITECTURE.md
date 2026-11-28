@@ -257,7 +257,7 @@ The first of a name wins. A scan is a few hundred small files, so it isn't cache
 
 ## Map
 
-**Hidden for now** (no clear use yet): the page only showed each repo's open quests and last finished one, and Quests already tags every card with its repo and filters by it. No menu links to it and `server/index.js` redirects `/map.html` to `quests.html`; the code and its server tests stay. To bring it back, drop that redirect and put its row (and the M key) back in each `public/*.html` menu and in `test/settings-page.test.js`. A projects view (each repo's open PRs, CI, issues and recent work) would be its own design.
+**Hidden for now** (no clear use yet): the page only showed each repo's open quests and last finished one, and Quests already tags every card with its repo and filters by it. No menu links to it and `server/index.js` redirects `/map.html` to `quests.html`; the code and its server tests stay. To bring it back, drop that redirect and put its row (and the M key) back in each `public/*.html` menu. In `test/settings-page.test.js`, add `map` back to the tab list and drop the check that `/map.html` lands on Quests. Restore its row in the README's pages table (and `docs/readme/map.png`, from git history). A projects view (each repo's open PRs, CI, issues and recent work) would be its own design.
 
 `public/map.html` and `map.js` are the mock's paper map, live. `map(state)` in `public/billion.js` shapes it. Read-only.
 
