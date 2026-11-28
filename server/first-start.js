@@ -13,8 +13,8 @@
 // Installs run only on macOS with Homebrew, with their output showing. Without Homebrew, or on Linux (where they'd need
 // sudo), the exact command is printed instead and the next item asked: sudo is never run. A failure is one line, then on.
 // Asked only with a person at the keyboard: stdin and stdout TTYs, and not under the login service (STAR_QUEST_SERVICE).
-// Otherwise, until a terminal has asked once, the items not set up yet are listed. The answers are kept in the config
-// dir's setup.json ({ asked, answers }); once it's there a start asks nothing. Everything that touches the machine goes
+// Otherwise the items not set up yet are listed, once. The answers are kept in the config dir's setup.json
+// ({ asked, answers, listed }); once `asked` is there a start asks nothing. Everything that touches the machine goes
 // through ctx, so the tests stub brew, gh, npm and the setups.
 import { spawn, execFile } from 'child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs';
@@ -149,36 +149,53 @@ async function list(ctx, items) {
   mentions(ctx);
 }
 
+// A yes or a no; anything else is asked again. null: the person quit (Ctrl-C, or the terminal closed)
+async function yesNo(ctx, q) {
+  for (;;) {
+    let a;
+    try { a = String(await ctx.ask(`${q} [Y/n] `)).trim().toLowerCase(); } catch { return null; }
+    if (a === '' || a === 'y' || a === 'yes') return true;
+    if (a === 'n' || a === 'no') return false;
+    ctx.log('Please answer y or n.');
+  }
+}
+
+// The login service started this one (the service definition sets it: server/service.js)
+export const underService = (env = process.env) => /^(launchd|systemd)$/.test(env.STAR_QUEST_SERVICE ?? '');
+
 // ctx: { configDir, platform, tty, service, cmd(sub), ask(q), log, err, has(cmd), run(cmd, args) -> { code } with the
-// terminal, ghAuth(), google() -> { Gmail: bool, … } | null, voiceTools() -> [formulas missing], voiceReady(), readReady(), remoteReady(), tailscale(), chrome(),
-// setupMic(), setupRead(), setupRemote() }. again: `star-quest setup`, which asks even when a start already has.
-// Resolves 'asked' | 'listed' | 'quiet'
+// terminal, ghAuth(), google() -> { Gmail: bool, … } | null, voiceTools() -> [formulas missing], voiceReady(), readReady(),
+// remoteReady(), tailscale(), chrome(), setupMic(), setupRead(), setupRemote() }. again: `star-quest setup`, which asks
+// even when a start already has. The answers are kept as they come, but `asked` only once every item has been asked, so
+// a setup cut short asks the rest next time. The list (no TTY, or the service) is printed once (`listed`): the probes
+// behind it (gh auth status, claude mcp list) take seconds, and the service restarts often.
+// Resolves 'asked' | 'listed' | 'quiet' | 'quit' (Ctrl-C at a question: the caller stops)
 export async function recommended(ctx, { again = false } = {}) {
   const state = readState(ctx.configDir);
-  if (state.asked && !again) return 'quiet';
-  if (ctx.tty && !ctx.service) ctx.log('Checking what\'s set up already…');
+  const interactive = ctx.tty && !ctx.service;
+  if (!again && (state.asked || (!interactive && state.listed))) return 'quiet';
+  if (interactive) ctx.log('Checking what\'s set up already…');
   const items = await pending(ctx);
-  if (!ctx.tty || ctx.service) {
+  if (!interactive) {
     await list(ctx, items);
+    if (!again) writeState(ctx.configDir, { ...state, listed: new Date().toISOString() });
     return 'listed';
   }
   const answers = { ...(state.answers || {}) };
-  const save = () => writeState(ctx.configDir, { asked: new Date().toISOString(), answers });
+  const save = (asked = state.asked) => writeState(ctx.configDir, { ...state, ...(asked ? { asked } : {}), answers });
   if (!items.length) ctx.log('✓ The recommended setup is done: gh, Voice in, Read aloud, agent-browser, the Google connectors and remote access.');
   else ctx.log(`Recommended setup. Each is optional; ${ctx.cmd('setup')} asks again later.`);
   for (const item of items) {
     ctx.log('');
     if (item.absent?.(ctx)) { ctx.log(absentLine(ctx)); answers[item.key] = 'not installed'; save(); continue; }
-    let a = '';
-    const q = item.question ?? `Set up ${item.name}? ${item.why[0].toUpperCase()}${item.why.slice(1)}.`;
-    try { a = String(await ctx.ask(`${q} [Y/n] `)).trim().toLowerCase(); } catch { a = 'n'; }
-    const yes = !a.startsWith('n');
+    const yes = await yesNo(ctx, item.question ?? `Set up ${item.name}? ${item.why[0].toUpperCase()}${item.why.slice(1)}.`);
+    if (yes === null) { ctx.log(''); ctx.err(`Stopped. ${ctx.cmd('setup')} asks again.`); return 'quit'; }
     answers[item.key] = yes ? 'yes' : 'no';
     save();
     if (!yes) continue;
     try { await item.setup(ctx); } catch (err) { ctx.err(`✗ ${item.name} couldn't be set up: ${err.message}`); }
   }
-  save();
+  save(new Date().toISOString());
   ctx.log('');
   mentions(ctx);
   ctx.log('');
@@ -187,13 +204,17 @@ export async function recommended(ctx, { again = false } = {}) {
 
 // The real machine. The setups (and their downloads) are imported only when a yes needs them
 export function defaultCtx({ configDir, port, env = process.env }) {
-  const service = /^(launchd|systemd)$/.test(env.STAR_QUEST_SERVICE ?? '');
+  const service = underService(env);
   return {
     configDir, platform: process.platform, service, env,
     tty: !!(process.stdin.isTTY && process.stdout.isTTY),
     cmd: sub => cliCommand(sub),
     log: s => console.log(s), err: s => console.error(s),
-    async ask(q) { const rl = createInterface({ input: process.stdin, output: process.stdout }); try { return await rl.question(q); } finally { rl.close(); } },
+    // Ctrl-C or a closed terminal rejects (AbortError, or the close below), which stops the asking
+    async ask(q) {
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      try { return await Promise.race([rl.question(q), new Promise((_, no) => rl.once('close', () => no(new Error('closed'))))]); } finally { rl.close(); }
+    },
     has: cmd => onPath(cmd, env.PATH),
     // The terminal itself: brew's output shows, and gh auth login talks to the person, not to Star Quest
     run: (cmd, args) => new Promise(ok => {

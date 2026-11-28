@@ -28,7 +28,7 @@ Recommended. The first time you start Star Quest in a terminal, it asks about ea
 - **Gmail, Calendar and Drive**, so Vega can read mail and your calendar. These are claude.ai connectors: Star Quest opens [claude.ai/settings/connectors](https://claude.ai/settings/connectors), where you click Connect and sign in with Google yourself.
 - **Remote access (Tailscale)**: open Star Quest from your other devices (laptop, phone, tablet) over your tailnet. If Tailscale is installed, Star Quest offers to set it up (`star-quest remote`); if not, it prints the [download link](https://tailscale.com/download).
 
-Installing means Homebrew on macOS (`brew install …`, with its output showing). Without Homebrew, or on Linux where it would need `sudo`, Star Quest prints the exact command (brew, apt or dnf) for you to run and goes on; it never runs `sudo`. Under the background service, or with no terminal, it only lists what isn't set up.
+Installing means Homebrew on macOS (`brew install …`, with its output showing). Without Homebrew, or on Linux where it would need `sudo`, Star Quest prints the exact command (brew, apt or dnf) for you to run and goes on; it never runs `sudo`. Ctrl-C at a question stops it, and the next start asks the rest. Under the background service, or with no terminal, it never asks: it lists what isn't set up, once.
 
 Optional, mentioned and never asked: **Claude in Chrome**, the browser extension, so Vega can work in your own signed-in Chrome ([Chrome Web Store](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn); you connect it yourself), and **money**, set up from the Skills page.
 

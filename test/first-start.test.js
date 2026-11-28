@@ -86,7 +86,11 @@ test('no TTY, or under the service: nothing is asked or installed, the list is p
       assert.deepEqual([f.asked, f.calls], [[], []]);
       assert.match(f.text(), /Recommended, not set up yet \(star-quest setup in a terminal/);
       assert.match(f.text(), /· GitHub CLI \(gh\)[\s\S]*· Voice in[\s\S]*· Read aloud[\s\S]*· agent-browser[\s\S]*· Gmail, Calendar and Drive[\s\S]*· Remote access/);
-      assert.equal(existsSync(join(f.ctx.configDir, 'setup.json')), false);
+      assert.ok(readState(f.ctx.configDir).listed && !readState(f.ctx.configDir).asked, 'listed once, not asked');
+      const later = fakeCtx({ configDir: f.ctx.configDir, ...opts });
+      assert.equal(await recommended(later.ctx), 'quiet', 'the list is printed once (the service restarts often)');
+      const term = fakeCtx({ configDir: f.ctx.configDir });
+      assert.equal(await recommended(term.ctx), 'asked', 'a terminal start still asks');
     } finally { f.done(); }
   }
   const f = fakeCtx({ tty: false, ready: { gh: true, voice: true, read: true, remote: true }, google: { Gmail: true, 'Google Calendar': true, 'Google Drive': true }, have: ['gh', 'agent-browser'] });
@@ -157,6 +161,8 @@ function fakeBin(scripts) {
   for (const [name, body] of Object.entries(scripts)) { writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`); chmodSync(join(dir, name), 0o755); }
   return dir;
 }
+// Claude Code installed and signed in, and git: the required checks pass (claude mcp list lists no Google connector)
+const REQUIRED = { git: 'exit 0', claude: `case "$1 $2" in "auth status") echo '{"loggedIn":true,"authMethod":"claude.ai"}';; "mcp list") echo "No MCP servers configured.";; esac` };
 const cleanEnv = extra => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(STAR_QUEST_|CLAUDE|PORT$|HOST$)/.test(k)));
   return { ...env, ...extra };
@@ -179,14 +185,21 @@ test('required missing: a bare run and start both stop with the fix and exit 1, 
 });
 
 // Value: protects=a piped `setup` never hanging on a question; fails_when=it waits on stdin or writes answers; why_new=new command; seam=start.js setup with pipes; no_claim=-
-test('setup with no terminal lists what is not set up and exits 0', () => {
-  const bin = fakeBin({ gh: 'exit 1' }), home = tmp('sq-first-home-'), dir = join(home, '.star-quest');
+test('setup with no terminal lists what is not set up, says it needs a terminal and exits 1; with Claude Code missing it stops first', () => {
+  const bin = fakeBin({ gh: 'exit 1', ...REQUIRED }), home = tmp('sq-first-home-'), dir = join(home, '.star-quest');
   try {
     const r = spawnSync(process.execPath, [START, 'setup'], { env: cleanEnv({ PATH: `${bin}:/usr/bin:/bin`, HOME: home, STAR_QUEST_DIR: dir }), input: 'y\ny\ny\ny\ny\n', encoding: 'utf8', timeout: 20_000 });
-    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.status, 1, r.stderr);
     assert.match(r.stdout, /Recommended, not set up yet[\s\S]*· GitHub CLI \(gh\)/);
+    assert.match(r.stderr, /Nothing was set up: run npm start -- setup in a terminal|Nothing was set up: run star-quest setup in a terminal/);
     assert.doesNotMatch(r.stdout, /\[Y\/n\]/);
     assert.equal(existsSync(join(dir, 'setup.json')), false);
+    const none = fakeBin({ git: 'exit 0' });
+    const r2 = spawnSync(process.execPath, [START, 'setup'], { env: cleanEnv({ PATH: none, HOME: home, STAR_QUEST_DIR: dir }), encoding: 'utf8', timeout: 20_000 });
+    assert.equal(r2.status, 1);
+    assert.match(r2.stderr, /✗ Claude Code \(claude\) isn't on the PATH[\s\S]*Fix the ✗ lines first/);
+    assert.doesNotMatch(r2.stdout, /Recommended/);
+    rmSync(none, { recursive: true, force: true });
   } finally { rmSync(bin, { recursive: true, force: true }); rmSync(home, { recursive: true, force: true }); }
 });
 
@@ -208,6 +221,7 @@ export function inTerminal(args, env, answer, timeoutMs = 30_000) {
 // Value: protects=gh auth login talking to the person in their own terminal, with Star Quest never seeing their credentials; fails_when=gh runs with pipes (no TTY), or brew's output is hidden; why_new=new behaviour; seam=start.js setup in node-pty with stub brew and gh; no_claim=the real gh's prompts
 test('in a terminal: brew installs gh with its output showing, and gh auth login gets the terminal', async () => {
   const bin = fakeBin({
+    ...REQUIRED,
     brew: `echo "==> brew $*"\nif [ "$2" = gh ]; then printf '#!/bin/sh\\nif [ "$1 $2" = "auth login" ]; then if [ -t 0 ] && [ -t 1 ]; then echo "gh auth login: on the terminal"; else echo "gh auth login: no terminal"; fi; exit 0; fi\\nexit 1\\n' > "$(dirname "$0")/gh"; chmod +x "$(dirname "$0")/gh"; fi`,
   });
   const home = tmp('sq-first-home-'), dir = join(home, '.star-quest');
@@ -237,4 +251,30 @@ test('Google connectors: parsed from claude mcp list, couldn\'t check on a failu
   assert.match(format(await checks({ ...good, tailscale: async () => false })), /Tailscale isn't installed: only needed for remote access, to open Star Quest from your other devices \(laptop, phone, tablet\)/);
   const partial = fakeCtx({ google: { Gmail: true, 'Google Calendar': true, 'Google Drive': false } });
   try { await recommended(partial.ctx); assert.ok(partial.asked.some(q => q.startsWith('Connect Gmail')), 'one missing: asked'); } finally { partial.done(); }
+});
+
+// Value: protects=Ctrl-C meaning stop, and a setup cut short asking the rest next time; fails_when=Ctrl-C answers no and the start goes on, a typo installs software, or `asked` is kept before every item was asked; why_new=review findings; seam=recommended() with an ask that rejects; no_claim=readline's own Ctrl-C handling (checked in a pseudo-terminal by the reviewer)
+test('Ctrl-C stops the asking and keeps it unasked; anything but y or n is asked again', async () => {
+  const f = fakeCtx({ have: ['brew'] });
+  let n = 0;
+  f.ctx.ask = async q => { f.asked.push(q); if (++n === 1) return 'y'; const e = new Error('Aborted with Ctrl+C'); e.name = 'AbortError'; throw e; };
+  try {
+    assert.equal(await recommended(f.ctx), 'quit');
+    assert.deepEqual(f.calls, ['brew install gh', 'gh auth login'], 'only what was said yes to');
+    const st = readState(f.ctx.configDir);
+    assert.equal(st.asked, undefined, 'not marked asked');
+    assert.deepEqual(st.answers, { gh: 'yes' });
+    assert.match(f.text(), /Stopped\. star-quest setup asks again\./);
+    const next = fakeCtx({ configDir: f.ctx.configDir, have: ['brew', 'gh'], ready: { gh: true } });
+    assert.equal(await recommended(next.ctx), 'asked', 'the next start asks the rest');
+    assert.equal(next.asked.length, 5);
+  } finally { f.done(); }
+  const g = fakeCtx({ have: ['brew'] });
+  const replies = ['skip', 'later', 'no', 'n', 'n', 'n', 'n', 'n'];
+  g.ctx.ask = async q => { g.asked.push(q); return replies.shift(); };
+  try {
+    await recommended(g.ctx);
+    assert.deepEqual(g.calls, [], 'a word that isn\'t yes installs nothing');
+    assert.equal(g.out.filter(l => l === 'Please answer y or n.').length, 2);
+  } finally { g.done(); }
 });
