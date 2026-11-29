@@ -20,7 +20,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const BOXES = 'JSON.stringify([...document.querySelectorAll(".yours .you:not(.leaving)")].map(el => [el.querySelector("small")?.textContent ?? "", el.querySelector("p").textContent]))';
 const LEAD = 'Your answer to Q1 · Done, and it was the expired session check.'; // the question, as the Log quotes it (qAbout)
 
-test('a question answered in your own words stays on Home as your answer to Qn, and over Billion's reply', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+test("a question answered in your own words stays on Home as your answer to Qn, and over Billion's reply", { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sq-answer-'));
   const step = process.env.FAKE_STEP_MS;
   process.env.FAKE_STEP_MS = '6000'; // Vega takes 6s to reply to the answer

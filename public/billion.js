@@ -286,9 +286,11 @@ export function qAbout(m) {
 }
 // The line over your box on Home when it answers something: the question or note, named as the Log names it (reQ.about,
 // reNote.about), so an answer to a question asked hours ago (on the Bulletin) still reads against it. '' for a plain message
-export function leadOf(m) {
+// An answer saved before reQ (re alone) is named from its question in messages, the thread, as logRows does
+export function leadOf(m, messages = []) {
   const what = m?.re ? `Your answer to Q${m.re}` : m?.reNote ? `Your reply to note${m.reNote.num ? ` ${m.reNote.num}` : ''}` : '';
-  const about = (m?.re ? m.reQ?.about : m?.reNote?.about) || '';
+  const q = m?.re && !m.reQ ? messages.slice(0, Math.max(0, messages.indexOf(m))).findLast(x => x.q?.n === m.re) : null;
+  const about = (m?.re ? m.reQ?.about ?? (q ? qAbout(q) : '') : m?.reNote?.about) || '';
   return what && about ? `${what} · ${about}` : what;
 }
 // The Log's entries, oldest first: the thread's messages, with each of your answers led by what it answers (reQ). An
@@ -317,6 +319,8 @@ export function logRows(messages) {
   }
   return rows;
 }
+// How long an answer typed in stays up once Vega is at rest again with no line about it (view's answer)
+export const ANSWER_GRACE_MS = 15e3;
 export function view(state) {
   const live = state.messages.filter(m => !m.cancelled);
   const said = live.findLast(m => m.from === 'billion' && !m.screen) ?? null;
@@ -325,12 +329,19 @@ export function view(state) {
   // up while Vega works on it, until Vega says a line of its own after it; its reply answers it (replyTo) and keeps it (home.js headFor).
   // A tapped choice (picked) isn't held up as your answer: Home shows the tap for a moment and moves on, as it always has.
   // A background line (a cycle's note) after it doesn't take it down; nor does a queued message of yours, not yet said
+  // Given while Vega is busy, it waits in the terminal's queue (undelivered): the lines of the turn under way (a reply to another
+  // message) say nothing about it, and only lines from when it was typed in count. Its turn over with no line of Vega's (words on
+  // a draft Vega only edited), it goes a moment later, rather than staying up for good
   const own = live.findLast(m => m.from === 'owner' && !m.picked && !m.queued);
   const after = own ? live.slice(live.indexOf(own) + 1) : [];
+  const waits = !!own?.undelivered && !!state.status.working; // idle, nothing holds it back: an undelivered one is stale
+  const typedAt = Date.parse(own?.deliveredAt);
+  const saysOn = m => m.from === 'billion' && !m.screen && !m.notice && !m.background && (m.replyTo === own.id || (!waits && !(Date.parse(m.at) < typedAt)));
+  const over = !waits && !state.status.working && (state.now ?? Date.now()) - typedAt > ANSWER_GRACE_MS;
   // A tap on that very question since (Send on a draft your words were on) decides it: those words are no longer the answer.
   // Nor are words on a question still open that isn't a draft (only a draft stays open under your words)
-  const asked = own?.re && live.findLast(m => m.q?.n === own.re && live.indexOf(m) < live.indexOf(own));
-  const answer = own?.re && !after.some(m => (m.from === 'billion' && !m.screen && !m.notice && !m.background) || (m.picked && m.re === own.re))
+  const asked = own?.re && live.findLast(m => (own.reQ ? m.q?.id === own.reQ.id : m.q?.n === own.re) && live.indexOf(m) < live.indexOf(own));
+  const answer = own?.re && !over && !after.some(m => saysOn(m) || (m.picked && m.re === own.re))
     && !(asked?.q.status === 'open' && !asked.q.email) ? own : null;
   // currentRequest is the oldest unanswered message however old; pending drops ones Vega never answered within the hour
   const current = state.status.currentRequest, pending = state.status.pending;

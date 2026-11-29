@@ -298,7 +298,8 @@ form.addEventListener('submit', async e => {
   skipPages?.();
   const along = draftAlong(), mailAnswer = answers && answers === along.draft;
   const sent = server.say(text, { answers, nonce, files, ...(answers && !mailAnswer ? {} : along) });
-  if (answers) answer(text, v.said?.q?.n, undefined, [], v.said?.q ? noteOf({ re: v.said.q.n, reQ: { about: qAbout(v.said) } }) : ''); // your own words answering Qn: they stay up under the question until Vega says more
+  const askedQ = answers && server.state.messages.find(m => m.q?.id === answers); // the question answered: the line held in the box, or the draft, maybe not v.said
+  if (answers) answer(text, askedQ?.q.n, undefined, [], askedQ ? noteOf({ re: askedQ.q.n, reQ: { about: qAbout(askedQ) } }) : ''); // your own words answering Qn: they stay up under the question until Vega says more
   else if (!busy) you(text, from, nonce, false, sending);
   if (mailAnswer && v.email?.q.id === answers) askMail(v.email); // the draft stays open: its choices come back, your text stays in it
   const r = await sent;
@@ -498,7 +499,7 @@ function unprior(now = false) {
 }
 // The message of yours a line answers (the server's replyTo), when it is yours and still stands
 const ownMsg = id => (id ? server.state.messages.find(m => m.id === id && m.from !== 'billion' && !m.cancelled) : null);
-const noteOf = leadOf; // the line over your box (billion.js)
+const noteOf = m => leadOf(m, server.state.messages); // the line over your box (billion.js)
 // Your box over the line in the box: the one already up for that message (sent here, the one Vega was on, your answer) stays; else one is made
 function headFor(line) {
   const m = ownMsg(line?.replyTo);
@@ -1232,7 +1233,7 @@ function render() {
   if (answered && answeredId && v.said?.replyTo === answeredId) { adopt(answered, answeredId); answered = null; } // Vega answered your answer
   // Your answer to the question in the box: the one you just typed once the server has it, or one from before (a reload)
   if (answeredId === undefined) {
-    if (v.answer) answeredId = v.answer.id;
+    if (v.answer) { answeredId = v.answer.id; const note = noteOf(v.answer), el = answered?.querySelector('small'); if (el && note) Object.assign(el, { textContent: note, title: note }); } // the server's own words for it
     else if ((v.said?.id ?? null) !== answeredSince) { unanswer(); answeredId = null; }
   } else if (v.answer && v.answer.id !== answeredId) answer(v.answer.text, v.answer.re, v.answer.id, v.answer.files, noteOf(v.answer));
   else if (!v.answer && answered) unanswer();

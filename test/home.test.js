@@ -160,6 +160,30 @@ test('view: your own words on an older question are your answer while Billion wo
   assert.equal(leadOf({ re: 7 }), 'Your answer to Q7', 'an answer saved before reQ');
 });
 
+// Value: protects=an answer given while Vega is busy, and one whose turn ends with no line; fails_when=the reply to the message
+// Vega was already on takes it down before Vega has read it (it flickers), it stays up for good after a turn that said nothing,
+// or the question is matched by its number instead of its id; seam=state.now
+test('view: an answer waiting behind Vega\'s turn stays up through that turn\'s reply, and goes once its own turn says nothing', () => {
+  const q7 = { id: 'b7', at: '2026-11-28T09:00:00.000Z', from: 'billion', text: 'Rename the tab?', q: { id: 'q7', n: 7, status: 'answered', answer: 'Keep it', choices: ['Rename', 'Keep'] } };
+  const msg = { id: 'o1', at: '2026-11-28T09:01:00.000Z', deliveredAt: '2026-11-28T09:01:00.000Z', from: 'owner', text: 'Fix the login bug' };
+  const typed = { id: 'o7', at: '2026-11-28T09:02:00.000Z', from: 'owner', text: 'Keep it', re: 7, reQ: { id: 'q7', n: 7, about: 'Rename the tab?' }, undelivered: true };
+  const reply = { id: 'r1', at: '2026-11-28T09:03:00.000Z', from: 'billion', text: 'Fixed.', replyTo: 'o1' };
+  const v = (ms, working, now) => view({ connected: true, now, status: { running: true, working, currentRequest: null, pending: [] }, messages: ms });
+  assert.equal(v([q7, msg, typed, reply], true).answer?.id, 'o7', 'still in the queue: the reply to the earlier message says nothing about it');
+  const given = { ...typed, undelivered: undefined, deliveredAt: '2026-11-28T09:03:01.000Z' };
+  assert.equal(v([q7, msg, given, reply], true).answer?.id, 'o7', 'typed in after that reply: the reply came before it');
+  const early = { id: 'e1', at: '2026-11-28T09:03:30.000Z', from: 'billion', text: 'On it.' };
+  assert.equal(v([q7, msg, given, reply, early], true).answer, null, 'a line of Vega\'s since it was typed in');
+  const at = Date.parse(given.deliveredAt);
+  assert.equal(v([q7, msg, given, reply], false, at + 5e3).answer?.id, 'o7', 'a moment after: Vega may not have started');
+  assert.equal(v([q7, msg, given, reply], false, at + 60e3).answer, null, 'its turn over with no line: it goes');
+  assert.equal(v([q7, msg, typed, reply], false).answer, null, 'undelivered with Vega at rest: stale');
+  const twin = { id: 'b7b', at: '2026-11-28T09:01:30.000Z', from: 'billion', text: 'Another Q7', q: { id: 'q7b', n: 7, status: 'open', choices: ['Yes', 'No'] } };
+  assert.equal(v([q7, twin, given], true).answer?.id, 'o7', 'the question by its id: another open Q7 doesn\'t hide it');
+  const old = { id: 'old', at: '2026-11-28T09:04:00.000Z', from: 'owner', text: 'Keep it', re: 7 };
+  assert.equal(leadOf(old, [q7, old]), 'Your answer to Q7 · Rename the tab?', 'an answer saved before reQ, named from the thread');
+});
+
 // Value: protects=a reply to a note, from the Bulletin: pinned while Vega works, led by the note; fails_when=it isn't pinned, or
 // its box says only "You" with nothing of the note it is about; seam=none
 test('view: a reply to a note given on the Bulletin is pinned while Billion works, led by the note', () => {
