@@ -181,6 +181,19 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
   // One Vega never answered within the hour stops waiting, so it can't take a later reply.
   const waits = (m, now = Date.now()) => m.from === 'owner' && m.awaitsReply && !m.cancelled && (m.queued || now - Date.parse(m.deliveredAt || m.at) < AWAIT_REPLY_MS);
   const awaiting = () => messages.filter(m => waits(m));
+  // The answer in the user's own words whose Qn line opened the turn that began at since: the line typed in last before
+  // that turn (lastTyped, set by the answer's onDeliver and cleared by any other line typed in, deliver's, and by every reply,
+  // so a later turn never takes it), within TYPED_MS of it; typed (not a tapped choice), not words on an email draft (the
+  // letters keep those: replies()). Its turn's reply answers it, so Home keeps it over the reply as it does a message (11/28)
+  const TYPED_MS = 60e3;
+  let lastTyped = null; // { m, at (ms) }
+  function typedAnswer(since) {
+    const t = lastTyped;
+    lastTyped = null;
+    if (!t || t.at > since || since - t.at > TYPED_MS || t.m.picked || t.m.cancelled) return null;
+    if (messages.find(x => x.q?.id === t.m.reQ?.id)?.q.email || messages.some(x => x.replyTo === t.m.id)) return null;
+    return t.m;
+  }
   // Those Vega has read: typed in at rest, before its current turn began. One given to it during a turn
   // (never by the queue; Party's terminal can) isn't, so that turn's tell_user (about something else) can't answer it.
   const heard = m => { const t = live()?.turnAt; return !m.queued && !(t && Date.parse(m.deliveredAt || m.at) > t); };
@@ -282,7 +295,7 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
     const line = [PREFIX, re, d ? emailAnswerLine(d.n, d.draftId, words, d.edit) : words].filter(Boolean).join(' ');
     return reachable()?.send(line, {
       key: m.id,
-      onDeliver: () => { delete m.queued; m.deliveredAt = new Date().toISOString(); put(m); turns?.delivered(m); publish(); },
+      onDeliver: () => { delete m.queued; m.deliveredAt = new Date().toISOString(); lastTyped = null; put(m); turns?.delivered(m); publish(); },
     });
   }
 
@@ -373,8 +386,12 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       const flat = m.text.replace(/\s+/g, ' ');
       // The user's answer in the thread, at the time they gave it, led by what it answers (reQ, as reNote is): typed, tapped
       // (picked) or the Bulletin's Done alike. It awaits no reply: the Qn line typed in starts the turn (server/turns.js)
-      const own = () => add({ from: 'owner', via: 'app', text: body, re: m.q.n, reQ: { id: m.q.id, n: m.q.n, about: qAbout(m) }, ...(typed ? {} : { picked: true }), ...(done ? { done: true } : {}), ...(changed ? { edited: true } : {}), ...(utterance ? { utterance } : {}) });
-      b.send(email ? `${PREFIX} ${emailAnswerLine(m.q.n, email.draftId, body, changed)}` : `${PREFIX} Q${m.q.n}: ${body} (re: "${flat.length > 60 ? `${flat.slice(0, 60).trimEnd()}…` : flat}")`);
+      // Typed in, it is marked deliveredAt: the turn its line opens replies to it when it took no message (turnReply)
+      const own = () => {
+        const mine = add({ from: 'owner', via: 'app', undelivered: true, text: body, re: m.q.n, reQ: { id: m.q.id, n: m.q.n, about: qAbout(m) }, ...(typed ? {} : { picked: true }), ...(done ? { done: true } : {}), ...(changed ? { edited: true } : {}), ...(utterance ? { utterance } : {}) });
+        b.send(email ? `${PREFIX} ${emailAnswerLine(m.q.n, email.draftId, body, changed)}` : `${PREFIX} Q${m.q.n}: ${body} (re: "${flat.length > 60 ? `${flat.slice(0, 60).trimEnd()}…` : flat}")`,
+          { key: mine.id, onDeliver: () => { delete mine.undelivered; mine.deliveredAt = new Date().toISOString(); lastTyped = { m: mine, at: Date.parse(mine.deliveredAt) }; put(mine); publish(); } });
+      };
       // The user's own words on a draft don't decide it: only Send or Not now do, so it stays open with its choices
       // Its text is the user's edit from now on (Vega updates the Gmail draft to it), q.edit, on Home on every device
       if (email && !EMAIL_CHOICES.includes(body)) {
@@ -469,7 +486,8 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       if (kept.error) { console.error(`A file in Vega's reply could not go to the Backpack: ${kept.error}`); kept = { files: [] }; }
       kept = { files: [...have, ...kept.files] };
       const targets = took.map(id => messages.find(m => m.id === id)).filter(m => m && m.awaitsReply && !m.cancelled);
-      const to = targets[0] ?? null;
+      const answered = typedAnswer(since); // taken by this reply either way: a later turn never binds to it
+      const to = targets[0] ?? answered;
       for (const m of targets) { m.awaitsReply = false; put(m); }
       const bound = to ? { replyTo: to.id, ...(to.workDetails?.length ? { workDetails: to.workDetails } : {}) } : {};
       const same = told.map(id => messages.find(m => m.id === id)).find(m => m && m.text.trim() === body);
@@ -485,6 +503,7 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
     },
     // A turn the user started ended without its text: Home says to look at the terminal; nothing is answered
     noReply() {
+      lastTyped = null; // the turn is over: its answer is no later turn's
       const m = add({ from: 'billion', text: NO_REPLY_TEXT, noReply: true });
       publish();
       return { ok: true, id: m.id };

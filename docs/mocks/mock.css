@@ -214,7 +214,8 @@ kbd { font: 700 .8rem var(--mono); border: 1px solid var(--line-2); border-botto
 .you b { position: absolute; white-space: nowrap; right: 1rem; top: -1rem; isolation: isolate; padding: .2rem .8rem .25rem; color: var(--ground); font: 800 1rem/1.02 var(--display); font-stretch: 112%; text-transform: uppercase; }
 .you b::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--ink); transform: skewX(-12deg); border-radius: 3px; }
 .you p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 1.1rem; line-height: 1.4; }
-.you small { display: block; color: var(--ink-2); font-size: .9rem; }
+.you small { display: block; overflow: hidden; contain: inline-size; color: var(--ink-2); font-size: .9rem; white-space: nowrap; text-overflow: ellipsis; } /* what it answers, on one line (its title has it whole): your words set the box's width, not the lead */
+.you:has(> small) { min-width: min(17rem, 100%); } /* room for "Your answer to Q12 ·" and the question's first words under a short answer */
 .you { animation: fade .3s ease reverse both; }
 .you.leaving { position: absolute; right: 0; bottom: 0; pointer-events: none; animation: fade .3s ease both; }
 /* Vega's box before yours (home.js raise): on Send, the box as it stood above its input row is pushed up the stack by your box, which
@@ -810,6 +811,7 @@ body:not(.speaking) .asking .portrait:not(.listen) { opacity: 0; }
   .scene:has(.yours:not([hidden])) .stage { padding-bottom: max(6.3rem, calc(var(--yh, 0px) + .4rem)); }
   .scene .yours { position: absolute; left: 0; bottom: 100%; justify-items: start; }
   .yours .you { max-width: 13.5rem; margin-bottom: 1.5rem; padding-block: .85rem .3rem; }
+  .yours .you:has(> small) { min-width: min(13.5rem, 100%); }
   .yours .you p { -webkit-line-clamp: 2; }
   .yours .you.long p { -webkit-line-clamp: 3; }
   .stage .ledger { width: auto; margin-top: .4rem; padding: .45rem .8rem .25rem; rotate: 0deg; }
