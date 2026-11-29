@@ -1,6 +1,7 @@
 // `star-quest doctor` (`npm start -- doctor` in a clone): what Star Quest needs, one plain line each with the fix, as
 // Agent 007's `agent007 doctor`, cut down. Changes nothing. Exits 1 when a required check fails.
-//   required     Node >= 22.13, git on the PATH, Claude Code on the PATH and signed in (server/billion.js's preflight)
+//   required     Node >= 22.13, git on the PATH, node-pty loading (Vega's and the workers' terminals), Claude Code on the
+//                PATH and signed in (server/billion.js's preflight)
 //   recommended  gh signed in (quests that end in a pull request)
 //   optional     Tailscale (remote access), Chrome (Claude in Chrome, the page tests), the Google connectors
 //                (Gmail, Calendar, Drive: `claude mcp list`, with a timeout; "couldn't check" when it fails)
@@ -11,7 +12,7 @@
 import { execFile } from 'child_process';
 import { existsSync } from 'fs';
 import { onPath, agentEnv } from './env.js';
-import { cliCommand } from './install.js';
+import { cliCommand, installKind } from './install.js';
 import { CONNECTORS_URL, googleConnectors } from './connectors.js';
 
 export const NODE_MIN = [22, 13];
@@ -24,6 +25,9 @@ export function defaultProbes({ env = process.env, port, serviceCtx, service }) 
   return {
     node: process.versions.node,
     has: cmd => onPath(cmd, env.PATH),
+    // node-pty loads its binary on import: it ships ready-built for some platforms, and is compiled by its install
+    // script elsewhere, which npm 11 skips unless told to (README "Quick start")
+    pty: () => import('node-pty').then(() => true, () => false),
     claude: async () => {
       const { claudePreflight } = await import('./billion.js');
       return claudePreflight('claude', agentEnv({}, env));
@@ -38,6 +42,10 @@ export function defaultProbes({ env = process.env, port, serviceCtx, service }) 
   };
 }
 
+// What to run when node-pty won't load: its install script, which compiles it where there is no ready-built binary
+export const ptyFix = (kind = installKind(), platform = `${process.platform}-${process.arch}`) =>
+  `node-pty couldn't load on ${platform}: Vega and the workers can't open terminals. Run ${kind === 'checkout' ? 'npm rebuild node-pty in Star Quest\'s folder' : 'npm install -g --allow-scripts=node-pty star-quest'} (it may compile node-pty, which needs Python 3, make and a C++ compiler).`;
+
 // [{ level: 'required' | 'recommended' | 'optional' | 'info', ok, line }]
 export async function checks(p, { requiredOnly = false } = {}) {
   const out = [];
@@ -46,11 +54,16 @@ export async function checks(p, { requiredOnly = false } = {}) {
   add('required', major > NODE_MIN[0] || (major === NODE_MIN[0] && minor >= NODE_MIN[1]), `Node.js ${p.node}`,
     `Node.js ${p.node} is too old: Star Quest needs ${NODE_MIN.join('.')} or later. Install a newer one from https://nodejs.org.`);
   add('required', p.has('git'), 'git is installed', 'git isn\'t on the PATH: workers work in git worktrees. Install it (macOS: xcode-select --install; Linux: your package manager).');
-  const claude = await p.claude();
-  add('required', claude === null, 'Claude Code is installed and signed in',
-    claude === 'missing'
-      ? 'Claude Code (claude) isn\'t on the PATH: Vega and the workers run on it. Install it from https://claude.com/claude-code, then run claude once to sign in.'
-      : 'Claude Code isn\'t signed in: run claude in a terminal and sign in.');
+  const pty = await p.pty();
+  add('required', pty, 'Terminals work (node-pty loads)', ptyFix());
+  // The Claude Code check is server/billion.js's, which can't be imported without node-pty
+  if (pty) {
+    const claude = await p.claude();
+    add('required', claude === null, 'Claude Code is installed and signed in',
+      claude === 'missing'
+        ? 'Claude Code (claude) isn\'t on the PATH: Vega and the workers run on it. Install it from https://claude.com/claude-code, then run claude once to sign in.'
+        : 'Claude Code isn\'t signed in: run claude in a terminal and sign in.');
+  }
   if (requiredOnly) return out;
   const gh = p.has('gh') && await p.ghAuth();
   add('recommended', gh, 'GitHub CLI (gh) is signed in',
