@@ -181,6 +181,17 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
   // One Vega never answered within the hour stops waiting, so it can't take a later reply.
   const waits = (m, now = Date.now()) => m.from === 'owner' && m.awaitsReply && !m.cancelled && (m.queued || now - Date.parse(m.deliveredAt || m.at) < AWAIT_REPLY_MS);
   const awaiting = () => messages.filter(m => waits(m));
+  // The answer in the user's own words whose Qn line opened the turn that began at since: the last thing of the user's typed in
+  // before it (within TYPED_MS), typed (not a tapped choice), not words on an email draft (the letters keep those: replies()),
+  // and answered by no line yet. Its turn's reply answers it, so Home keeps it over the reply as it does a message (11/28)
+  const TYPED_MS = 60e3;
+  function typedAnswer(since) {
+    const typedIn = messages.filter(m => m.from === 'owner' && !m.cancelled && Date.parse(m.deliveredAt) <= since);
+    const last = typedIn.reduce((a, m) => (!a || Date.parse(m.deliveredAt) >= Date.parse(a.deliveredAt) ? m : a), null);
+    if (!last?.reQ || last.picked || since - Date.parse(last.deliveredAt) > TYPED_MS) return null;
+    if (messages.find(x => x.q?.id === last.reQ.id)?.q.email || messages.some(x => x.replyTo === last.id)) return null;
+    return last;
+  }
   // Those Vega has read: typed in at rest, before its current turn began. One given to it during a turn
   // (never by the queue; Party's terminal can) isn't, so that turn's tell_user (about something else) can't answer it.
   const heard = m => { const t = live()?.turnAt; return !m.queued && !(t && Date.parse(m.deliveredAt || m.at) > t); };
@@ -373,8 +384,12 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       const flat = m.text.replace(/\s+/g, ' ');
       // The user's answer in the thread, at the time they gave it, led by what it answers (reQ, as reNote is): typed, tapped
       // (picked) or the Bulletin's Done alike. It awaits no reply: the Qn line typed in starts the turn (server/turns.js)
-      const own = () => add({ from: 'owner', via: 'app', text: body, re: m.q.n, reQ: { id: m.q.id, n: m.q.n, about: qAbout(m) }, ...(typed ? {} : { picked: true }), ...(done ? { done: true } : {}), ...(changed ? { edited: true } : {}), ...(utterance ? { utterance } : {}) });
-      b.send(email ? `${PREFIX} ${emailAnswerLine(m.q.n, email.draftId, body, changed)}` : `${PREFIX} Q${m.q.n}: ${body} (re: "${flat.length > 60 ? `${flat.slice(0, 60).trimEnd()}…` : flat}")`);
+      // Typed in, it is marked deliveredAt: the turn its line opens replies to it when it took no message (turnReply)
+      const own = () => {
+        const mine = add({ from: 'owner', via: 'app', text: body, re: m.q.n, reQ: { id: m.q.id, n: m.q.n, about: qAbout(m) }, ...(typed ? {} : { picked: true }), ...(done ? { done: true } : {}), ...(changed ? { edited: true } : {}), ...(utterance ? { utterance } : {}) });
+        b.send(email ? `${PREFIX} ${emailAnswerLine(m.q.n, email.draftId, body, changed)}` : `${PREFIX} Q${m.q.n}: ${body} (re: "${flat.length > 60 ? `${flat.slice(0, 60).trimEnd()}…` : flat}")`,
+          { key: mine.id, onDeliver: () => { mine.deliveredAt = new Date().toISOString(); put(mine); } });
+      };
       // The user's own words on a draft don't decide it: only Send or Not now do, so it stays open with its choices
       // Its text is the user's edit from now on (Vega updates the Gmail draft to it), q.edit, on Home on every device
       if (email && !EMAIL_CHOICES.includes(body)) {
@@ -469,7 +484,7 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       if (kept.error) { console.error(`A file in Vega's reply could not go to the Backpack: ${kept.error}`); kept = { files: [] }; }
       kept = { files: [...have, ...kept.files] };
       const targets = took.map(id => messages.find(m => m.id === id)).filter(m => m && m.awaitsReply && !m.cancelled);
-      const to = targets[0] ?? null;
+      const to = targets[0] ?? typedAnswer(since);
       for (const m of targets) { m.awaitsReply = false; put(m); }
       const bound = to ? { replyTo: to.id, ...(to.workDetails?.length ? { workDetails: to.workDetails } : {}) } : {};
       const same = told.map(id => messages.find(m => m.id === id)).find(m => m && m.text.trim() === body);

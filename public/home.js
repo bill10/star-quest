@@ -4,7 +4,7 @@
 // script. mock.js (loaded first, a classic script) supplies typeLine,
 // finishLine, below, mark and onward, number keys for choices and the menu keys.
 // Vega's terminal opens over it (term.js, Party's), the chat left as it was.
-import { connect, view, badges, fileSize, figures, logRows } from './billion.js';
+import { connect, view, badges, fileSize, figures, logRows, qAbout, leadOf } from './billion.js';
 import { terminal, restartIn } from './term.js';
 import { render as md, pieces, join } from './md.js';
 import { dictation, readVoiceSetup } from './voice.js';
@@ -298,7 +298,7 @@ form.addEventListener('submit', async e => {
   skipPages?.();
   const along = draftAlong(), mailAnswer = answers && answers === along.draft;
   const sent = server.say(text, { answers, nonce, files, ...(answers && !mailAnswer ? {} : along) });
-  if (answers) answer(text, v.said?.q?.n); // your own words answering Qn: they stay up under the question until Vega says more
+  if (answers) answer(text, v.said?.q?.n, undefined, [], v.said?.q ? noteOf({ re: v.said.q.n, reQ: { about: qAbout(v.said) } }) : ''); // your own words answering Qn: they stay up under the question until Vega says more
   else if (!busy) you(text, from, nonce, false, sending);
   if (mailAnswer && v.email?.q.id === answers) askMail(v.email); // the draft stays open: its choices come back, your text stays in it
   const r = await sent;
@@ -498,7 +498,7 @@ function unprior(now = false) {
 }
 // The message of yours a line answers (the server's replyTo), when it is yours and still stands
 const ownMsg = id => (id ? server.state.messages.find(m => m.id === id && m.from !== 'billion' && !m.cancelled) : null);
-const noteOf = m => (m.re ? `Your answer to Q${m.re}` : m.reNote ? `Your reply to note${m.reNote.num ? ` ${m.reNote.num}` : ''}` : '');
+const noteOf = leadOf; // the line over your box (billion.js)
 // Your box over the line in the box: the one already up for that message (sent here, the one Vega was on, your answer) stays; else one is made
 function headFor(line) {
   const m = ownMsg(line?.replyTo);
@@ -522,7 +522,7 @@ function yourBox(text, note = '', files = []) {
   el.className = 'you';
   el.innerHTML = '<b>You</b><small></small><p></p><button class="more" type="button" aria-expanded="false" hidden>Show all</button>';
   el.querySelector('p').textContent = text;
-  if (note) el.querySelector('small').textContent = note; else el.querySelector('small').remove();
+  if (note) Object.assign(el.querySelector('small'), { textContent: note, title: note }); else el.querySelector('small').remove();
   attach(el, files);
   return el;
 }
@@ -576,9 +576,9 @@ const drop = el => {
   el.classList.add('leaving'); setTimeout(() => { el.remove(); release(el); }, 800);
 };
 function unpin() { if (pinned) drop(pinned); pinned = pinnedId = null; }
-function pin(text, id, files) {
+function pin(text, id, files, note = '') {
   unpin();
-  pinned = yourBox(text, '', files);
+  pinned = yourBox(text, note, files);
   pinnedId = id;
   yours.append(pinned);
   clamped(pinned);
@@ -587,9 +587,9 @@ function pin(text, id, files) {
 // (view's answer). answeredId is the thread message it shows, undefined while the server hasn't sent yours back yet;
 // answeredSince, the line in Vega's box it answers
 let answered = null, answeredId = null, answeredSince = null;
-function answer(text, n, id, files) {
+function answer(text, n, id, files, note = n ? `Your answer to Q${n}` : '') {
   if (answered) drop(answered);
-  answered = yourBox(text, n ? `Your answer to Q${n}` : '', files);
+  answered = yourBox(text, note, files);
   answeredId = id;
   answeredSince = v.said?.id ?? null;
   yours.append(answered);
@@ -1234,7 +1234,7 @@ function render() {
   if (answeredId === undefined) {
     if (v.answer) answeredId = v.answer.id;
     else if ((v.said?.id ?? null) !== answeredSince) { unanswer(); answeredId = null; }
-  } else if (v.answer && v.answer.id !== answeredId) answer(v.answer.text, v.answer.re, v.answer.id, v.answer.files);
+  } else if (v.answer && v.answer.id !== answeredId) answer(v.answer.text, v.answer.re, v.answer.id, v.answer.files, noteOf(v.answer));
   else if (!v.answer && answered) unanswer();
   // The reply in the box you haven't moved on from (see "your reply stays"): an older one while newer ones wait, or the latest while Vega is on something else
   if (v.loaded && !ackSet) { // what was said before the page opened is read (and never read aloud), up to an email draft still open: its letters and choices come first, and what Vega said after it waits behind it
@@ -1259,7 +1259,7 @@ function render() {
   if (holding) { if (pinned) unpin(); }
   else if (v.working && v.pinned.id !== pinnedId) {
     if (expecting) { unpin(); pinned = expecting.el; pinnedId = v.pinned.id; expecting = null; if (v.pinned.files?.length) attach(pinned, v.pinned.files); } // the files now in the Backpack: their links
-    else { unhead(); if (raise()) reveal(moved ? REVEAL : 0); pin(v.pinned.text, v.pinned.id, v.pinned.files); rise(); } // a note from the queue: it leaves the chips and becomes the pinned box, under Vega's last words, and the box opens under it
+    else { unhead(); if (raise()) reveal(moved ? REVEAL : 0); pin(v.pinned.text, v.pinned.id, v.pinned.files, noteOf(v.pinned)); rise(); } // a note from the queue: it leaves the chips and becomes the pinned box, under Vega's last words, and the box opens under it
   }
   const mode = holding ? 'said' : base;
   if (mode === 'said' && v.loaded) headFor(line); else if (mode !== 'said') unhead(); // your box over the reply to it; the one Vega was on stays as that
