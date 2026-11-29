@@ -599,14 +599,6 @@ dialog.budg { width: min(44rem, calc(100vw - 2rem)); }
 .lr:focus-visible::after { outline: 3px solid var(--c); outline-offset: 2px; }
 .nw-ledger .tipw { position: relative; z-index: 1; }
 
-/* ---------- the info mark (public/infotip.js): a secondary fact behind a small (i), never a sentence beside a number ---------- */
-.i-info { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 11v5.5M12 7.6v.1'/%3E%3C/svg%3E"); }
-.tipw { display: inline-flex; }
-.tip { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin: 0 0 0 .2rem; padding: 0; background: none; border: 0; border-radius: 50%; color: var(--ink-2); opacity: .75; cursor: help; }
-.tip .i { width: .95rem; height: .95rem; margin: 0; }
-.tip:hover, .tip:focus-visible { opacity: 1; color: var(--ink); }
-.tip:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
-.tip-pop { position: fixed; inset: auto; margin: 0; max-width: min(18rem, calc(100vw - 1rem)); padding: .45rem .65rem; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 4px; color: var(--ink); font: 400 .85rem/1.4 var(--font); box-shadow: 0 6px 18px rgb(0 0 0 / .35); }
 
 /* ---------- a ledger row's modal ---------- */
 dialog.lgr { width: min(72rem, calc(100vw - 2rem)); }

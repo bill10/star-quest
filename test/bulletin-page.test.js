@@ -1,6 +1,6 @@
 // The Bulletin collects what Vega asks and tells, and chat still says it: headless Chrome (test/chrome.js), the real
 // server and the scripted Vega, whose question and note come over its own /mcp tools.
-// protects: a question and a note from Vega each in Home's Log and on the Bulletin's paper (the question under New questions, the note under Notes, the note as a note: no
+// protects: a question and a note from Vega each in Home's Log and on the Bulletin's paper (the question under Questions, the note under Notes, the note as a note: no
 //   choices, a Reply and a Done control, its title over its words, a link that works), the menu badge counting both, Reply
 //   then Done in one row under the item's text (desktop and phone; a question's choices then Done the same way), the text
 //   the item's full width, Reply hidden while its box is open, Reply and Your own words
@@ -38,11 +38,11 @@ test('the Bulletin and Home: Billion\'s note and question in the Log and on the 
     // The Bulletin: both on the paper under their project, the note as a note
     await page.open(`http://127.0.0.1:${app.port}/bulletin.html`, { cookie: app.cookie });
     await page.until('document.querySelectorAll(".projects .item").length === 2', 20000);
-    assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects .part:not([hidden]) > .sec'))).map(t => t.replace(/\s*\d+$/, '')), ['New questions', 'Notes'], 'questions apart from notes, questions first; nothing still open yet');
+    assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects .part:not([hidden]) > .sec'))).map(t => t.replace(/\s*\d+$/, '')), ['Questions', 'Notes'], 'questions apart from notes, questions first');
     assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects .quest h4'))), ['Life Admin'], 'the notes under their project tag; the questions are one list');
-    assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects [data-part=asked] .item .proj'))), [', Life Admin'], 'a question names its project in a label');
-    assert.deepEqual(JSON.parse(await page.evaluate(shown('.projects .item .kind'))), ['Q1, Life Admin', 'Note · Evening picks'], 'the question in New questions, the note under Notes; each says what it is (nothing is New before the first bulletin)');
-    assert.equal(await page.evaluate('document.querySelector(".projects [data-part=asked] .item").classList.contains("qslip")'), true, 'a question is its own slip');
+    assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects [data-part=questions] .item .proj'))), [', Life Admin'], 'a question names its project in a label');
+    assert.deepEqual(JSON.parse(await page.evaluate(shown('.projects .item .kind'))), ['Q1, Life Admin', 'Note · Evening picks'], 'the question under Questions, the note under Notes; each says what it is (nothing is New before the first bulletin)');
+    assert.equal(await page.evaluate('document.querySelector(".projects [data-part=questions] .item").classList.contains("qslip")'), true, 'a question is its own slip');
     const note = '.projects .item.note';
     assert.deepEqual(JSON.parse(await page.evaluate(texts(`${note} .opt`))), ['Reply'], 'a note has no choices, only Reply');
     assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects .item:not(.note) .opt'))), ['Get two quotes Recommended', 'Renew', 'Your own words']);
@@ -138,7 +138,7 @@ test('the Bulletin and Home: Billion\'s note and question in the Log and on the 
 });
 
 // The user's 11/25 ask: answered and cleared items no longer push the open ones down the page.
-// protects: closed since this bulletin out of the three parts, into one folded line at the bottom of the paper that counts
+// protects: closed since this bulletin out of the two parts, into one folded line at the bottom of the paper that counts
 //   them and opens to each struck through with what came of it; the open question first; an item cleared on the page held where
 //   it was (closed, ticked) for a moment and then folded away, the count going up; a choice on the page going Home and, on the
 //   way back, folded with the others
@@ -167,8 +167,8 @@ test('the Bulletin: what closed since this bulletin folds into one line at the b
       below: document.querySelector(".since").getBoundingClientRect().top >= Math.max(...[...document.querySelectorAll(".projects .item")].map(li => li.getBoundingClientRect().bottom)),
       last: document.querySelector(".today").lastElementChild.matches(".since"), counts: [...document.querySelectorAll(".projects .part:not([hidden]) .sec span")].map(s => s.textContent) })`;
     let p = JSON.parse(await page.evaluate(paper));
-    assert.deepEqual(p.parts, [['asked', asked[3].id, false], ['waiting', old.id, false]], 'only open items in the parts, new then still open');
-    assert.deepEqual([p.line, p.open, p.below, p.last, p.counts], ['2 answered and 2 cleared since this bulletin', false, true, true, ['1', '1']], 'one folded line, at the foot of the paper, under every open item; the parts count their open ones');
+    assert.deepEqual(p.parts, [['questions', asked[3].id, false], ['questions', old.id, false]], 'only open items in the parts, one list (the newest first, both normal and unranked)');
+    assert.deepEqual([p.line, p.open, p.below, p.last, p.counts], ['2 answered and 2 cleared since this bulletin', false, true, true, ['2']], 'one folded line, at the foot of the paper, under every open item; the part counts its open ones');
 
     // Opening it: each as it is now, struck through, with what was chosen; nothing to press
     await page.evaluate('document.querySelector(".since summary").click()');
@@ -181,11 +181,11 @@ test('the Bulletin: what closed since this bulletin folds into one line at the b
     const q = `.projects .item[data-id="${asked[3].id}"]`;
     await page.evaluate(`document.querySelector('${q} .done input').click()`);
     await page.until(`document.querySelector('${q}')?.classList.contains("closed") && document.querySelector('${q} .done input').checked`, 10000);
-    assert.equal(await page.evaluate(`document.querySelector('${q}').closest(".part").dataset.part`), 'asked', 'held in its part a moment, not jumping under the cursor');
+    assert.equal(await page.evaluate(`document.querySelector('${q}').closest(".part").dataset.part`), 'questions', 'held in its part a moment, not jumping under the cursor');
     await page.until(`!document.querySelector('${q}') && document.querySelector('.since .item[data-id="${asked[3].id}"]')`, 10000);
     p = JSON.parse(await page.evaluate(paper));
-    assert.deepEqual([p.parts, p.line, p.open], [[['waiting', old.id, false]], '2 answered and 3 cleared since this bulletin', true], 'folded in, the count up, the fold still open');
-    assert.equal(await page.evaluate('document.querySelector(".projects [data-part=asked] .hint").textContent'), 'No new question left open.', 'not "nothing new": the new ones are in the fold');
+    assert.deepEqual([p.parts, p.line, p.open], [[['questions', old.id, false]], '2 answered and 3 cleared since this bulletin', true], 'folded in, the count up, the fold still open');
+    assert.equal(await page.evaluate('document.querySelector(".projects .part:not([hidden]) .hint")'), null, 'no "nothing new" hint over the questions');
 
     // A choice on the page: Home, as before; back on the Bulletin it is folded with the others and nothing is left open
     await page.evaluate(`[...document.querySelectorAll('.projects .item[data-id="${old.id}"] .opt')].find(o => o.textContent === "Get quotes").click()`);

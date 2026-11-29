@@ -53,7 +53,7 @@ test('money alerts on the Bulletin page: questions and notes under Money; It was
     assert.match(kinds[0], /^Q\d+ · A big charge, Blocking, Money$/, 'the big charge leads, marked Blocking');
     assert.ok(kinds.some(k => /^Q\d+ · A bank needs a new login(, Blocking)?, Money$/.test(k)));
     for (const t of ['Low balance', 'A possible duplicate', 'Over budget', 'A price went up', 'A new subscription', 'A transfer']) assert.ok(kinds.includes(`Note · ${t}`), `${t} in ${kinds.join(' | ')}`);
-    const big = '.projects [data-part=asked] .item:first-child';
+    const big = '.projects [data-part=questions] .item:first-child';
     assert.deepEqual(JSON.parse(await page.evaluate(texts(`${big} .opt`))), ['It was me', 'Not me', 'Not sure yet', 'Your own words']);
     assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects .item:not(.note) .opt.rec'))), ['Reconnect Recommended']);
     await shot('money-bulletin-desktop.png');

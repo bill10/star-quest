@@ -350,13 +350,13 @@ export function view(state) {
 }
 
 // What the Bulletin shows, from bulletin-state (server/bulletin.js).
-//   today   the paper: the last edition's { id, title, brief, early, next, on, billion, routineAt }, and its items three ways,
+//   today   the paper: the last edition's { id, title, brief, early, next, on, billion, routineAt }, and its items in two parts and a fold,
 //           each a list of { project, items }:
-//             asked     the new questions: asked since the edition before this one (recent), still open; one
-//                       { project: null, items } across every project, by urgency, rank, then the newest ([] when none)
-//             waiting   the questions still open from before that, the same way
+//             questions every open question, in one list: { project: null, items } across every project, in Vega's order
+//                       (urgency, then rank, then the newest) ([] when none). One asked since the edition before this one is
+//                       recent (the page tags it New), but it keeps its ranked place: an urgent old question never sinks
 //             notes     the notes still open, by project (in the order of each project's first item) (a note another replaced is off the paper: the Log has it)
-//             closed    everything answered, cleared or taken down since this edition, out of the three parts so what still
+//             closed    everything answered, cleared or taken down since this edition, out of the two parts so what still
 //                       needs the user always comes first: the page folds it into one line at the bottom of the paper
 //           and projects, all of them together, open and closed. held: ids the page keeps where they were though closed (one
 //           closed while it was open, so it never jumps away under the cursor); they stay in their part, in their place.
@@ -370,7 +370,7 @@ export function view(state) {
 export function bulletin(state, held = new Set()) {
   const b = state.bulletin, cur = b?.current ?? { id: null, title: 'Bulletin', items: [] };
   const shown = cur.items.filter(i => i.status !== 'replaced');
-  const onPaper = shown.filter(i => i.status === 'open' || held.has(i.id)); // in the three parts
+  const onPaper = shown.filter(i => i.status === 'open' || held.has(i.id)); // in the two parts
   const byProject = list => {
     const projects = [];
     for (const i of list) {
@@ -394,11 +394,10 @@ export function bulletin(state, held = new Set()) {
     today: {
       id: cur.id, title: cur.title, brief: cur.brief ?? '', early: !!cur.early, next: b?.next ?? null, on: b?.on !== false, billion: b?.mode === 'billion', routineAt: b?.routineAt ?? null,
       projects: byProject(shown),
-      asked: inOrder(onPaper.filter(i => !note(i) && i.recent)),
-      waiting: inOrder(onPaper.filter(i => !note(i) && !i.recent)),
+      questions: inOrder(onPaper.filter(i => !note(i))),
       notes: byProject(onPaper.filter(note)),
-      // In the parts' order (new questions, still open, notes), so the fold reads like the paper did
-      closed: byProject([...shown.filter(i => !note(i) && i.recent), ...shown.filter(i => !note(i) && !i.recent), ...shown.filter(note)]
+      // In the parts' order (the questions, then the notes), so the fold reads like the paper did
+      closed: byProject([...shown.filter(i => !note(i)), ...shown.filter(note)]
         .filter(i => i.status !== 'open' && !held.has(i.id))),
     },
     open: cur.items.filter(i => i.status === 'open').length,

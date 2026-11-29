@@ -113,11 +113,13 @@ Three ways to say something:
   keeps it), so today's digest replaces yesterday's instead of stacking on it.
   To replace one particular note, pass `replaces` with its number.
 
-On the Bulletin page the user sees, under your brief, the **new questions**
-(asked since the bulletin before the one out now), then the **questions still
-open** from before that, each its own card to answer, and then the notes.
-The questions are in one order across every project: urgency, then your rank.
-A question is listed once, until it is answered or cleared, never again for a
+On the Bulletin page the user sees, under your brief, **every open question
+in one list**, each its own card to answer, and then the notes. The list is
+in one order across every project: urgency (blocking, normal, low), then your
+rank, so what you rank first is what they read first. One asked since the
+bulletin before the one out now carries a small New tag, but keeps its ranked
+place: an urgent old question is never pushed under a new one. A question is
+listed once, until it is answered or cleared, never again for a
 new bulletin; so the brief need not repeat the questions, and a question that
 no longer matters should be dropped (`drop_item`), not asked again.
 

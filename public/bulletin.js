@@ -1,9 +1,8 @@
 // Bulletin: everything Vega has asked or told you that is still open, under
-// its latest brief, in three parts: the new questions (since the bulletin
-// before this one), the questions still open from before that (quieter), and
-// the notes, folded to their first line; the questions in one order across
-// projects (urgency, then Vega's rank), each naming its project, the notes by
-// project; one card per item, open ones only; what closed since this bulletin in one folded line at the
+// its latest brief, in two parts: the questions, all of them in one list in
+// Vega's order across projects (urgency, then Vega's rank), each naming its
+// project, one asked since the bulletin before this one tagged New in its
+// ranked place; then the notes, folded to their first line, by project; one card per item, open ones only; what closed since this bulletin in one folded line at the
 // foot of the paper (open items always come first); then the past bulletins with what closed under each; live on Star Quest's server (server/bulletin.js, shaped by
 // billion.js bulletin()). Every item was said in chat too: this is the place to
 // see them all at once. The markup is the mock's (docs/mocks/bulletin.html);
@@ -15,12 +14,15 @@
 // them, take you Home to see the dialogue; Done stays here.
 import { connect, bulletin, badges, figures, bulletinSay as say, bulletinNext as nextLine } from './billion.js';
 import { render as md } from './md.js';
+import { infotip } from './infotip.js';
 
 const $ = s => document.querySelector(s);
 const brief = $('.brief'), cta = $('.cta'), start = $('.start'), startSaid = $('.started');
 const title = $('#today'), when = $('.when'), projects = $('.projects'), since = $('.since'), earlier = $('.earlier'), tpl = $('#item');
 
 const engine = connect();
+// The screen head's line is labels; the rest of how the paper works is behind its (i)
+$('.meta .date').before(infotip('What you answer or clear folds away at the foot of the paper, then into Past bulletins. Every question and note was said in chat too.', 'About the Bulletin'));
 // Items sent and not back yet: a second press is ignored. The controls look the same (DESIGN.md, Never a Spinner);
 // a reply or a refusal frees them (every item the message covered), a dropped connection at once, and a lost reply after BUSY_MS
 const busy = new Map(), group = new Map(), BUSY_MS = 60000, WAITING = 'Still waiting on your last answer to this one.';
@@ -81,22 +83,22 @@ const outcome = i => i.status === 'consolidated' ? 'Left open when the next bull
   : i.status === 'replaced' ? `Replaced by a newer note${i.replacedBy ? ` (note ${i.replacedBy})` : ''}.`
   : i.done ? 'Cleared.' : i.status === 'answered' ? `You chose ${i.answer}.` : i.status === 'dismissed' ? (isNote(i) ? 'Taken down by Vega.' : 'Dismissed.') : '';
 
-// part: asked (a new question), waiting (one still open from before the last bulletin), notes, or closed (in the fold of
+// part: questions, notes, or closed (in the fold of
 // what closed since this bulletin: struck through with what came of it, nothing left to press); none on a past paper
 function item(i, live, part) {
   const li = tpl.content.firstElementChild.cloneNode(true), open = i.status === 'open';
   li.dataset.id = i.id;
   li.classList.toggle('note', isNote(i));
   li.classList.toggle('qslip', live && !isNote(i));
-  li.classList.toggle('quiet', part === 'waiting');
   li.querySelector('b').textContent = i.num ?? '';
-  // What it is, over its words: Note, or Q3 (the number Vega's answers use). A note that came after the bulletin went
-  // out says New; a question needs no tag, its part says it
+  // What it is, over its words: Note, or Q3 (the number Vega's answers use). New: a note that came after the bulletin
+  // went out, or a question asked since the bulletin before it (once a bulletin is out); a label only, the question
+  // keeps its ranked place
   const kind = li.querySelector('.kind');
   kind.prepend(isNote(i) ? 'Note' : i.n ? `Q${i.n}` : 'Question', i.title ? ` · ${i.title}` : '');
-  kind.querySelector('.new').hidden = !(live && open && i.fresh && isNote(i));
-  // In the question parts (one order across projects): Blocking when it is, and its project, a quiet label at the row's end
-  if (part === 'asked' || part === 'waiting') {
+  kind.querySelector('.new').hidden = !(live && open && (isNote(i) ? i.fresh : part === 'questions' && i.recent && edition));
+  // In the questions (one order across projects): Blocking when it is, and its project, a quiet label at the row's end
+  if (part === 'questions') {
     // a hidden comma before each, so a screen reader and a copy read "Q1, Blocking, Life Admin", not one run-together word
     const label = (tag, className, text) => { const e = Object.assign(document.createElement(tag), { className }); e.append(Object.assign(document.createElement('span'), { className: 'vh', textContent: ', ' }), text); return e; };
     if (i.urgency === 'blocking') kind.append(label('em', 'urg', 'Blocking'));
@@ -197,7 +199,7 @@ function section(name, list, live, part) {
   return s;
 }
 
-let drawn = '';
+let drawn = '', edition = null; // edition: the id of the bulletin on the paper (null before the first)
 function render() {
   const s = engine.state;
   // Closed since the paper was last drawn: held in place a moment
@@ -230,6 +232,7 @@ function render() {
 
   brief.replaceChildren(md(say(b))); // the brief is Vega's own words
   const t = b.today;
+  edition = t.id;
   // Offered only when a new bulletin would differ from the one out: an item added since it (fresh), or one answered or cleared since
   // (in the parts while held, else in the fold). Before the first, anything open. Named only when the server names the next one (fixed times)
   const items = t.projects.flatMap(p => p.items), changed = items.some(i => i.status !== 'open' || i.fresh) || (!t.id && items.length > 0);
@@ -242,20 +245,15 @@ function render() {
   // Bulletin ids are the server's wall time, so today, the next and the past all read the same clock
   when.textContent = t.id ? `${dayLong(wall(t.id))}, ${t.id.slice(11)}.${t.early ? (t.billion ? ' Started by you.' : ' Started early.') : ''}${nextLine(t)}`
     : t.billion ? nextLine(t).trim() : t.next ? `The first is at ${t.next.slice(11)}.` : 'Everything open, as Vega says it.';
-  // Three parts, never mixed: the new questions, the ones still open, then the notes. Each counts what is open in it.
-  // New questions shows (saying nothing is new) whenever anything is on the paper, so the order always reads the same
-  // With nothing on the paper at all, no part shows: the paper says Nothing open, and the fold below says what closed
-  const onPaper = t.asked.length + t.waiting.length + t.notes.length > 0;
-  for (const [part, list] of [['asked', t.asked], ['waiting', t.waiting], ['notes', t.notes]]) {
+  // Two parts, never mixed: the questions (one list, Vega's order), then the notes. Each counts what is open in it and
+  // shows only when it has something. With nothing on the paper at all, the paper says Nothing open, and the fold below
+  // says what closed
+  for (const [part, list] of [['questions', t.questions], ['notes', t.notes]]) {
     const sec = projects.querySelector(`.part[data-part="${part}"]`), n = list.reduce((k, p) => k + p.items.filter(i => i.status === 'open').length, 0);
     sec.querySelector('.groups').replaceChildren(...list.map(p => section(p.project, p.items, b.loaded, part)));
     sec.querySelector('.sec span').textContent = n || '';
-    sec.hidden = !list.length && !(part === 'asked' && onPaper && t.id); // "nothing new" only once a bulletin is out, above what is still open
+    sec.hidden = !list.length;
   }
-  // Its new questions all answered: "nothing new" would be untrue, the fold below has them
-  const hint = projects.querySelector('.part[data-part="asked"] .hint');
-  hint.hidden = t.asked.length > 0;
-  hint.textContent = t.closed.some(p => p.items.some(i => !isNote(i) && i.recent)) ? 'No new question left open.' : 'Nothing new since the last bulletin.';
   const empty = projects.querySelector('.empty'), shownParts = projects.querySelector('.part:not([hidden])');
   empty.hidden = !!shownParts;
   empty.textContent = b.loaded ? (t.projects.length ? 'Nothing open.' : 'Nothing open. Vega\'s questions and notes land here as it says them.') : '';
