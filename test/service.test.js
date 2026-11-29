@@ -47,12 +47,12 @@ test('the plist and the unit: this checkout\'s start.js with an absolute node, t
     launchEnv: { PORT: '7177', STAR_QUEST_DIR: '/tmp/sq', ANTHROPIC_API_KEY: 'sk-secret', CLAUDE_CODE_OAUTH_TOKEN: 'secret', npm_lifecycle_event: 'start' },
   });
   assert.equal(def.env.PATH, '/opt/node/bin:/login/bin:/usr/bin', 'node\'s folder first, no repeats');
-  assert.deepEqual(Object.keys(def.env).sort(), ['HOME', 'PATH', 'PORT', 'STAR_QUEST_DIR', 'STAR_QUEST_SERVICE']);
+  assert.deepEqual(Object.keys(def.env).sort(), ['HOME', 'PATH', 'PORT', 'STAR_QUEST_CAN_STOP', 'STAR_QUEST_DIR', 'STAR_QUEST_SERVICE']);
   assert.equal(def.log, '/tmp/sq/logs/server.log');
   const p = plist(def);
   assert.match(p, /<key>Label<\/key><string>com\.star-quest\.test<\/string>/);
   assert.match(p, /<key>RunAtLoad<\/key><true\/>/);
-  assert.match(p, /<key>KeepAlive<\/key><true\/>/);
+  assert.match(p, /<key>KeepAlive<\/key>\s*<dict><key>SuccessfulExit<\/key><false\/><\/dict>/);
   assert.match(p, /<string>\/src\/a&amp;b\/start\.js<\/string>/);
   assert.match(p, /<key>WorkingDirectory<\/key><string>\/src\/a&amp;b<\/string>/);
   assert.match(p, /<key>StandardOutPath<\/key><string>\/tmp\/sq\/logs\/server\.log<\/string>/);

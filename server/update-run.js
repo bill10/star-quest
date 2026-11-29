@@ -5,6 +5,7 @@
 //    is already at origin/main (Vega pulls it after every merge): then this is only a restart
 // 2. npm install, only if package-lock.json differs between boot (the commit the server runs) and the new HEAD:
 //    not just in this pull, since the lock may have changed in an earlier pull the server never ran
+//    Then node-pty must load, compiled here if it doesn't (server/pty-build.js)
 // 3. SIGTERM to pid (the server: it stops Vega and the workers), wait for it to exit
 // 4. start it again as it was started (same command, dir and environment), detached, into this log
 //    Under the login service (job.service, server/service.js) not this: launchd (KeepAlive) or systemd
@@ -22,6 +23,7 @@ import { join } from 'path';
 import { GIT, BRANCH } from './update.js';
 import { writeHandoff } from './service.js';
 import { cliCommand } from './install.js';
+import { ensurePty } from './pty-build.js';
 
 const job = JSON.parse(process.argv[2]);
 const say = s => console.log(`[${new Date().toISOString()}] ${s}`);
@@ -76,6 +78,15 @@ if (job.kind === 'npm') {
   } else say('package-lock.json unchanged: no npm install');
 } catch (err) {
   say(`The update failed${err.status ? ` (exit ${err.status})` : ''}.`);
+  process.exit(1);
+}
+
+// The new code's terminals. A node-pty that won't compile: the running server, which has the old one loaded, stays up
+// and Settings shows this
+const bad = ensurePty({ dir: job.dir, say, env: plain });
+if (bad) {
+  say(bad);
+  say(`The update is installed, but Star Quest wasn't restarted: it couldn't start. The one running is the old version on the new files, so compile node-pty soon, then restart it${job.service ? ` (${cliCommand('restart')})` : ''}.`);
   process.exit(1);
 }
 

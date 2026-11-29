@@ -50,10 +50,11 @@ function ptyDir() {
 }
 
 // The line when node-pty won't load. Its own install script, run in its folder, is not subject to npm's script approval;
-// build_from_source makes it compile even where a ready-built binary is there but won't load (musl, an older glibc)
+// build_from_source makes it compile even where a ready-built binary is there but won't load (musl, an older glibc).
+// --force: node-pty's devEngines asks for Node 24 to develop it, and npm refuses to run its scripts on Node 22 without
 export const ptyFix = (why, { dir = ptyDir(), platform = `${process.platform}-${process.arch}` } = {}) =>
   `node-pty couldn't load on ${platform} (${why}): Vega and the workers can't open terminals. ${dir
-    ? `Compile it (needs Python 3, make and a C++ compiler): cd "${dir}" && npm_config_build_from_source=true npm run install`
+    ? `Compile it (needs Python 3, make and a C++ compiler): cd "${dir}" && npm_config_build_from_source=true npm run install --force`
     : 'It isn\'t installed: install Star Quest again.'}`;
 
 // [{ level: 'required' | 'recommended' | 'optional' | 'info', ok, line }]
