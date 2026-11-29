@@ -49,6 +49,21 @@ npm install -g star-quest
 star-quest         # runs in this terminal, as npx does; Ctrl-C stops it
 ```
 
+**`npm warn install-scripts`?** It is safe to ignore. npm 11.20 lists the dependencies' install scripts you haven't allowed, and still runs them; npm 12 skips them. Star Quest needs none of them on arm64 or x64, macOS or glibc Linux. For an install without the warning, allow them:
+
+```sh
+npm install -g --allow-scripts=node-pty,onnxruntime-node,sharp,protobufjs star-quest
+```
+
+| Package | What its script does |
+| --- | --- |
+| `node-pty` | Nothing when it ships a binary for your platform (Vega's and the workers' terminals); elsewhere it compiles one. |
+| `sharp` | Checks for a system libvips; its binaries come as packages of their own. |
+| `protobufjs` | Checks version numbers. |
+| `onnxruntime-node` | On Linux x64 only, downloads GPU (CUDA) libraries from GitHub, which Read aloud (on the CPU) doesn't use. |
+
+On Linux x64, put `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` in front of that command to skip the download. On another platform (32-bit ARM, say), run `star-quest doctor`: it says when terminals can't load and what to run.
+
 `npm install -g` only installs: nothing starts until you run `star-quest`. To keep it running in the background instead:
 
 ```sh
@@ -59,7 +74,7 @@ star-quest stop    # stops it and takes it off login
 
 `star-quest start` checks what Star Quest needs first and starts nothing if something required is missing. It runs the installed package (a LaunchAgent on macOS, a systemd user unit on Linux), so updates carry over, and it replaces a background Star Quest a clone set up. `restart`, `logs` and `update` are there too (`star-quest --help`, [docs/install-service.md](docs/install-service.md)).
 
-Everything Star Quest keeps is in `~/.star-quest`, whichever way you start it, so switching from `npx` to an install (or to a clone) keeps your Vega, quests and settings. npm 11 may list packages whose install scripts it skipped (node-pty, sharp, onnxruntime-node, protobufjs): Star Quest doesn't need them, since node-pty ships ready-built for macOS and Linux.
+Everything Star Quest keeps is in `~/.star-quest`, whichever way you start it, so switching from `npx` to an install (or to a clone) keeps your Vega, quests and settings.
 
 **Updating.** Settings > Update (or `star-quest update` in a terminal) says what it will run and then runs it: `npm install -g star-quest@<latest>` for an install, `git pull` for a clone, then restarts Star Quest. Started with `npx`, nothing needs installing: `npx star-quest@latest` runs the newest.
 

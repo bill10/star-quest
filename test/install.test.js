@@ -363,15 +363,20 @@ test('update from the terminal, doctor, the tooltip\'s command and the bin match
     assert.equal(await update(['--now'], ctx()), 2);
   } finally { s.cleanup(); }
 
-  const { checks, format, requiredFailed, main: doctor } = await import('../server/doctor.js');
-  const good = { node: '22.13.0', has: () => true, claude: async () => null, ghAuth: async () => true, tailscale: async () => false, chrome: () => false, port: 7177, live: async () => null, serviceInstalled: () => false };
+  const { checks, format, ptyFix, requiredFailed, main: doctor } = await import('../server/doctor.js');
+  const good = { node: '22.13.0', has: () => true, pty: async () => null, claude: async () => null, ghAuth: async () => true, tailscale: async () => false, chrome: () => false, port: 7177, live: async () => null, serviceInstalled: () => false };
   const list = await checks(good);
   assert.equal(requiredFailed(list), false, 'optional ones missing are fine');
   assert.match(format(list), /✓ git is installed[\s\S]*· Tailscale isn't installed[\s\S]*Port 7177 is free/);
   const noGitList = await checks({ ...good, has: c => c !== 'git' }, { requiredOnly: true });
   assert.equal(requiredFailed(noGitList), true);
   assert.match(format(noGitList), /✗ git isn't on the PATH/);
-  assert.equal(noGitList.length, 3, 'requiredOnly: Node, git, Claude Code');
+  assert.equal(noGitList.length, 4, 'requiredOnly: Node, git, node-pty, Claude Code');
+  // node-pty with no binary: the error and the command in one line, and the Claude Code check (which needs it) left out
+  const noPty = format(await checks({ ...good, pty: async () => 'Failed to load native module: pty.node', claude: async () => assert.fail('imports node-pty') }, { requiredOnly: true }));
+  assert.match(noPty, /✗ node-pty couldn't load on \S+ \(Failed to load native module: pty\.node\): .*cd ".*node-pty" && npm_config_build_from_source=true npm run install/);
+  assert.doesNotMatch(noPty, /Claude Code/);
+  assert.match(ptyFix('gone', { dir: null }), /isn't installed: install Star Quest again/);
   assert.match(format(await checks({ ...good, node: '22.12.0', claude: async () => 'signed-out' })), /✗ Node\.js 22\.12\.0 is too old[\s\S]*✗ Claude Code isn't signed in/);
   const lines = [];
   assert.equal(await doctor([], { probes: { ...good, claude: async () => 'missing' }, log: x => lines.push(x), err: x => lines.push(x) }), 1);
