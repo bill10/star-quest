@@ -244,7 +244,7 @@ test('Google connectors: parsed from claude mcp list, couldn\'t check on a failu
     'easel: node /x/easel.js - ✔ Connected',
   ].join('\n')), { Gmail: true, 'Google Calendar': false, 'Google Drive': false });
   const { checks, format } = await import('../server/doctor.js');
-  const good = { node: '22.13.0', has: () => true, pty: async () => true, claude: async () => null, ghAuth: async () => true, tailscale: async () => true, chrome: () => true, port: 7177, live: async () => null, serviceInstalled: () => false };
+  const good = { node: '22.13.0', has: () => true, pty: async () => null, claude: async () => null, ghAuth: async () => true, tailscale: async () => true, chrome: () => true, port: 7177, live: async () => null, serviceInstalled: () => false };
   assert.match(format(await checks({ ...good, google: async () => null })), /· Couldn't check the Google connectors \(claude mcp list failed or took too long\)/);
   assert.match(format(await checks({ ...good, google: async () => ({ Gmail: true, 'Google Calendar': false, 'Google Drive': false }) })), /· Google connectors: Gmail connected; Google Calendar, Google Drive not\. [^\n]*https:\/\/claude\.ai\/settings\/connectors/);
   assert.match(format(await checks({ ...good, google: async () => ({ Gmail: true, 'Google Calendar': true, 'Google Drive': true }) })), /✓ Google connectors are connected: Gmail, Google Calendar, Google Drive/);

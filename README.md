@@ -49,7 +49,7 @@ npm install -g star-quest
 star-quest         # runs in this terminal, as npx does; Ctrl-C stops it
 ```
 
-**`npm warn install-scripts`?** npm 11.20 and later don't run the install scripts of a package's dependencies, and say so after `npm install -g star-quest`. It is safe to ignore: on arm64 and x64, macOS or glibc Linux, nothing Star Quest does needs those scripts. For an install without the warning, allow them:
+**`npm warn install-scripts`?** It is safe to ignore. npm 11.20 lists the dependencies' install scripts you haven't allowed, and still runs them; npm 12 skips them. Star Quest needs none of them on arm64 or x64, macOS or glibc Linux. For an install without the warning, allow them:
 
 ```sh
 npm install -g --allow-scripts=node-pty,onnxruntime-node,sharp,protobufjs star-quest
@@ -60,9 +60,9 @@ npm install -g --allow-scripts=node-pty,onnxruntime-node,sharp,protobufjs star-q
 | `node-pty` | Nothing when it ships a binary for your platform (Vega's and the workers' terminals); elsewhere it compiles one. |
 | `sharp` | Checks for a system libvips; its binaries come as packages of their own. |
 | `protobufjs` | Checks version numbers. |
-| `onnxruntime-node` | On Linux x64 only, downloads GPU (CUDA) libraries from GitHub. Read aloud runs on the CPU and doesn't use them, so leave this name out there. |
+| `onnxruntime-node` | On Linux x64 only, downloads GPU (CUDA) libraries from GitHub, which Read aloud (on the CPU) doesn't use. |
 
-`npm install -g --ignore-scripts star-quest` also installs without the warning, with the same files as a plain install. On another platform (32-bit ARM, say), run `star-quest doctor`: it says when terminals can't load and what to run.
+On Linux x64, put `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` in front of that command to skip the download. On another platform (32-bit ARM, say), run `star-quest doctor`: it says when terminals can't load and what to run.
 
 `npm install -g` only installs: nothing starts until you run `star-quest`. To keep it running in the background instead:
 

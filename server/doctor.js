@@ -11,8 +11,10 @@
 // terminal (server/first-start.js).
 import { execFile } from 'child_process';
 import { existsSync } from 'fs';
+import { createRequire } from 'module';
+import { dirname } from 'path';
 import { onPath, agentEnv } from './env.js';
-import { cliCommand, installKind } from './install.js';
+import { cliCommand } from './install.js';
 import { CONNECTORS_URL, googleConnectors } from './connectors.js';
 
 export const NODE_MIN = [22, 13];
@@ -26,8 +28,8 @@ export function defaultProbes({ env = process.env, port, serviceCtx, service }) 
     node: process.versions.node,
     has: cmd => onPath(cmd, env.PATH),
     // node-pty loads its binary on import: it ships ready-built for some platforms, and is compiled by its install
-    // script elsewhere, which npm 11 skips unless told to (README "Quick start")
-    pty: () => import('node-pty').then(() => true, () => false),
+    // script elsewhere, which npm 12 skips unless told to (README "Quick start"). null, or the error's first line
+    pty: () => import('node-pty').then(() => null, e => String(e?.message || e).split('\n')[0].slice(0, 300)),
     claude: async () => {
       const { claudePreflight } = await import('./billion.js');
       return claudePreflight('claude', agentEnv({}, env));
@@ -42,9 +44,17 @@ export function defaultProbes({ env = process.env, port, serviceCtx, service }) 
   };
 }
 
-// What to run when node-pty won't load: its install script, which compiles it where there is no ready-built binary
-export const ptyFix = (kind = installKind(), platform = `${process.platform}-${process.arch}`) =>
-  `node-pty couldn't load on ${platform}: Vega and the workers can't open terminals. Run ${kind === 'checkout' ? 'npm rebuild node-pty in Star Quest\'s folder' : 'npm install -g --allow-scripts=node-pty star-quest'} (it may compile node-pty, which needs Python 3, make and a C++ compiler).`;
+// Where node-pty is installed (beside Star Quest or hoisted above it, as under npx), or null
+function ptyDir() {
+  try { return dirname(createRequire(import.meta.url).resolve('node-pty/package.json')); } catch { return null; }
+}
+
+// The line when node-pty won't load. Its own install script, run in its folder, is not subject to npm's script approval;
+// build_from_source makes it compile even where a ready-built binary is there but won't load (musl, an older glibc)
+export const ptyFix = (why, { dir = ptyDir(), platform = `${process.platform}-${process.arch}` } = {}) =>
+  `node-pty couldn't load on ${platform} (${why}): Vega and the workers can't open terminals. ${dir
+    ? `Compile it (needs Python 3, make and a C++ compiler): cd "${dir}" && npm_config_build_from_source=true npm run install`
+    : 'It isn\'t installed: install Star Quest again.'}`;
 
 // [{ level: 'required' | 'recommended' | 'optional' | 'info', ok, line }]
 export async function checks(p, { requiredOnly = false } = {}) {
@@ -55,9 +65,9 @@ export async function checks(p, { requiredOnly = false } = {}) {
     `Node.js ${p.node} is too old: Star Quest needs ${NODE_MIN.join('.')} or later. Install a newer one from https://nodejs.org.`);
   add('required', p.has('git'), 'git is installed', 'git isn\'t on the PATH: workers work in git worktrees. Install it (macOS: xcode-select --install; Linux: your package manager).');
   const pty = await p.pty();
-  add('required', pty, 'Terminals work (node-pty loads)', ptyFix());
+  add('required', pty === null, 'Terminals work (node-pty loads)', pty !== null && ptyFix(pty));
   // The Claude Code check is server/billion.js's, which can't be imported without node-pty
-  if (pty) {
+  if (pty === null) {
     const claude = await p.claude();
     add('required', claude === null, 'Claude Code is installed and signed in',
       claude === 'missing'
