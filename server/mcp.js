@@ -474,7 +474,8 @@ const CALLS = {
     const r = bulletin.list();
     const head = `On the user's Bulletin${r.edition ? ` (last released ${r.edition})` : ''}:`;
     if (!r.questions.length && !r.notes.length) return `${head} nothing open.`;
-    const recent = Date.parse(r.recentAfter) || 0; // as the page's New questions: since the bulletin before the one out
+    // since the bulletin before the one out (the page's New tag on a question, which it shows only once a bulletin is out)
+    const recent = Date.parse(r.recentAfter) || 0;
     const line = i => {
       const bits = [i.kind === 'note' ? 'note' : `Q${i.n}`, i.project, i.series ? `series ${i.series}` : null, i.urgency && i.urgency !== 'normal' ? i.urgency : null, i.rank ? `rank ${i.rank}` : null, i.kind !== 'note' && (!recent || Date.parse(i.at) > recent) ? 'new' : null];
       return `  ${i.num}. [${bits.filter(Boolean).join(', ')}] ${oneLine(i.title ? `${i.title}: ${i.text}` : i.text)}`;

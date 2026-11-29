@@ -145,8 +145,8 @@ test('order: one order across projects, by urgency, rank, then the newest; drop_
     ask('Stuck', { urgency: 'blocking', project: 'Garden' });
     assert.deepEqual(open(s.bulletin).map(i => i.text), ['Stuck', 'Ranked first', 'Ranked second', 'Unranked', 'Merged #41.', 'Low one'], 'the paper\'s order across projects');
     const t = shape({ bulletin: s.bulletin.view() }).today;
-    assert.deepEqual(t.asked.map(p => p.project), [null], 'the new questions are one list, not one per project');
-    assert.deepEqual(t.asked[0].items.map(i => [i.text, i.project]), [['Stuck', 'Garden'], ['Ranked first', 'Life Admin'], ['Ranked second', 'Agent 007'], ['Unranked', 'Agent 007'], ['Low one', 'Agent 007']], 'each item names its project');
+    assert.deepEqual(t.questions.map(p => p.project), [null], 'the questions are one list, not one per project');
+    assert.deepEqual(t.questions[0].items.map(i => [i.text, i.project]), [['Stuck', 'Garden'], ['Ranked first', 'Life Admin'], ['Ranked second', 'Agent 007'], ['Unranked', 'Agent 007'], ['Low one', 'Agent 007']], 'each item names its project');
     assert.deepEqual(t.notes.map(p => p.project), ['Life Admin'], 'notes stay by project');
     const unranked = open(s.bulletin).find(i => i.text === 'Unranked');
     assert.deepEqual(s.bulletin.drop({ q: unranked.n }), { ok: true, kind: 'question', num: unranked.num, n: unranked.n });
@@ -416,34 +416,41 @@ test('the real server: Billion mode by default, and the next run of the "Daily r
   }
 });
 
-// Value: protects=the user's 11/24 ask: each question is listed once, as new (asked since the bulletin before the one out) or still
-//   open (from before that), never again because a bulletin went out; questions apart from notes on the page; fails_when=a question
-//   asked during the routine that released the bulletin isn't new, an old question shows as new again, or one is in two lists
-test('new and still open: a question is new until the bulletin after the one it came under, then still open; each listed once, apart from notes', () => {
+// Value: protects=the user's 11/28 design: every open question in one list in Vega's order (urgency, then rank), never split
+//   into new and still open, so an urgent old question can't sink under a trivial new one; one asked since the bulletin before
+//   the one out is marked recent (the page's New tag), in its ranked place; fails_when=a blocking old question sits below a
+//   normal new one, rank doesn't decide within an urgency, an old question is recent again, or a question is listed twice
+test('one list: a blocking old question above a normal new one, rank decides within an urgency; recent only on the new ones', () => {
   const s = setup(undefined, undefined, { times: 'billion' });
   try {
     const shaped = () => shape({ bulletin: s.bulletin.view() }).today;
-    const names = list => list.flatMap(p => p.items.map(i => i.n ? `Q${i.n}` : `note ${i.num}`));
-    s.bulletin.notify('Renew the insurance?', { project: 'Life Admin' });
+    const names = t => t.questions.flatMap(p => p.items.map(i => `Q${i.n}${i.recent ? ' new' : ''}`));
+    s.bulletin.notify('Renew the staging certificate?', { project: 'Agent 007', urgency: 'blocking' });
     s.bulletin.note('Monday digest', { project: 'Life Admin', title: 'Email digest' });
     let t = shaped();
-    assert.deepEqual([names(t.asked), names(t.waiting), names(t.notes)], [['Q1'], [], ['note 2']], 'before any bulletin, every question is new');
+    assert.deepEqual([names(t), t.notes.flatMap(p => p.items.map(i => i.num))], [['Q1 new'], [2]], 'before any bulletin, every question is recent; notes apart');
     s.clock.t = at(9, 30); s.bulletin.releaseNow({ brief: 'Morning.' });
-    t = shaped();
-    assert.deepEqual([names(t.asked), names(t.waiting)], [['Q1'], []], 'asked during the routine that released it: still new on that bulletin');
-    s.clock.t = at(11); s.bulletin.notify('Merge #42?', { project: 'Agent 007' });
+    assert.deepEqual(names(shaped()), ['Q1 new'], 'asked during the routine that released it: still recent on that bulletin');
+    s.clock.t = at(11); s.bulletin.notify('Archive the drafts?', { project: 'Finnamon', urgency: 'low' });
     s.clock.t = at(15, 30); s.bulletin.releaseNow({ brief: 'Afternoon.' });
+    s.clock.t = at(16); s.bulletin.notify('Merge #42?', { project: 'Agent 007' });
+    s.clock.t = at(16, 5); s.bulletin.notify('Book the dentist?', { project: 'Life Admin' });
     t = shaped();
-    assert.deepEqual([names(t.asked), names(t.waiting)], [['Q2'], ['Q1']], 'Q1 came under the morning bulletin: still open now, not new again');
-    s.clock.t = at(16); s.bulletin.notify('Fix the flaky tests?', { project: 'Agent 007' });
-    t = shaped();
-    assert.deepEqual([names(t.asked), names(t.waiting)], [['Q3', 'Q2'], ['Q1']], 'one asked after the bulletin is new too');
-    const all = [...names(t.asked), ...names(t.waiting)];
-    assert.equal(new Set(all).size, all.length, 'no question in two lists');
-    assert.ok(t.asked.concat(t.waiting).every(p => p.items.every(i => i.kind === 'question')) && t.notes.every(p => p.items.every(i => i.kind === 'note')), 'questions apart from notes');
+    assert.deepEqual(names(t), ['Q1', 'Q4 new', 'Q3 new', 'Q2 new'], 'the blocking old question first, above the normal new ones (newest first), low last; Q1 recent no more');
+    assert.deepEqual(t.questions.map(p => p.project), [null], 'one list across projects');
+    assert.ok(t.questions.every(p => p.items.every(i => i.kind === 'question')) && t.notes.every(p => p.items.every(i => i.kind === 'note')), 'questions apart from notes');
+    // Vega's rank decides within an urgency: the older one ranked first goes above the newer
+    const q = n => open(s.bulletin).find(i => i.n === n);
+    assert.equal(s.bulletin.rank([{ q: 3 }, { q: 4 }]).ok, true);
+    assert.deepEqual(names(shaped()), ['Q1', 'Q3 new', 'Q4 new', 'Q2 new'], 'ranked: Q3 above Q4, both under the blocking one');
+    assert.equal(s.bulletin.rank([{ q: 2, urgency: 'normal' }, { q: 4 }]).ok, true); // the low one made normal and ranked first
+    assert.deepEqual(names(shaped()), ['Q1', 'Q2 new', 'Q4 new', 'Q3 new'], 'one ranked first goes above the new ones of its urgency');
+    assert.equal(q(1).urgency, 'blocking');
     s.clock.t = at(20); s.bulletin.releaseNow({ brief: 'Evening.' });
     t = shaped();
-    assert.deepEqual([names(t.asked), names(t.waiting)], [['Q3'], ['Q2', 'Q1']]);
+    assert.deepEqual(names(t), ['Q1', 'Q2', 'Q4 new', 'Q3 new'], 'the next bulletin: the order kept, Q2 (asked before the afternoon one) recent no more');
+    const all = names(t);
+    assert.equal(new Set(all).size, all.length, 'no question listed twice');
     assert.equal(s.bulletin.view().current.prevAt, undefined, 'prevAt is the server\'s own');
   } finally { s.cleanup(); }
 });
@@ -479,7 +486,7 @@ test('post_note series and replaces: the new note takes the open one of its seri
 
 // Value: protects=an upgrade from before prevAt: an existing bulletins.json loads, keeps every item and number, and splits new from
 //   still open by the past list; fails_when=the old file breaks the server, loses an item, or renumbers one
-test('an old bulletins.json (no prevAt) loads: items and numbers kept, every question new until the next bulletin, then split', () => {
+test('an old bulletins.json (no prevAt) loads: items and numbers kept, every question recent until the next bulletin, then only the newer ones', () => {
   const dir = mkdtempSync(join(tmpdir(), 'star-quest-bulletin-'));
   const iso = (h, m = 0) => new Date(at(h, m)).toISOString();
   const q = (n, num, h, extra = {}) => ({ id: `q${n}`, kind: 'question', n, num, project: 'A', urgency: 'normal', text: `Question ${n}`, at: iso(h), status: 'open', ...extra });
@@ -493,13 +500,13 @@ test('an old bulletins.json (no prevAt) loads: items and numbers kept, every que
   const s = setup(dir, { t: at(16) }, { times: 'billion' });
   try {
     const t = shape({ bulletin: s.bulletin.view() }).today;
-    assert.deepEqual(t.asked.flatMap(p => p.items.map(i => [i.n, i.num])), [[2, 2], [1, 4]], 'when the bulletin before went out is unknown: all new, numbers kept');
-    assert.deepEqual([t.waiting, t.notes.flatMap(p => p.items.map(i => i.num))], [[], [1]]);
+    assert.deepEqual(t.questions.flatMap(p => p.items.map(i => [i.n, i.num, !!i.recent])), [[2, 2, true], [1, 4, true]], 'when the bulletin before went out is unknown: all recent, numbers kept');
+    assert.deepEqual(t.notes.flatMap(p => p.items.map(i => i.num)), [1]);
     assert.equal(JSON.parse(readFileSync(join(dir, 'bulletins.json'), 'utf8')).edition.prevAt, null, 'migrated on load, nothing guessed');
     assert.equal(s.bulletin.notify('Next').n, 10, 'Q numbers go on');
     s.clock.t = at(20); s.bulletin.releaseNow({});
     const later = shape({ bulletin: s.bulletin.view() }).today;
-    assert.deepEqual([later.asked.flatMap(p => p.items.map(i => i.n)), later.waiting.flatMap(p => p.items.map(i => i.n))], [[10], [2, 1]], 'the next bulletin splits them');
+    assert.deepEqual(later.questions.flatMap(p => p.items.map(i => [i.n, !!i.recent])), [[10, true], [2, false], [1, false]], 'the next bulletin: only the one asked since is recent');
   } finally { s.cleanup(); }
 });
 
@@ -522,15 +529,15 @@ test('the page\'s shape: closed since this bulletin out of the parts into one li
     b.done([asked[2].id, note.id]);
     const ids = list => list.flatMap(p => p.items.map(i => i.id));
     const t = shape({ bulletin: b.view() }).today;
-    assert.deepEqual([ids(t.asked), ids(t.waiting), ids(t.notes)], [[], [old.id], []], 'only the open one in the parts: still open, nothing above it');
+    assert.deepEqual([ids(t.questions), ids(t.notes)], [[old.id], []], 'only the open one in the parts, nothing above it');
     assert.deepEqual(ids(t.closed).sort(), [...asked.map(r => r.id), note.id].sort(), 'every closed one in the fold\'s list');
     assert.deepEqual(t.closed.flatMap(p => p.items.map(i => [i.status, i.answer ?? null, !!i.done])),
       [['answered', 'Done', true], ['answered', 'No', false], ['answered', 'Yes', false], ['done', null, true]], 'as they are now (what was chosen, or cleared), the questions before the note, as on the paper');
     assert.equal(t.projects.flatMap(p => p.items).length, 5, 'projects still has them all (the release button reads it)');
     const held = shape({ bulletin: b.view() }, new Set([asked[0].id])).today;
-    assert.deepEqual([ids(held.asked), ids(held.closed).includes(asked[0].id)], [[asked[0].id], false], 'held: still in its part, not in the fold');
+    assert.deepEqual([ids(held.questions).includes(asked[0].id), ids(held.closed).includes(asked[0].id)], [true, false], 'held: still in its part, not in the fold');
     const two = { current: { items: [{ id: 'a', kind: 'question', project: 'P', status: 'answered', recent: true }, { id: 'b', kind: 'question', project: 'P', status: 'open', recent: true }] } };
-    assert.deepEqual(ids(shape({ bulletin: two }, new Set(['a'])).today.asked), ['a', 'b'], 'held: in its own place, not dropped below the open one after it');
+    assert.deepEqual(ids(shape({ bulletin: two }, new Set(['a'])).today.questions), ['a', 'b'], 'held: in its own place, not dropped below the open one after it');
     s.clock.t += 1000; b.releaseNow({});
     assert.deepEqual(shape({ bulletin: b.view() }).today.closed, [], 'the next bulletin takes them into the past list, as before');
   } finally { s.cleanup(); }
@@ -554,7 +561,7 @@ test('rank_questions: Vega re-orders the open questions across projects, sets ur
     assert.equal(out, `Re-ranked. The questions on the Bulletin now read: Q${q3.n} (blocking), Q${q1.n}, Q${q4.n}, Q${q2.n}.`);
     assert.deepEqual(order(), [q3.n, q1.n, q4.n, q2.n], 'blocking first; then ranked; the ones left out after, newest first, their old rank gone');
     const t = shape({ bulletin: s.bulletin.view() }).today;
-    assert.deepEqual(t.asked[0].items.map(i => [i.n, i.project, i.urgency ?? 'normal']), [[q3.n, 'Garden', 'blocking'], [q1.n, 'Life Admin', 'normal'], [q4.n, 'Agent 007', 'normal'], [q2.n, 'Agent 007', 'normal']], 'the page reads the same order, one list');
+    assert.deepEqual(t.questions[0].items.map(i => [i.n, i.project, i.urgency ?? 'normal']), [[q3.n, 'Garden', 'blocking'], [q1.n, 'Life Admin', 'normal'], [q4.n, 'Agent 007', 'normal'], [q2.n, 'Agent 007', 'normal']], 'the page reads the same order, one list');
     assert.match(call('list_bulletin', {}), new RegExp(`\\[Q${q3.n}, Garden, blocking, rank 1, new\\][^\\n]*\\n {2}\\d+\\. \\[Q${q1.n}, Life Admin, rank 2, new\\]`));
     // Refusals: by name, and nothing changes
     s.chat.answer(open(s.bulletin).find(i => i.n === q4.n).id, 'Yes');

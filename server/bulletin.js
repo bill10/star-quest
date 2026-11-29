@@ -16,10 +16,11 @@
 // is open, so "note 4" and "Re note 4" mean the same note from one edition to
 // the next (an item's number is free again once it has folded away).
 //
-// The page lists questions apart from notes: new questions (asked since the
-// edition before the one on the paper, so a question asked during the Daily
-// routine that released it is still new), then questions still open from
-// before that, then notes. view() marks each item recent: in the first group.
+// The page lists questions apart from notes: every open question in one list,
+// in Vega's order (urgency, then rank), then the notes. view() marks a
+// question recent when it was asked since the edition before the one on the
+// paper (so one asked during the Daily routine that released it counts): the
+// page tags it New, in its ranked place.
 //
 // A note can belong to a series (post_note's series, "email-digest") or name
 // the note it replaces (replaces: 4): posting it takes the earlier open note
@@ -140,7 +141,7 @@ export function createBulletin({ configDir, chat, billion = () => null, broadcas
   // ...never one already past (a schedule not yet moved on): no time rather than a wrong one
   const routineAt = () => { if (mode !== BILLION) return null; try { const r = routine(); return r && Date.parse(r) > now() ? r : null; } catch { return null; } };
   const since = () => Date.parse(state.edition?.releasedAt) || 0;
-  // New questions are those after the edition before the one on the paper (all of them before a second edition)
+  // Recent (tagged New) questions are those after the edition before the one on the paper (all of them before a second edition)
   const recentAfter = () => Date.parse(state.edition?.prevAt) || 0;
   const strip = ({ urgency, rank, ...i }) => i;
   // On the paper now: urgency and rank stay, so the page keeps a closed question in its place a moment (byPriority)

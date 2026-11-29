@@ -34,7 +34,7 @@
 <header class="screen-head">
   <div>
     <h1>Bulletin</h1>
-    <p class="meta">Everything Vega has asked or told you that's still open: the new questions first, then the ones still waiting, then notes; what you've answered or cleared folds away at the bottom. Answer a question, reply to a note, or clear either.<span class="date"></span></p>
+    <p class="meta">Open questions, most pressing first, then notes.<span class="date"></span></p>
   </div>
   <aside class="word" aria-label="Vega says">
     <span class="face"><img src="billion.svg" alt=""></span>
@@ -50,8 +50,7 @@
       <p class="when"></p>
     </header>
     <div class="projects">
-      <section class="part" data-part="asked" aria-labelledby="asked" hidden><h3 class="sec" id="asked">New questions <span></span></h3><p class="hint" hidden>Nothing new since the last bulletin.</p><div class="groups"></div></section>
-      <section class="part" data-part="waiting" aria-labelledby="waiting" hidden><h3 class="sec" id="waiting">Still open <span></span></h3><p class="hint">Asked before the last bulletin and not answered yet.</p><div class="groups"></div></section>
+      <section class="part" data-part="questions" aria-labelledby="questions" hidden><h3 class="sec" id="questions">Questions <span></span></h3><div class="groups"></div></section>
       <section class="part" data-part="notes" aria-labelledby="notes" hidden><h3 class="sec" id="notes">Notes <span></span></h3><div class="groups"></div></section>
       <p class="hint empty" hidden></p>
     </div>
@@ -67,7 +66,7 @@
   </section>
 </div>
 </div>
-<template id="item"><li class="item"><b></b><div><span class="kind"><em class="new" hidden>New</em></span><div class="words"></div><button class="more" type="button" hidden aria-expanded="false">Show all</button><small hidden></small>
+<template id="item"><li class="item"><b></b><div><span class="kind"><em class="new" hidden><span class="vh">, </span>New</em></span><div class="words"></div><button class="more" type="button" hidden aria-expanded="false">Show all</button><small hidden></small>
   <div class="item-acts"><label class="done"><input type="checkbox"><i class="i i-tick"></i><span class="off">Done</span><span class="on">Cleared</span><span class="vh"></span></label></div><p class="err" role="alert" hidden></p></div></li></template>
 <template id="answer"><form class="answer"><textarea rows="2" autocomplete="off" enterkeyhint="send"></textarea><p class="acts"><button class="opt rec go">Send <kbd>Enter</kbd></button><button class="opt cancel" type="button">Cancel <kbd>Esc</kbd></button></p></form></template>
 </main>

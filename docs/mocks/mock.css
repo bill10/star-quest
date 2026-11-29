@@ -1178,6 +1178,7 @@ body:not(.space) .world::after { background: linear-gradient(rgb(var(--veil) / v
 .screen-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 32rem); align-items: start; gap: 1rem 2rem; margin-bottom: 1.5rem; }
 .screen-head h1 { display: flex; align-items: center; gap: .8rem; font: 900 clamp(2rem, 4vw, 3rem)/1.02 var(--display); font-stretch: 125%; text-transform: uppercase; }
 .screen-head .meta { margin-top: .5rem; color: var(--ink-2); }
+.screen-head .meta .tipw { vertical-align: -.35rem; } /* the Bulletin's (i) after its line (public/bulletin.js) */
 /* Vega, small: a face and one line on a plate, saying what this screen means right now */
 .word { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 1rem; padding: .8rem 1.1rem .85rem .8rem; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 0 0 8px 8px; box-shadow: var(--shadow); }
 .word b { display: block; margin-bottom: .3rem; color: var(--c); font: 800 .88rem/1.02 var(--display); font-stretch: 112%; text-transform: uppercase; letter-spacing: .02em; }
@@ -1231,14 +1232,6 @@ body:not(.space) .world::after { background: linear-gradient(rgb(var(--veil) / v
 /* its Qn leads (the number answers use); the paper's item number stays for Vega's drop_item, off the slip */
 .bulletins .item.qslip > b { display: none; }
 .bulletins .item.qslip .kind { color: var(--paper-ink); font-size: .82rem; }
-/* still open from before the last bulletin: the same slip, quieter. A hairline frame, no sheet, smaller words, faded number */
-.bulletins .item.qslip.quiet { border-color: var(--paper-line); background: none; }
-.bulletins .item.qslip.quiet .kind { color: var(--paper-ink-2); }
-.bulletins .item.qslip.quiet .words { font-size: 1rem; }
-.bulletins .item.qslip.quiet .opt.rec { background: none; color: var(--paper-ink); }
-.bulletins .item.qslip.quiet .opt.rec em { color: var(--paper-ink-2); }
-.bulletins .item.qslip.quiet .opt.rec:hover { background: var(--paper-ink-2); color: var(--paper); }
-.bulletins .item.qslip.quiet .opt.rec:hover em { color: var(--paper); }
 .bulletins .item.qslip.closed { border-color: var(--paper-line); background: none; }
 /* notes come last, as ruled slips folded to their first line; Show all opens one where it is */
 .bulletins .part[data-part="notes"] .quest ol { gap: 0; }
@@ -1263,7 +1256,10 @@ button.opt { background: none; color: inherit; font: inherit; font-weight: 700; 
 .item .kind { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; font: 700 .78rem/1.5 var(--mono); color: var(--paper-ink-2); }
 .item .kind .new { order: -1; padding: .05rem .4rem; border-radius: 2px; background: var(--paper-ink); color: var(--c); font: 700 .72rem/1.4 var(--font); font-style: normal; text-transform: uppercase; letter-spacing: .04em; }
 .item .kind .new[hidden] { display: none; }
-/* the question parts are one list across projects (urgency, then Vega's rank): each slip names its project, a quiet label
+/* on a question, New is a label only (asked since the bulletin before this one): after its Qn, no fill, the paper's
+   second ink, so it never outranks Blocking or the slip's place in Vega's order */
+.bulletins .item.qslip .kind .new { order: 0; padding: 0; background: none; color: var(--paper-ink-2); font-size: .68rem; }
+/* the questions are one list across projects (urgency, then Vega's rank): each slip names its project, a quiet label
    at the end of its row (Paper Ink 2, mono, no tag); a blocking one says so in ink, before it */
 .bulletins .quest.flat ol { margin-top: .7rem; }
 .item .kind .proj { margin-left: auto; color: var(--paper-ink-2); font: 400 .74rem/1.5 var(--mono); text-transform: none; }
@@ -2226,3 +2222,12 @@ body.space { background: #0b0908; }
   .whole { position: fixed; top: auto; bottom: .75rem; right: .75rem; }
   .sky-hint { left: .5rem; right: .5rem; }
 }
+
+/* ---------- the info mark (public/infotip.js), shared by the money pages and the Bulletin: a secondary fact behind a small (i), never a sentence beside a number ---------- */
+.i-info { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 11v5.5M12 7.6v.1'/%3E%3C/svg%3E"); }
+.tipw { display: inline-flex; }
+.tip { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin: 0 0 0 .2rem; padding: 0; background: none; border: 0; border-radius: 50%; color: var(--ink-2); opacity: .75; cursor: help; }
+.tip .i { width: .95rem; height: .95rem; margin: 0; }
+.tip:hover, .tip:focus-visible { opacity: 1; color: var(--ink); }
+.tip:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
+.tip-pop { position: fixed; inset: auto; margin: 0; max-width: min(18rem, calc(100vw - 1rem)); padding: .45rem .65rem; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 4px; color: var(--ink); font: 400 .85rem/1.4 var(--font); box-shadow: 0 6px 18px rgb(0 0 0 / .35); }
