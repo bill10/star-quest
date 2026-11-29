@@ -27,8 +27,8 @@ export function ensurePty({ dir, say, env = process.env, stdio = 'inherit' }) {
   if (!pty) return ptyFix('not found', { dir: null });
   let why = loadError(pty, env);
   if (why === null) return null;
-  say(`node-pty doesn't load after the update (${why}). Compiling it: cd "${pty}" && npm_config_build_from_source=true npm run install`);
-  const r = spawnSync('npm', ['run', 'install'], { cwd: pty, stdio, env: { ...env, npm_config_build_from_source: 'true' } });
+  say(`node-pty doesn't load (${why}). Compiling it: cd "${pty}" && npm_config_build_from_source=true npm run install --force`);
+  const r = spawnSync('npm', ['run', 'install', '--force'], { cwd: pty, stdio, env: { ...env, npm_config_build_from_source: 'true' } });
   why = loadError(pty, env);
   if (why === null) { say('Compiled node-pty: terminals work.'); return null; }
   say(`Compiling node-pty failed${r.status === 0 ? ': it still doesn\'t load' : ' (above)'}.`);

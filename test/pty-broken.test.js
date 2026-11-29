@@ -26,7 +26,9 @@ function scratchPackage({ compiles = true } = {}) {
   const dir = join(root, 'star-quest'), pty = join(dir, 'node_modules', 'node-pty');
   mkdirSync(pty, { recursive: true });
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'star-quest', version: '0.1.0', dependencies: { 'node-pty': '*' } }));
-  writeFileSync(join(pty, 'package.json'), JSON.stringify({ name: 'node-pty', version: '1.0.0', main: 'index.js', scripts: { install: 'node build.js' } }));
+  writeFileSync(join(pty, 'package.json'), JSON.stringify({ name: 'node-pty', version: '1.0.0', main: 'index.js', scripts: { install: 'node build.js' },
+    // As node-pty's own refuses `npm run` on an older Node than it is developed on
+    devEngines: { runtime: { name: 'node', version: '>=999', onFail: 'error' } } }));
   writeFileSync(join(pty, 'index.js'), "if (!require('fs').existsSync(__dirname + '/built')) throw new Error('Failed to load native module: pty.node');\n");
   writeFileSync(join(pty, 'build.js'), compiles
     ? "if (process.env.npm_config_build_from_source === 'true') require('fs').writeFileSync('built', '');\n"
@@ -45,11 +47,11 @@ test('ensurePty compiles a node-pty that does not load, leaves a working one alo
     const run = dir => ensurePty({ dir, say: s => said.push(s), stdio: 'ignore' });
     assert.equal(run(ok.dir), null);
     assert.ok(ok.built());
-    assert.match(said.join('\n'), /doesn't load after the update \(.*Failed to load native module.*npm_config_build_from_source=true npm run install[\s\S]*Compiled node-pty/);
+    assert.match(said.join('\n'), /doesn't load \(.*Failed to load native module.*npm_config_build_from_source=true npm run install --force[\s\S]*Compiled node-pty/);
     said.length = 0;
     assert.equal(run(ok.dir), null);
     assert.deepEqual(said, [], 'it loads: nothing to do');
-    assert.match(run(bad.dir), /node-pty couldn't load on .*Failed to load native module.*cd ".*node-pty" && npm_config_build_from_source=true npm run install/);
+    assert.match(run(bad.dir), /node-pty couldn't load on .*Failed to load native module.*cd ".*node-pty" && npm_config_build_from_source=true npm run install --force/);
     assert.match(said.join('\n'), /Compiling node-pty failed \(above\)/);
   } finally { ok.cleanup(); bad.cleanup(); }
 });
@@ -73,6 +75,26 @@ test('star-quest update compiles node-pty before the restart, and does not resta
       if (!compiles) assert.match(out.join('\n'), /node-pty couldn't load[\s\S]*installed but wasn't restarted/);
     } finally { s.cleanup(); }
   }
+});
+
+// Value: protects=running `update` again after a failed compile; fails_when=it only says up to date and leaves terminals
+// broken, or restarts a server whose node-pty already loaded; why_new=new; seam=a stand-in updater, restart and node-pty
+test('star-quest update when up to date: compiles a node-pty that does not load and restarts, else touches nothing', async () => {
+  const s = scratchPackage();
+  try {
+    const restarted = [];
+    const ctx = {
+      dir: s.dir, configDir: s.root, kind: 'npm', ptyStdio: 'ignore',
+      updater: { info: async () => ({ version: { sha: '0.2.0' }, behind: 0 }) },
+      restart: async v => { restarted.push(v); return 0; }, log: () => {}, err: () => {},
+    };
+    assert.equal(await update(['--dry-run'], ctx), 0);
+    assert.ok(!s.built(), 'a dry run compiles nothing');
+    assert.equal(await update([], ctx), 0);
+    assert.ok(s.built());
+    assert.equal(await update([], ctx), 0);
+    assert.deepEqual(restarted, ['0.2.0'], 'once: only after compiling');
+  } finally { s.cleanup(); }
 });
 
 // Value: protects=Settings' Update on that platform; fails_when=the child stops the server before node-pty loads, or stops

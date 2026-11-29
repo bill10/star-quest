@@ -31,7 +31,7 @@ The link's token is new on every start. A server the service started prints its 
 
 ## Terminals that can't load
 
-Every terminal needs node-pty. If it can't load (a platform with no prebuilt binary that works, and nothing compiled), the service can't run: it logs one line with the command that compiles it, stays stopped instead of being started over and over, and `status` shows that line. Run the command, then `star-quest restart`. A service installed by an earlier version restarts on every exit, so there the server waits, doing nothing, until `restart`; `star-quest start` rewrites the definition.
+Every terminal needs node-pty. If it can't load (a platform with no prebuilt binary that works, and nothing compiled), the service can't run: it logs one line with the command that compiles it, stays stopped instead of being started over and over, and `status` shows that line. Run the command, then `star-quest restart`. A service installed by an earlier version restarts on every exit, so there the server waits, doing nothing, until `restart`; `star-quest start` rewrites the definition. If you go back to an older version of Star Quest, run `star-quest start` with it too: the newer definition doesn't restart an older server that stops.
 
 Both updates (Settings' and `star-quest update`) check node-pty after installing and compile it if it doesn't load. If that fails they say so and don't restart, so the Star Quest that is running stays up.
 

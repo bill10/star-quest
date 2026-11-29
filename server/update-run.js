@@ -86,7 +86,7 @@ if (job.kind === 'npm') {
 const bad = ensurePty({ dir: job.dir, say, env: plain });
 if (bad) {
   say(bad);
-  say(`The update is installed, but Star Quest wasn't restarted: it couldn't start. After compiling node-pty, restart it${job.service ? ` (${cliCommand('restart')})` : ''}.`);
+  say(`The update is installed, but Star Quest wasn't restarted: it couldn't start. The one running is the old version on the new files, so compile node-pty soon, then restart it${job.service ? ` (${cliCommand('restart')})` : ''}.`);
   process.exit(1);
 }
 

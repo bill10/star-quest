@@ -368,6 +368,8 @@ async function install(ctx, { dryRun = false } = {}) {
   }
   ctx.log(`Installed ${tilde(file, ctx.home)}, running ${tilde(ctx.startJs, ctx.home)}.\nStar Quest now starts when you log in and comes back if it stops.`);
   const up = await waitForServer(ctx, null, 20_000);
+  const why = !up && cantStartReason(ctx.configDir);
+  if (why) { ctx.err(`Star Quest couldn't start: ${why}\nAfter fixing that: ${ctx.cmd('restart')}`); return 1; }
   const link = up && lastLink(ctx.configDir);
   ctx.log(up ? `Running on port ${ctx.port} (pid ${up.pid}).${link ? ` Open: ${link}` : ''}` : `Not answering yet; see ${ctx.cmd('logs')}.`);
   ctx.log(`Log: ${tilde(def.log, ctx.home)}\nCheck on it with ${ctx.cmd('status')}; stop it and take it off login with ${ctx.cmd('uninstall')}.`);

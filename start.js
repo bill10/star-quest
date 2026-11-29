@@ -149,6 +149,7 @@ if (isService) {
     // An older service definition starts every exit again: wait here until restart (or stop) ends this process
     await new Promise(() => setInterval(() => {}, 2 ** 30));
   }
+  service.setCantStart(configDir, null); // fixed: whatever fails from here on is something else
 }
 // A bare run: the required checks first, and it stops when one fails. Under the service it starts anyway (launchd or
 // systemd would only start it again, over and over; `start` checked before installing it) without waiting on Claude

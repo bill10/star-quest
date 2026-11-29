@@ -33,10 +33,11 @@ export function defaultCtx({ dir, configDir, serviceCtx, restartAfterUpdate }) {
 
 // The new code's terminals, then the restart. A node-pty that won't compile: no restart, since the server that is
 // running still has the one it loaded, and a new one couldn't start
-function finish(ctx, version) {
-  const bad = ensurePty({ dir: ctx.dir, say: ctx.log, stdio: ctx.ptyStdio });
-  if (!bad) return ctx.restart(version);
-  ctx.err(`${bad}\nStar Quest ${version} is installed but wasn't restarted. After compiling node-pty, run ${cliCommand('restart', ctx.kind)} (in a terminal: stop it and start it again).`);
+function finish(ctx, version, { onlyIfCompiled = false } = {}) {
+  let compiled = false; // ensurePty says something only when node-pty didn't load
+  const bad = ensurePty({ dir: ctx.dir, say: s => { compiled = true; ctx.log(s); }, stdio: ctx.ptyStdio });
+  if (!bad) return onlyIfCompiled && !compiled ? 0 : ctx.restart(version);
+  ctx.err(`${bad}\nStar Quest ${version} is installed but wasn't restarted, so one still running is the old version on the new files. After compiling node-pty, run ${cliCommand('restart', ctx.kind)} (in a terminal: stop it and start it again).`);
   return 1;
 }
 
@@ -51,7 +52,11 @@ export async function main(argv, ctx) {
   const st = await ctx.updater.info({ fresh: true });
   if (!st.version) { ctx.err(st.blocked || 'Couldn\'t read the version Star Quest runs.'); return 1; }
   if (st.checkFailed && !st.behind) { ctx.err(st.checkFailed); return 1; }
-  if (!st.behind) { ctx.log(`Star Quest ${st.version.sha} is up to date.`); return 0; }
+  if (!st.behind) {
+    ctx.log(`Star Quest ${st.version.sha} is up to date.`);
+    // An update whose compile failed leaves the new version in place: running this again compiles it, then restarts
+    return dryRun ? 0 : finish(ctx, st.version.sha, { onlyIfCompiled: true });
+  }
   if (st.blocked) { ctx.err(st.blocked); return 1; }
 
   if (ctx.kind === 'npm') {

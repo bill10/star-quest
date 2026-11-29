@@ -374,7 +374,7 @@ test('update from the terminal, doctor, the tooltip\'s command and the bin match
   assert.equal(noGitList.length, 4, 'requiredOnly: Node, git, node-pty, Claude Code');
   // node-pty with no binary: the error and the command in one line, and the Claude Code check (which needs it) left out
   const noPty = format(await checks({ ...good, pty: async () => 'Failed to load native module: pty.node', claude: async () => assert.fail('imports node-pty') }, { requiredOnly: true }));
-  assert.match(noPty, /✗ node-pty couldn't load on \S+ \(Failed to load native module: pty\.node\): .*cd ".*node-pty" && npm_config_build_from_source=true npm run install/);
+  assert.match(noPty, /✗ node-pty couldn't load on \S+ \(Failed to load native module: pty\.node\): .*cd ".*node-pty" && npm_config_build_from_source=true npm run install --force/);
   assert.doesNotMatch(noPty, /Claude Code/);
   assert.match(ptyFix('gone', { dir: null }), /isn't installed: install Star Quest again/);
   assert.match(format(await checks({ ...good, node: '22.12.0', claude: async () => 'signed-out' })), /✗ Node\.js 22\.12\.0 is too old[\s\S]*✗ Claude Code isn't signed in/);
