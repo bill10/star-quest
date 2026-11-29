@@ -396,7 +396,7 @@ export function bulletin(state, held = new Set()) {
       projects: byProject(shown),
       questions: inOrder(onPaper.filter(i => !note(i))),
       notes: byProject(onPaper.filter(note)),
-      // In the parts' order (the questions, then the notes), so the fold reads like the paper did
+      // The questions before the notes, by project (each project's closed ones in the server's order)
       closed: byProject([...shown.filter(i => !note(i)), ...shown.filter(note)]
         .filter(i => i.status !== 'open' && !held.has(i.id))),
     },

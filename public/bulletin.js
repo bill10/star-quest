@@ -93,7 +93,7 @@ function item(i, live, part) {
   li.querySelector('b').textContent = i.num ?? '';
   // What it is, over its words: Note, or Q3 (the number Vega's answers use). New: a note that came after the bulletin
   // went out, or a question asked since the bulletin before it (once a bulletin is out); a label only, the question
-  // keeps its ranked place
+  // keeps its ranked place. Its hidden comma, as the labels below have, so it never reads as "Q2New"
   const kind = li.querySelector('.kind');
   kind.prepend(isNote(i) ? 'Note' : i.n ? `Q${i.n}` : 'Question', i.title ? ` · ${i.title}` : '');
   kind.querySelector('.new').hidden = !(live && open && (isNote(i) ? i.fresh : part === 'questions' && i.recent && edition));

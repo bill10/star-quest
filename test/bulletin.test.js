@@ -486,7 +486,7 @@ test('post_note series and replaces: the new note takes the open one of its seri
 
 // Value: protects=an upgrade from before prevAt: an existing bulletins.json loads, keeps every item and number, and splits new from
 //   still open by the past list; fails_when=the old file breaks the server, loses an item, or renumbers one
-test('an old bulletins.json (no prevAt) loads: items and numbers kept, every question new until the next bulletin, then split', () => {
+test('an old bulletins.json (no prevAt) loads: items and numbers kept, every question recent until the next bulletin, then only the newer ones', () => {
   const dir = mkdtempSync(join(tmpdir(), 'star-quest-bulletin-'));
   const iso = (h, m = 0) => new Date(at(h, m)).toISOString();
   const q = (n, num, h, extra = {}) => ({ id: `q${n}`, kind: 'question', n, num, project: 'A', urgency: 'normal', text: `Question ${n}`, at: iso(h), status: 'open', ...extra });

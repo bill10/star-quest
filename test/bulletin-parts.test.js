@@ -35,9 +35,9 @@ test('the Bulletin: one list of questions in Vega\'s order, New a quiet label; n
       await page.until('document.querySelectorAll(".projects .item").length === 4', 20000);
       const part = p => `.projects [data-part=${p}]`;
       assert.deepEqual(JSON.parse(await page.evaluate(texts('.projects .part:not([hidden]) > .sec'))).map(t => t.replace(/\s*\d+$/, '')), ['Questions', 'Notes'], `${width}: two parts, no new / still open split`);
-      assert.deepEqual(JSON.parse(await page.evaluate(texts(`${part('questions')} .item .kind`))), ['Q1, Blocking, Life Admin', 'Q2New, Agent 007', 'Q3New, Finnamon'],
+      assert.deepEqual(JSON.parse(await page.evaluate(texts(`${part('questions')} .item .kind`))), ['Q1, Blocking, Life Admin', 'Q2, New, Agent 007', 'Q3, New, Finnamon'],
         `${width}: the blocking one from before the last bulletin first; then Vega's rank (Q2) above the newer Q3; New only on the two asked since the bulletin before this one`);
-      assert.deepEqual(JSON.parse(await page.evaluate(texts(`${part('notes')} .item .kind`))), ['Note · Email digest, TueNew'], 'one digest, New since the bulletin: the series replaced Monday\'s');
+      assert.deepEqual(JSON.parse(await page.evaluate(texts(`${part('notes')} .item .kind`))), ['Note · Email digest, Tue, New'], 'one digest, New since the bulletin: the series replaced Monday\'s');
       assert.deepEqual(JSON.parse(await page.evaluate(`JSON.stringify([...document.querySelectorAll(".projects .item:not(.note)")].map(li => [li.closest("[data-part]").dataset.part, li.matches(".qslip")]))`)),
         [['questions', true], ['questions', true], ['questions', true]], 'every question a slip, in the one part');
       const fill = JSON.parse(await page.evaluate(`JSON.stringify([".projects .qslip .new:not([hidden])", ".projects .note .new:not([hidden])"].map(s => getComputedStyle(document.querySelector(s)).backgroundColor))`));
