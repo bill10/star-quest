@@ -62,7 +62,7 @@ npm install -g --allow-scripts=node-pty,onnxruntime-node,sharp,protobufjs star-q
 | `protobufjs` | Checks version numbers. |
 | `onnxruntime-node` | On Linux x64 only, downloads GPU (CUDA) libraries from GitHub, which Read aloud (on the CPU) doesn't use. |
 
-On Linux x64, put `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` in front of that command to skip the download. On another platform (32-bit ARM, say), run `star-quest doctor`: it says when terminals can't load and what to run.
+On Linux x64, put `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` in front of that command to skip the download. On another platform (32-bit ARM, say), run `star-quest doctor`: it says when terminals can't load and what to run. Updates after that check node-pty and compile it again if needed.
 
 `npm install -g` only installs: nothing starts until you run `star-quest`. To keep it running in the background instead:
 

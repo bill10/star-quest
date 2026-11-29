@@ -10,6 +10,10 @@
 // its environment tells the server it runs under the service: Settings' Update then only
 // pulls, installs and stops it, and the service starts it again (server/update-run.js).
 // Its output goes to <config dir>/logs/server.log, kept to 5 MB and one older copy (capLog).
+// A server that can't start for good (node-pty won't load) must not be started again and again: it leaves the reason
+// in <config dir>/cant-start.txt, which status and restart say, and exits as the definition doesn't restart
+// (cantStartExit): 0 under launchd (KeepAlive only after an unsuccessful exit, so a stopped server exits 75 to be
+// started again), 78 under systemd (RestartPreventExitStatus). STAR_QUEST_CAN_STOP marks such a definition.
 //
 // Star Quest has no control endpoint (Agent 007's server.json and /control/*): the running
 // server is whatever listens on the port, asked for with lsof (or ss), and checked to be a
@@ -40,6 +44,20 @@ export function serviceFilePath(kind, home = homedir(), label = LABEL) {
   return null;
 }
 export const logPath = configDir => join(configDir, 'logs', 'server.log');
+
+export const CANT_START_FILE = 'cant-start.txt';
+export const CANT_START_CODE = 78; // sysexits' EX_CONFIG
+export const RESTART_ME_CODE = 75; // launchd: a stop that wants a new server
+// How to exit so the service leaves it stopped; null for a definition written before this, which restarts every
+// exit: the server then waits, doing nothing, until `restart` stops it
+export const cantStartExit = (kind, canStop) => (!canStop ? null : kind === 'systemd' ? CANT_START_CODE : 0);
+export const cantStartReason = configDir => { try { return readFileSync(join(configDir, CANT_START_FILE), 'utf8').trim() || null; } catch { return null; } };
+export function setCantStart(configDir, why) {
+  const file = join(configDir, CANT_START_FILE);
+  if (!why) return rmSync(file, { force: true });
+  mkdirSync(configDir, { recursive: true, mode: 0o700 });
+  writeFileSync(file, `${why}\n`);
+}
 const tilde = (p, home = homedir()) => (p.startsWith(home + '/') ? `~${p.slice(home.length)}` : p);
 
 // --- The definition ---
@@ -72,7 +90,7 @@ export function stableNode(execPath, path, real = p => { try { return realpathSy
 // install: how this copy was installed (server/install.js), 'checkout' or 'npm'
 export function serviceDefinition({ kind, execPath, startJs = START_JS, root = ROOT, path, home, configDir, launchEnv = {}, label = LABEL, background = false, install = 'checkout' }) {
   const log = logPath(configDir);
-  const env = { PATH: path, HOME: home, STAR_QUEST_SERVICE: kind };
+  const env = { PATH: path, HOME: home, STAR_QUEST_SERVICE: kind, STAR_QUEST_CAN_STOP: '1' };
   for (const key of CARRIED) if (launchEnv[key]) env[key] = launchEnv[key];
   // A clone runs in its folder; an npm install in the config dir, since npm replaces the package's folder on an update
   return { args: [execPath, startJs], env, cwd: install === 'checkout' ? root : configDir, log, label, background };
@@ -105,7 +123,8 @@ ${Object.entries(env).map(([k, v]) => `    <key>${xml(k)}</key><string>${xml(v)}
   </dict>
   <key>WorkingDirectory</key><string>${xml(cwd)}</string>
 ${background ? '  <key>LimitLoadToSessionType</key><string>Background</string>\n' : ''}  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
+  <key>KeepAlive</key>
+  <dict><key>SuccessfulExit</key><false/></dict>
   <key>ProcessType</key><string>Interactive</string>
   <key>StandardOutPath</key><string>${xml(log)}</string>
   <key>StandardErrorPath</key><string>${xml(log)}</string>
@@ -130,6 +149,7 @@ WorkingDirectory=${sdPct(cwd)}
 ${Object.entries(env).map(([k, v]) => `Environment=${sdQuote(`${k}=${v}`)}`).join('\n')}
 Restart=always
 RestartSec=5
+RestartPreventExitStatus=${CANT_START_CODE}
 StandardOutput=append:${sdPct(log)}
 StandardError=append:${sdPct(log)}
 
@@ -280,6 +300,7 @@ async function waitForServer(ctx, notPid = null, timeoutMs = 30_000) {
   for (const end = ctx.now() + timeoutMs; ctx.now() < end; await ctx.sleep(500)) {
     const live = await liveServer(ctx);
     if (live?.starQuest && live.pid !== notPid) return live;
+    if (cantStartReason(ctx.configDir)) break; // it said why and won't be coming
   }
   return null;
 }
@@ -338,6 +359,7 @@ async function install(ctx, { dryRun = false } = {}) {
   mkdirSync(dirname(file), { recursive: true });
   mkdirSync(dirname(def.log), { recursive: true });
   writeFileSync(file, text);
+  setCantStart(ctx.configDir, null); // an old reason would end the wait below at once
   try {
     await managerInstall(ctx, kind, file);
   } catch (err) {
@@ -387,6 +409,8 @@ async function status(ctx) {
   } else {
     lines.push(`Star Quest isn't running on port ${ctx.port}.`);
   }
+  const why = installed && !live?.starQuest && cantStartReason(ctx.configDir);
+  if (why) lines.push(`  it couldn't start: ${why}`, `  after fixing that: ${ctx.cmd('restart')}`);
   if (installed) {
     const runs = parseServiceFile(readFileSync(file, 'utf8')).args[1];
     lines.push(`  service: installed (${tilde(file, ctx.home)})${runs ? `, runs ${tilde(runs, ctx.home)}` : ''}`);
@@ -408,9 +432,12 @@ async function restart(ctx) {
     return 1;
   }
   const old = live?.starQuest ? live.pid : null;
+  setCantStart(ctx.configDir, null); // the new server writes it again if it still can't
   const r = await managerRestart(ctx, kind);
   if (r.code) { ctx.err(`The restart failed (${r.code}): ${(r.stderr || r.stdout).trim()}`); return 1; }
   const up = await waitForServer(ctx, old, 60_000);
+  const why = !up && cantStartReason(ctx.configDir);
+  if (why) { ctx.err(`Star Quest couldn't start: ${why}`); return 1; }
   if (!up) { ctx.err(`Star Quest hasn't come back yet; see ${ctx.cmd('logs')}.`); return 1; }
   ctx.log(old ? `Restarted: pid ${old} → ${up.pid}.` : `Started: pid ${up.pid}.`);
   return 0;

@@ -134,6 +134,22 @@ if (process.argv[2]) {
   console.error(`Unknown command ${process.argv[2]}.\n\n${HELP}`);
   process.exit(2);
 }
+// Under the service, a node-pty that won't load is the end of it: no server can start. Say so once and stay stopped
+// (server/service.js, cantStartExit), rather than crash and be started again, over and over
+const canStop = env.STAR_QUEST_CAN_STOP === '1';
+delete env.STAR_QUEST_CAN_STOP;
+if (isService) {
+  const why = await probes().pty();
+  if (why !== null) {
+    const line = doctor.ptyFix(why);
+    console.error(`${line}\nStar Quest didn't start. After fixing that, run ${cliCommand('restart')}.`);
+    service.setCantStart(configDir, line);
+    const code = service.cantStartExit(env.STAR_QUEST_SERVICE, canStop);
+    if (code !== null) process.exit(code);
+    // An older service definition starts every exit again: wait here until restart (or stop) ends this process
+    await new Promise(() => setInterval(() => {}, 2 ** 30));
+  }
+}
 // A bare run: the required checks first, and it stops when one fails. Under the service it starts anyway (launchd or
 // systemd would only start it again, over and over; `start` checked before installing it) without waiting on Claude
 // Code's sign-in check, as before, and Home says what's missing. In a terminal the recommended setup is asked before the
@@ -188,10 +204,12 @@ try {
   else throw err;
   process.exit(1);
 }
+// Under launchd an exit 0 means stay stopped, so a stop that should be followed by a new server says otherwise
+const stop = () => app.close().then(() => process.exit(underService === 'launchd' ? service.RESTART_ME_CODE : 0));
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
+service.setCantStart(configDir, null);
 console.log(`Star Quest: ${app.url}${off ? ' (Vega off)' : ''}`);
 if (app.remote) console.log(`Remote (Tailscale): ${app.remote}/`);
 // No terminal, or the service: what isn't set up yet, listed once, without holding up the server
 if (!interactive) recommended().catch(() => {});
-const stop = () => app.close().then(() => process.exit(0));
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);

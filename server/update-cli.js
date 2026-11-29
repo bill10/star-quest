@@ -4,6 +4,7 @@
 //   npm install   npm install -g star-quest@<latest> --prefer-online, then package.json must say <latest>
 //   checkout      git pull --ff-only origin main (when the checkout lacks commits), npm install if package-lock.json changed
 //   npx           nothing: npx runs the newest on its next start
+// then makes sure node-pty loads, compiling it if not (server/pty-build.js; it stops there if that fails),
 // then restarts the login service if there is one (server/service.js), or says how to restart a Star Quest in a terminal.
 // --dry-run says what it would run and runs nothing.
 import { execFileSync, spawnSync } from 'child_process';
@@ -12,11 +13,13 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { createUpdater, GIT, BRANCH } from './update.js';
 import { installKind, packageVersion, npmInstallArgs, cliCommand, PKG_NAME } from './install.js';
+import { ensurePty } from './pty-build.js';
 
 const lockHash = dir => { try { return createHash('sha256').update(readFileSync(join(dir, 'package-lock.json'))).digest('hex'); } catch { return null; } };
 const GIT_ENV = { ...process.env, LC_ALL: 'C', GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
 
-// ctx: { dir, configDir, kind, updater, exec(argv, { cwd }) => exit code, restart(version) => exit code, log, err }
+// ctx: { dir, configDir, kind, updater, exec(argv, { cwd }) => exit code, restart(version) => exit code, log, err,
+//   ptyStdio: the compile's output, the terminal unless the tests say }
 export function defaultCtx({ dir, configDir, serviceCtx, restartAfterUpdate }) {
   const kind = installKind({ root: dir });
   return {
@@ -26,6 +29,15 @@ export function defaultCtx({ dir, configDir, serviceCtx, restartAfterUpdate }) {
     restart: version => restartAfterUpdate(serviceCtx, version),
     log: s => console.log(s), err: s => console.error(s),
   };
+}
+
+// The new code's terminals, then the restart. A node-pty that won't compile: no restart, since the server that is
+// running still has the one it loaded, and a new one couldn't start
+function finish(ctx, version) {
+  const bad = ensurePty({ dir: ctx.dir, say: ctx.log, stdio: ctx.ptyStdio });
+  if (!bad) return ctx.restart(version);
+  ctx.err(`${bad}\nStar Quest ${version} is installed but wasn't restarted. After compiling node-pty, run ${cliCommand('restart', ctx.kind)} (in a terminal: stop it and start it again).`);
+  return 1;
 }
 
 export async function main(argv, ctx) {
@@ -52,7 +64,7 @@ export async function main(argv, ctx) {
     const now = packageVersion(ctx.dir);
     if (now !== st.latest) { ctx.err(`npm finished, but Star Quest is ${now ?? 'unreadable'}, not ${st.latest}. Retry: ${cmd.join(' ')}`); return 1; }
     ctx.log(`Installed ${PKG_NAME} ${st.latest}.`);
-    return ctx.restart(st.latest);
+    return finish(ctx, st.latest);
   }
 
   // A checkout: pull what it lacks (none when it's already at origin/main and only the running server is old)
@@ -69,5 +81,5 @@ export async function main(argv, ctx) {
   }
   let head = st.version.sha;
   try { head = execFileSync('git', [...GIT, 'rev-parse', '--short', 'HEAD'], { cwd: ctx.dir, env: GIT_ENV, encoding: 'utf8' }).trim(); } catch {}
-  return ctx.restart(head);
+  return finish(ctx, head);
 }
