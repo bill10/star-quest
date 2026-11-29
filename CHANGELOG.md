@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.1.3] - 2026-11-29
+
+### Fixed
+
+- **An answer typed on the Bulletin shows on Home.** Your own words on a question, typed on the Bulletin or on Home, show as your message while Vega works on them and stay above Vega's reply, even when the question was asked hours ago. The line above them names the question ("Your answer to Q7 · Shared shopping lists…"), and a reply to a note names the note.
+
 ## [0.1.2] - 2026-11-29
 
 ### Fixed
