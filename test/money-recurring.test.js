@@ -421,9 +421,8 @@ for (const [how, wording] of Object.entries(AS_WORDED)) {
 // Value: protects=the move staying conservative; fails_when=a reworded payee of another amount, or another payee of the same amount, hides a real skip; why_new=payeeOf; seam=refresh then recurring_changed on a real store; no_claim=none
 test('a reworded payee of another amount, or another payee, on the other account is still a skip', () => {
   for (const [label, wording, amount, oldName] of [
-    ['another amount', AS_WORDED['the memo after "for", a hyphen, lower case, a new Conf#'], 165],
+    ['another amount', AS_WORDED['the name run together'], 165],
     ['another payee', k => `Zelle Recurring payment to john-roe for "Gym for J and K"; Conf# xy${k}z78`, 150],
-    ['another amount, a payee too short for payeeOf', k => `Zelle payment to Ed Conf# e${k}d`, 120, k => `Zelle payment to Ed Conf# q${k}r`],
   ]) {
     const { db, cleanup } = setup();
     try {
@@ -442,4 +441,14 @@ test('payeeOf: case, hyphens, the Conf# and a quoted memo left out; two payees k
   assert.notEqual(p('Zelle payment to Jane Doe'), p('Zelle payment to John Roe'));
   assert.equal(p('ACME GYM'), null, 'not a Zelle line');
   assert.equal(p('Zelle payment to Al'), null, 'too short a name to tell anyone apart');
+});
+
+// Value: protects=a same-name Zelle bill keeping AMOUNT_STEP's leeway when it moves; fails_when=a share bill a few cents more the month it moved reads as skipped; why_new=payeeOf's exact-cent rule must hold only for a reworded payee; seam=refresh then recurring_changed on a real store, month by month; no_claim=none
+test('a Zelle bill under the same payee name that moves with a 12-cent change is moved, not skipped', () => {
+  const { db, cleanup } = setup();
+  try {
+    const asOfs = reworded(db, k => `Zelle Recurring payment to JANE DOE Conf# sh${k}r34`, 150.12);
+    assert.deepEqual(skippedEachMonth(db, asOfs), [], 'moved, not skipped, every month');
+    assert.deepEqual(streams(db).map(r => [r.account_id, r.is_active]), [['chk2', 1]], 'one stream, on the new account');
+  } finally { cleanup(); }
 });

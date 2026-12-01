@@ -18,8 +18,8 @@
 // - Moved: a stream overdue on its account whose merchant charged an amount within AMOUNT_STEP on another account
 //   after its last charge (before it would read as ended) moved there, and is not a skip: one stream, on the new
 //   account, keeping its stream_id and first_seen_at (see movedTo). A real skip has no such charge anywhere. A Zelle
-//   payee worded another way there ("JANE DOE" and "jane-doe for \"Gym\""; payeeOf) moved too. A Zelle bill moves
-//   only with the same amount to the cent and a charge about the day it was due.
+//   payee worded another way there ("JANE DOE" and "janedoe for \"Gym\""; payeeOf) moved too, but only with the same
+//   amount to the cent and a charge about the day it was due.
 // - Frequency: walking back from the latest charge, the longest run of charges each one interval before the next:
 //       WEEKLY        7 days ± 1
 //       BIWEEKLY      gaps of 12 to 16 days, averaging at most 14.6
@@ -189,8 +189,8 @@ const nameKey = r => merchantKey(r.alias_canonical ?? (isZelle(r) ? r.name : (r.
 // payee) charged an amount within AMOUNT_STEP of the last one on another account, in the same direction, after the
 // old stream's last charge and before it would read as ended. Then it is one stream that moved, not a skip: the
 // charges on the new account carry it on, and it sits on the new account (once). A real skip has no such charge. A Zelle
-// payee worded another way on the new account (payeeOf) counts too. A Zelle bill moves only with the same amount (to
-// the cent) about the day it was due. Not a move when the other account already had a stream of its own at that
+// payee worded another way on the new account (payeeOf) counts too, but only with the same amount (to the cent)
+// about the day it was due. Not a move when the other account already had a stream of its own at that
 // merchant before the old one stopped (two bills).
 const PAYEE_DAYS = 4; // a reworded payee's first charge on the new account: within the tolerance and this many days of the due day
 function movedTo(at, s, groups, asOfDay, consumed, chain) {
@@ -204,13 +204,13 @@ function movedTo(at, s, groups, asOfDay, consumed, chain) {
     // an account the bill left earlier may take it back (A, then B, then A again): only the current one is passed over
     if (h === at || h.account_id === at.account_id || (consumed.has(h) && !chain.has(h)) || h.direction !== at.direction) continue;
     const same = h.key === at.key || [...h.names].some(n => at.names.has(n));
-    // a Zelle payee worded another way ("JANE DOE", "jane-doe for \"Gym\""): the same payee. A Zelle bill (however its
-    // payee is worded) moves only with the same amount (to the cent) about the day it was due: a payment to a person is
-    // any amount, so another amount there is another payment, and the bill is still a skip
+    // a Zelle payee worded another way ("JANEDOE", "jane-doe \"Gym\""), matched only by payeeOf: the same payee, but it
+    // moves only with the same amount (to the cent) about the day it was due, so another amount or payee is still a skip.
+    // The same key or name keeps the leeway of AMOUNT_STEP (a share bill a few cents more the month it moved).
     const payee = !same && [...h.payees].some(p => at.payees.has(p));
     if (!same && !payee) continue;
     const near = x => [next, after].some(d => Math.abs(x.day - d) <= f.tol + PAYEE_DAYS);
-    const ok = payee || at.key.startsWith('n:zelle ') ? x => Math.abs(Math.abs(x.amount) - Math.abs(s.last_amount)) <= 0.01 && near(x) : x => fits(x.amount, s.last_amount);
+    const ok = payee ? x => Math.abs(Math.abs(x.amount) - Math.abs(s.last_amount)) <= 0.01 && near(x) : x => fits(x.amount, s.last_amount);
     const c = [...h.days.values()].filter(x => x.day > lastDay && x.day <= end && ok(x)).sort((x, y) => x.day - y.day)[0];
     if (!c) continue;
     if (!chain.has(h)) {
