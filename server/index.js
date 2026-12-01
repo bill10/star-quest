@@ -12,7 +12,7 @@ import { createBulletin, bulletinTimes } from './bulletin.js';
 import { createToolStreams, handleMcpMessage, TOOLS } from './mcp.js';
 import { HOOK_EVENTS, HOOK_SPOOL, saveToolNames, startBillion } from './billion.js';
 import { createTurns } from './turns.js';
-import { readSpool } from './vega-hook.js';
+import { VEGA_HOOKS, readSpool } from './vega-hook.js';
 import { createQuests, isVegaRoutine } from './quests.js';
 import { PAGE_LINES, PAGE_MAX } from './screen.js';
 import { createBackpack, MAX_FILE_BYTES } from './backpack.js';
@@ -259,10 +259,31 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     const auth = req.headers.authorization || '';
     if (req.headers.origin || !billion?.running || !same(auth, `Bearer ${billion.hookToken}`)) return res.status(401).end();
     const p = req.body && typeof req.body === 'object' ? req.body : {};
-    if (!['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop'].includes(p.hook_event_name)) return res.status(404).end();
+    if (!VEGA_HOOKS.includes(p.hook_event_name)) return res.status(404).end();
+    // A question it waits on (server/asks.js), or idle again: Home's status, and nothing typed in meanwhile
+    if (p.hook_event_name === 'Notification') { billion.notify(p); return res.status(204).end(); }
     turns.event(p); // before the turn closes: the queue's next message mustn't be taken for this turn's
+    // Its own turn moving on (never PreToolUse: that comes before the permission check that may ask)
+    if (p.hook_event_name !== 'PreToolUse' && !p.agent_id) billion.settle();
     if (HOOK_EVENTS[p.hook_event_name] && !p.agent_id) billion.hook(HOOK_EVENTS[p.hook_event_name]);
     return res.status(204).end();
+  });
+
+  // --- A worker's Claude Code hooks (server/worker-hook.js): a question it waits on (Notification), a permission ask
+  // held for the card's Allow or Deny (PermissionRequest: the answer is this response), its turn over (Stop). Each
+  // worker's own hook token, for its own card only (quests.hookOf): never a tool token, and no hook answers anything.
+  app.post('/worker-hook', express.json({ limit: '64kb' }), async (req, res) => {
+    const id = req.headers.origin ? null : quests.hookOf(String(req.headers.authorization || '').replace(/^Bearer /, ''));
+    if (!id) return res.status(401).end();
+    const p = req.body && typeof req.body === 'object' ? req.body : {};
+    if (p.hook_event_name === 'Notification') { quests.notify(id, p); return res.status(204).end(); }
+    if (p.hook_event_name === 'Stop') { if (!p.agent_id) quests.settle(id); return res.status(204).end(); }
+    if (p.hook_event_name !== 'PermissionRequest') return res.status(404).end();
+    // The hook gave up (its timeout, or Claude Code moved on and killed it): the ask goes from the card
+    const gaveUp = new AbortController();
+    res.on('close', () => { if (!res.writableEnded) gaveUp.abort(); });
+    const decision = await quests.askPermission(id, p, gaveUp.signal);
+    if (!res.writableEnded && !gaveUp.signal.aborted) res.json(decision ?? {});
   });
 
   // --- Everything below is the user's: the printed link's ?t= becomes the cookie, and

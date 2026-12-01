@@ -1,8 +1,9 @@
-// Vega's Claude Code hooks (UserPromptSubmit, PreToolUse, PostToolUse, Stop), run as a script: it reads the hook's
+// Vega's Claude Code hooks (UserPromptSubmit, PreToolUse, PostToolUse, Stop, Notification), run as a script: it reads the hook's
 // JSON on stdin, keeps only what Star Quest uses (trim), and POSTs it to the running server's /billion-hook with the
 // hooks' own token, which can only report turns, never call a tool. It must never block or fail Vega's turn: it
 // prints nothing (a UserPromptSubmit hook's stdout would join the prompt), always exits 0, and gives the server
-// POST_TIMEOUT_MS. When the server can't be reached (a restart), the payload is spooled to a file in the spool folder
+// POST_TIMEOUT_MS. When the server can't be reached (a restart), the payload is spooled (never a Notification: a
+// question from before the restart is no news after it) to a file in the spool folder
 // and the server takes it in on its next start (readSpool), so a reply isn't lost. That is a spool of hook payloads,
 // never a read of Claude Code's transcript.
 //
@@ -16,7 +17,7 @@ import { join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
 export const HOOK_FILE = fileURLToPath(import.meta.url);
-export const VEGA_HOOKS = ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop'];
+export const VEGA_HOOKS = ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'Notification'];
 export const POST_TIMEOUT_MS = 2000;
 export const SPOOL_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_STDIN = 4 * 1024 * 1024;
@@ -65,8 +66,8 @@ export function shownInput(tool, input) {
   return { key: 'action_summary', value: quiet };
 }
 
-// What goes to the server: whose turn, which tool, the closing text, and the one main input value of a tool call
-// (see shownInput). Never a tool's result or the rest of its input.
+// What goes to the server: whose turn, which tool, the closing text, the one main input value of a tool call
+// (see shownInput), and a notification's type and its words (server/asks.js). Never a tool's result or the rest of its input.
 export function trim(p = {}) {
   const keep = ['hook_event_name', 'session_id', 'prompt_id', 'agent_id', 'agent_type', 'stop_hook_active', 'tool_name', 'tool_use_id'];
   const out = Object.fromEntries(keep.filter(k => p[k] !== undefined).map(k => [k, p[k]]));
@@ -76,6 +77,10 @@ export function trim(p = {}) {
     if (shown) out.tool_input = { [shown.key]: shown.value };
   }
   if (p.hook_event_name === 'Stop' && 'last_assistant_message' in p) out.last_assistant_message = p.last_assistant_message;
+  if (p.hook_event_name === 'Notification') {
+    out.notification_type = String(p.notification_type ?? '').slice(0, 64);
+    if (typeof p.message === 'string') out.message = p.message.slice(0, 300);
+  }
   return out;
 }
 
@@ -84,7 +89,7 @@ const q = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
 export function vegaHookSettings({ config, spool, node = process.execPath }) {
   const command = [node, HOOK_FILE, '--config', resolve(config), '--spool', resolve(spool)].map(q).join(' ');
   const entry = matcher => [{ ...(matcher ? { matcher } : {}), hooks: [{ type: 'command', command, timeout: 5 }] }];
-  return { hooks: { UserPromptSubmit: entry(), PreToolUse: entry('*'), PostToolUse: entry('*'), Stop: entry() } };
+  return { hooks: { UserPromptSubmit: entry(), PreToolUse: entry('*'), PostToolUse: entry('*'), Stop: entry(), Notification: entry() } };
 }
 
 // A payload into the spool: its own file, named so they sort in the order they came
@@ -133,7 +138,7 @@ async function main(argv) {
   try { config = JSON.parse(readFileSync(arg('--config'), 'utf8')); } catch {}
   if (config?.url && config?.token && await post(config.url, config.token, payload)) return;
   const spool = arg('--spool');
-  if (spool) try { spoolPayload(spool, payload); } catch {}
+  if (spool && payload.hook_event_name !== 'Notification') try { spoolPayload(spool, payload); } catch {}
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === HOOK_FILE) {

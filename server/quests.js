@@ -14,7 +14,9 @@
 //
 // A worker's status, read off its live screen (Agent 007's deriveJobStatus): running; needs input (a
 // Claude Code dialog, server/screen.js detectDialog, answered from the card with the keys Home's
-// buttons press); stalled (no screen change and no step for STATUS_STALLED_MS); gone (its pty exited
+// buttons press; or a permission ask its PermissionRequest hook handed over, server/worker-hook.js, answered
+// Allow or Deny on the card; or a question its Notification hook told of that the screen didn't read,
+// server/asks.js, answered in its terminal); stalled (no screen change and no step for STATUS_STALLED_MS); gone (its pty exited
 // without finish_job). Vega hears of each with a [Job board] line. The worker's Claude Code runs
 // with --session-id <sessionId>, so after a restart its conversation resumes (--resume) in its
 // worktree, once (Agent 007's orphanResumePlan, cut down).
@@ -29,6 +31,8 @@ import { fileURLToPath } from 'url';
 import { DIALOG_KEY_GAP_MS, MCP_SERVER_NAME, isRealOutput, stripAnsi, trustAnswerer } from './billion.js';
 import { describeCron, nextCronIso, parseCron } from './cron.js';
 import { COLS, ROWS, composerOf, createScreen, detectDialog } from './screen.js';
+import { createWaiting, working } from './asks.js';
+import { ASK_WAIT_MS, TOOL_NAME, showHidden, workerHookSettings } from './worker-hook.js';
 import { agentEnv } from './env.js';
 import { pretrust } from './claude-trust.js';
 import { guardSettings, mergeSettings } from './guard.js';
@@ -53,9 +57,8 @@ export const STATUS_LABELS = { running: 'Running', 'needs-input': 'Needs input',
 // (writeTo) call the typing off, and nothing is written within SHIP_QUIET_MS of their last key or of Vega's typeTo.
 export const SHIP_POLL_MS = 250, SHIP_IDLE_MS = 1500, SHIP_ENTER_MS = 400, SHIP_CHECK_MS = 2000, SHIP_ENTERS = 3;
 export const SHIP_TYPES = 3, SHIP_GIVEUP_MS = 60_000, SHIP_QUIET_MS = 3000;
-// Claude Code mid-turn, a long tool call included: its "esc to interrupt" is on the footer under the input box
+// Claude Code mid-turn (working, server/asks.js): its "esc to interrupt" is on the footer under the input box
 // (test/fixtures/claude-ship-screens.json), so the last rows are enough
-const working = view => view.slice(-12).some(l => /esc to interrupt/i.test(l));
 // Its last turn: the lines since the last line typed into it (a "❯ " at column 0 above the input box's own), or the
 // whole screen above the box when that has scrolled off
 const lastTurn = view => {
@@ -279,9 +282,10 @@ export const CHANNEL_PLUGINS = ['telegram', 'discord', 'imessage', 'fakechat'].m
 // extra: the Skills page's switches (server/skill-packages.js switchSettings): skillOverrides "off" for the skills
 // turned off, enabledPlugins false for a plugin package turned off. The channel plugins stay off whatever it says.
 // guard: { configDir, home } for the money ban (server/guard.js): deny rules and the PreToolUse guard hook that keep
-// workers out of the money store, ~/.finnamon and Star Quest's secrets. Always on: no switch turns it off.
-export const workerSettings = (extra = {}, guard = {}) => mergeSettings({ ...extra, enabledPlugins: { ...extra.enabledPlugins, ...Object.fromEntries(CHANNEL_PLUGINS.map(id => [id, false])) } },
-  guardSettings({ ...guard, scope: 'worker' }));
+// workers out of the money store,~/.finnamon and Star Quest's secrets. Always on: no switch turns it off.
+// hookConfig: this worker's hook config file, for its Notification, PermissionRequest and Stop hooks (server/worker-hook.js).
+export const workerSettings = (extra = {}, guard = {}, hookConfig = null) => mergeSettings(mergeSettings({ ...extra, enabledPlugins: { ...extra.enabledPlugins, ...Object.fromEntries(CHANNEL_PLUGINS.map(id => [id, false])) } },
+  guardSettings({ ...guard, scope: 'worker' })), hookConfig ? workerHookSettings({ config: hookConfig }) : {});
 
 // The command a worker runs: Claude Code with no permission prompts (nobody is there to answer
 // them; the charter and the money ban's deny rules and guard hook bound it), Star Quest's worker tools and only
@@ -314,6 +318,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
   const cards = () => data.cards;
   const giveUpMs = workerOpts.shipGiveUpMs ?? SHIP_GIVEUP_MS, quietMs = workerOpts.shipQuietMs ?? SHIP_QUIET_MS; // shorter in the tests
   const fixIdleMs = workerOpts.fixIdleMs ?? FIX_IDLE_MS;
+  const askWaitMs = workerOpts.askWaitMs ?? ASK_WAIT_MS; // how long a permission ask waits for the card's Allow or Deny
   const modeOf = reviewOf ?? (repo => reviewMode(repo, { gh })); // 'pr' | 'local' (tests pass their own)
   const isLocal = c => c.requiresPr && c.review === 'local';
 
@@ -474,6 +479,70 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     }
     return null;
   };
+  // The quest id whose worker's hook token this is (server/worker-hook.js), or null. Only ever its own card: a hook
+  // token is never a tool token (workerOf), and no hook can answer an ask.
+  const hookOf = token => {
+    const t = Buffer.from(String(token || ''));
+    for (const [id, w] of workers) {
+      const want = Buffer.from(w.hookToken);
+      if (!w.exited && t.length === want.length && timingSafeEqual(t, want)) return id;
+    }
+    return null;
+  };
+
+  // --- A worker's hooks (server/worker-hook.js, through POST /worker-hook): a question it waits on, a permission ask
+  // for the card's Allow or Deny, and its turn ending.
+  const ALLOW = { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } };
+  const DENY = { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'deny', message: 'The user denied this on its quest card in Star Quest. Do not try it another way: carry on without it, or say in your summary what you needed and why.' } } };
+  const live = id => { const w = workers.get(id), c = find(id); return w && !w.exited && c?.state === 'in-progress' ? w : null; };
+  function notify(id, p) {
+    const w = live(id);
+    if (w && w.waiting.notify(p)) refresh(id);
+  }
+  // Its turn is over (Stop, its own, not a subagent's): whatever it waited on is answered
+  function settle(id) {
+    const w = live(id);
+    if (!w) return;
+    endAsk(id, w, w.ask, null);
+    if (w.waiting.clear()) refresh(id);
+  }
+  // A PermissionRequest: on the card with Allow and Deny until one is pressed (answerDialog), and resolves to that
+  // decision; or to null (no decision: Claude Code's own prompt stays on its screen, and the card shows that) once
+  // askWaitMs pass, the hook gives up (signal), the screen shows it answered in the terminal, the turn ends or the
+  // worker exits. Never allow without the user's press.
+  function askPermission(id, p, signal) {
+    const w = live(id), tool = String(p?.tool ?? '');
+    if (!w || !TOOL_NAME.test(tool) || signal?.aborted) return Promise.resolve(null);
+    endAsk(id, w, w.ask, null); // Claude Code asks one thing at a time: a new ask means the last is over
+    const input = showHidden(String(p.input ?? '').slice(0, 400));
+    return new Promise(resolve => {
+      const ask = { id: randomBytes(6).toString('hex'), tool, input, cut: !!p.cut, since: now(), sawDialog: false, resolve };
+      ask.timer = setTimeout(() => endAsk(id, w, ask, null), askWaitMs);
+      ask.timer.unref?.();
+      signal?.addEventListener('abort', () => endAsk(id, w, ask, null), { once: true });
+      w.ask = ask;
+      refresh(id);
+    });
+  }
+  // again: false from refresh itself, which goes on to show what is left
+  function endAsk(id, w, ask, decision, again = true) {
+    if (!ask || w.ask !== ask) return;
+    clearTimeout(ask.timer);
+    w.ask = null;
+    ask.resolve(decision);
+    if (again && !w.exited && workers.get(id) === w) refresh(id);
+  }
+  // The one question its card shows (the hook's ask, else the screen's dialog, else the notice): { id, kind, question,
+  // options: [{ label }], footer, tool?, input?, cut? } or null. The same ask seen by hook and screen shows once, as the hook's.
+  function shownOf(w) {
+    if (w.ask) {
+      const a = w.ask;
+      return { id: `ask:${a.id}`, kind: 'permission', question: a.input ? `${a.tool}: ${a.input}` : a.tool, tool: a.tool, input: a.input, cut: a.cut, options: [{ label: 'Allow' }, { label: 'Deny' }], footer: '' };
+    }
+    if (w.dialog) return { ...w.dialog, kind: 'screen' };
+    const n = w.waiting.dialog;
+    return n && { ...n, options: [] };
+  }
 
   function setStep(card, text) {
     if (typeof text !== 'string') return { error: 'text must be a string.' };
@@ -668,12 +737,18 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     const mcpConfig = join(mcpDir, `worker-${card.id}-${token.slice(0, 8)}.json`); // per worker: a late exit never removes a successor's
     writeFileSync(mcpConfig, JSON.stringify({ mcpServers: { [MCP_SERVER_NAME]: { type: 'http', url: mcpUrl(), headers: { Authorization: `Bearer ${token}` } } } }), { mode: 0o600 });
     chmodSync(mcpConfig, 0o600);
-    const { file: cmd, args } = (workerOpts.command || claudeWorker)({ prompt: resume ? RESUME_PROMPT : workerPrompt(card, name, skillBook()), model: card.model, mcpConfig, card, sessionId: card.sessionId, resume, settings: workerSettings(spawnExtra(), { configDir }) });
+    // Its hooks' token is a second one, its own (server/worker-hook.js): it can only report on this card, never call a
+    // tool or answer anything. In a 0600 file in the mcp folder, which server/guard.js keeps every worker's tools out of.
+    const hookToken = randomUUID(), hookConfig = join(mcpDir, `worker-hook-${card.id}-${hookToken.slice(0, 8)}.json`);
+    writeFileSync(hookConfig, JSON.stringify({ url: String(mcpUrl()).replace(/\/mcp$/, '/worker-hook'), token: hookToken }), { mode: 0o600 });
+    chmodSync(hookConfig, 0o600);
+    const forget = () => { rmSync(mcpConfig, { force: true }); rmSync(hookConfig, { force: true }); };
+    const { file: cmd, args } = (workerOpts.command || claudeWorker)({ prompt: resume ? RESUME_PROMPT : workerPrompt(card, name, skillBook()), model: card.model, mcpConfig, card, sessionId: card.sessionId, resume, settings: workerSettings(spawnExtra(), { configDir }, hookConfig) });
     const env = agentEnv({ STAR_QUEST_WORKER: name });
     trustFolder(cwd, cmd);
     let pty;
-    try { pty = spawn(cmd, args, { name: 'xterm-256color', cols: COLS, rows: ROWS, cwd, env }); } catch (err) { rmSync(mcpConfig, { force: true }); throw err; }
-    const w = { name, token, pty, mcpConfig, exited: false, keyAt: 0, lastOutputAt: now(), changedAt: now(), view: '', dialog: null, told: null, resumed: resume, typing: false, pressing: false, checkTimer: null };
+    try { pty = spawn(cmd, args, { name: 'xterm-256color', cols: COLS, rows: ROWS, cwd, env }); } catch (err) { forget(); throw err; }
+    const w = { name, token, hookToken, pty, mcpConfig, forget, exited: false, keyAt: 0, lastOutputAt: now(), changedAt: now(), view: '', dialog: null, ask: null, waiting: createWaiting({ who: name, now }), shown: null, told: null, resumed: resume, typing: false, pressing: false, checkTimer: null };
     const trust = trustAnswerer(pty); // the fallback when the pre-trust didn't take (no ~/.claude.json yet, a race with Claude Code)
     const screen = createScreen(), old = screens.get(card.id); // Party's terminal and read_agent_screen read it; the user's keys go to the pty (writeTo), not through it
     screens.set(card.id, screen);
@@ -692,7 +767,8 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     pty.onExit(async () => {
       w.exited = true;
       clearTimeout(w.checkTimer); clearInterval(w.ship?.timer);
-      rmSync(mcpConfig, { force: true });
+      endAsk(card.id, w, w.ask, null);
+      forget();
       const c = find(card.id);
       if (workers.get(card.id) !== w) return;
       workers.delete(card.id);
@@ -828,7 +904,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     const w = workers.get(c.id);
     if (c.gone) return 'gone';
     if (!w || w.exited) return 'running'; // starting (git at work, or a resume to come), or exiting
-    if (w.dialog) return 'needs-input';
+    if (w.shown) return 'needs-input';
     if (w.shipStuck || now() - w.changedAt >= STATUS_STALLED_MS) return 'stalled';
     return 'running';
   }
@@ -841,19 +917,24 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     if (!view) return;
     const text = view.join('\n');
     if (text !== w.view) { w.view = text; w.changedAt = now(); }
-    const before = w.dialog?.id ?? null, status0 = w.status;
+    const before = w.shown?.id ?? null, status0 = w.status;
     w.dialog = c.state === 'in-progress' ? detectDialog(view) : null;
+    // A permission ask whose prompt the screen showed and no longer does was answered in the terminal: the hook's ask goes
+    if (w.ask) { if (w.dialog) w.ask.sawDialog = true; else if (w.ask.sawDialog) endAsk(id, w, w.ask, null, false); }
+    w.waiting.look(view, w.dialog || w.ask);
+    w.shown = c.state === 'in-progress' ? shownOf(w) : null;
     if (w.shipStuck && !w.ship && working(view)) delete w.shipStuck; // past it another way (told to use gh pr create): a turn again
     // A turn that ended in a Skill(ship) call of its own, or with Claude Code suggesting "/ship" in the box: the worker
     // tried to run /ship itself, and it can't (the skill refuses; the suggestion is dim text that Enter never sends)
-    if (c.state === 'in-progress' && c.requiresPr && !isLocal(c) && !w.ship && !w.shipStuck && !w.dialog && (w.shipGhosts || 0) < SHIP_GHOST_MAX && !working(view)) {
+    if (c.state === 'in-progress' && c.requiresPr && !isLocal(c) && !w.ship && !w.shipStuck && !w.shown && (w.shipGhosts || 0) < SHIP_GHOST_MAX && !working(view)) {
       const box = composerOf(screen.rows(40));
       if (box && !box.typed && shipAsked(view, box.ghost)) { w.shipGhosts = (w.shipGhosts || 0) + 1; shipTo(id, 'tried'); }
     }
     w.status = statusOf(c);
     if (w.status !== w.told && (w.status === 'needs-input' || w.status === 'stalled')) {
       if (w.status === 'needs-input') {
-        tell(`${w.name} on "${c.title}" (quest ${c.id}) is stopped on a Claude Code question and can't go on until it's answered: ${quoteDialog(w.dialog)}. The user answers it on the quest's card on the Quests page, or in its terminal on Party.`, [], stoppedReason(w.name));
+        const where = w.shown.kind === 'notice' ? 'in its terminal (Open terminal on the quest\'s card, or Party)' : 'on the quest\'s card on the Quests page, or in its terminal on Party';
+        tell(`${w.name} on "${c.title}" (quest ${c.id}) is stopped on a Claude Code ${w.shown.kind === 'permission' ? 'permission ask' : 'question'} and can't go on until it's answered: ${quoteDialog(w.shown)}. The user answers it ${where}.`, [], stoppedReason(w.name));
       } else if (w.shipStuck) {
         tell(`${w.name} on "${c.title}" (quest ${c.id}) has stalled at /ship: ${w.shipStuck} read_agent_screen ${w.name} shows where it stopped. Telling it to open the pull request with gh pr create and call finish_job gets it past this.`, [], stoppedReason(w.name));
       } else {
@@ -861,13 +942,22 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
       }
     }
     if (w.status === 'running') w.told = null; else if (w.status !== w.told) w.told = w.status;
-    if (publishNow && ((w.dialog?.id ?? null) !== before || w.status !== status0)) publish();
+    if (publishNow && ((w.shown?.id ?? null) !== before || w.status !== status0)) publish();
   }
   // The keys that pick an option of the dialog a worker is stopped on, a key at a time (as Vega's answerDialog).
-  // Refused when that dialog has left its screen, so a stale button can't answer the next.
+  // Refused when that dialog has left its screen, so a stale button can't answer the next. A permission ask (ask:...)
+  // is answered through its hook: option 0 allows, 1 denies, for that ask only.
   function answerDialog(id, dialogId, index) {
     const w = workers.get(id), c = find(id);
     if (!c || !w || w.exited) return { error: 'That worker is not running.' };
+    if (String(dialogId).startsWith('ask:')) {
+      if (!w.ask || dialogId !== `ask:${w.ask.id}`) return { error: 'That question has already gone from its screen.' };
+      if (index !== 0 && index !== 1) return { error: 'That is not one of its options.' };
+      console.log(`${w.name}: the user ${index === 0 ? 'allowed' : 'denied'} ${w.ask.tool} on its card.`);
+      endAsk(id, w, w.ask, index === 0 ? ALLOW : DENY);
+      return { ok: true };
+    }
+    if (String(dialogId).startsWith('notice:') && w.shown?.id === dialogId) return { error: 'That question has no buttons here: answer it in its terminal.' };
     refresh(id, false);
     if (!w.dialog || w.dialog.id !== dialogId) return { error: 'That question has already gone from its screen.' };
     const option = w.dialog.options[index];
@@ -932,7 +1022,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
       }
       const view = screen.viewport() ?? [], text = view.join('\n'), t = Date.now();
       if (text !== st.view) { st.view = text; st.stillSince = t; }
-      const dialog = detectDialog(view), busy = working(view), box = dialog ? null : composerOf(screen.rows(40));
+      const dialog = detectDialog(view) || w.ask || w.waiting.current, busy = working(view), box = dialog ? null : composerOf(screen.rows(40));
       // Its own clock runs only while the worker is idle: a long turn after ask_for_ship, or a dialog (answered on the card), is no stall
       if (dialog || busy) st.deadline = t + giveUpMs;
       else if (t >= st.deadline) {
@@ -981,7 +1071,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     // Only once /ship has been sent (c.shipped: kept on the card, so a resumed worker counts): a worker that pushed as
     // it worked and stopped mid-quest has no review and no PR, and the words would mislead it
     if (!c || !w || w.exited || w.fixNudged || !screen || c.state !== 'in-progress' || !c.requiresPr || isLocal(c) || !c.worktree || !c.shipped) return false;
-    if (w.ship || w.shipStuck || w.typing || w.dialog || Date.now() - w.keyAt < quietMs || now() - w.changedAt < fixIdleMs) return false;
+    if (w.ship || w.shipStuck || w.typing || w.shown || Date.now() - w.keyAt < quietMs || now() - w.changedAt < fixIdleMs) return false;
     const view = screen.viewport() ?? [];
     if (working(view) || detectDialog(view)) return false;
     const box = composerOf(screen.rows(40));
@@ -1061,7 +1151,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     const card = c => ({
       id: c.id, title: c.title, detail: short(c.detail), repo: basename(c.repo), state: c.state, postedAt: c.postedAt,
       runAt: c.runAt ?? null, worker: c.worker ?? null, model: c.model ?? null, branch: c.branch ?? null, live: workers.has(c.id), startedAt: c.startedAt ?? null, step: c.step ?? null, steps: c.steps ?? 0,
-      gone: !!c.gone, status: statusOf(c), dialog: (d => d && c.state === 'in-progress' ? { id: d.id, question: d.question, options: d.options.map(o => o.label), footer: d.footer } : null)(workers.get(c.id)?.dialog), reviewAt: c.reviewAt ?? null, review: c.requiresPr ? c.review ?? null : null, prUrl: c.prUrl ?? null, prNumber: c.prNumber ?? null, checks: c.checks ?? null,
+      gone: !!c.gone, status: statusOf(c), dialog: (d => d && c.state === 'in-progress' ? { id: d.id, kind: d.kind, question: d.question, options: d.options.map(o => o.label), footer: d.footer, ...(d.kind === 'permission' ? { tool: d.tool, input: d.input, cut: d.cut } : {}) } : null)(workers.get(c.id)?.shown), reviewAt: c.reviewAt ?? null, review: c.requiresPr ? c.review ?? null : null, prUrl: c.prUrl ?? null, prNumber: c.prNumber ?? null, checks: c.checks ?? null,
       summary: short(c.summary), lastError: c.lastError ?? null, scheduleId: c.scheduleId ?? null, skills: c.skills ?? [], doneAt: c.doneAt ?? null, reason: c.reason ?? null,
     });
     const finished = data.cards.filter(c => c.state === 'done').sort((a, b) => String(b.doneAt).localeCompare(String(a.doneAt)));
@@ -1085,8 +1175,10 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     // The user's keys from Party's terminal, to a live worker only
     writeTo,
     findRepo, post, list, read: find, close, finish, merge, localDiff, setStep, workerOf, statusOf, answerDialog, typeTo, shipTo, resume,
+    // A worker's hooks (POST /worker-hook): hookOf(token) -> its quest id; notify, askPermission, settle on that id
+    hookOf, notify, askPermission, settle,
     // The live workers, for server/agent-watch.js: { key, name, screen, quietMs, dialog, type }
-    agents: () => [...workers].filter(([, w]) => !w.exited).map(([id, w]) => ({ key: id, name: w.name, screen: screens.get(id), quietMs: now() - w.lastOutputAt, dialog: !!w.dialog, type: text => typeTo(id, text) })),
+    agents: () => [...workers].filter(([, w]) => !w.exited).map(([id, w]) => ({ key: id, name: w.name, screen: screens.get(id), quietMs: now() - w.lastOutputAt, dialog: !!(w.dialog || w.ask || w.waiting.current), type: text => typeTo(id, text) })),
     // Vega's wake pace (server/wake.js): a worker is running (not stopped, not quiet for STALLED_MS,
     // not idle in Review), or a quest reached Review or finished CI since `since` (ms)
     busy(since) {
@@ -1101,7 +1193,10 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     pollPrs,
     get workers() { return workers; },
     stop() {
-      for (const w of workers.values()) { w.exited = true; clearTimeout(w.checkTimer); clearInterval(w.ship?.timer); rmSync(w.mcpConfig, { force: true }); try { w.pty.kill(); } catch {} }
+      for (const w of workers.values()) {
+        if (w.ask) { clearTimeout(w.ask.timer); w.ask.resolve(null); w.ask = null; }
+        w.exited = true; clearTimeout(w.checkTimer); clearInterval(w.ship?.timer); w.forget(); try { w.pty.kill(); } catch {}
+      }
       workers.clear();
       screens.forEach(s => s.dispose());
       screens.clear();

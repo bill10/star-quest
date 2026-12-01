@@ -80,14 +80,28 @@ function todoCard(c) {
   const when = c.runAt ? `<span class="when">starts ${esc(at(c.runAt))}</span>` : `<span class="when">posted ${esc(day(c.postedAt))}</span>`;
   return `<li id="q-${esc(c.id)}">${top(c, when)}${c.lastError ? by('x', `Couldn't start: ${esc(first(c.lastError, 140))}`) : ''}${brief(c)}</li>`;
 }
-// The worker's status from its screen (server/quests.js statusOf): running, needs input (its dialog's question,
-// with a button per option that presses the keys picking it, as Home's), stalled, gone
+// The worker's status from its screen and hooks (server/quests.js statusOf): running, needs input (question()), stalled, gone
 const STATUS = { running: 'Running', 'needs-input': 'Needs input', stalled: 'Stalled', gone: 'Gone' };
+// The question a worker is stopped on, by kind (server/quests.js shownOf): a permission ask from its hook (the tool, what
+// it would touch, Allow and Deny of equal weight: neither is the default); a question only its Notification hook saw (no
+// buttons: Open terminal, under it, is where it is answered); or Claude Code's dialog read off its screen, an option each
+const opts = (c, labels) => `<ol class="wopts">${labels.map((o, i) => `<li><button class="btn wopt" type="button" data-option="${i}"><kbd>${i + 1}</kbd>${esc(o)}</button></li>`).join('')}</ol>`;
+function question(c) {
+  const d = c.dialog, ask = body => `<div class="wask${d.kind === 'permission' ? ' wperm' : ''}" data-id="${esc(c.id)}" data-dialog="${esc(d.id)}">${body}</div>`;
+  if (d.kind === 'permission') {
+    return by('lock', `<b>${esc(c.worker)}</b> asks permission to use <b>${esc(d.tool)}</b>${d.input ? ' on' : ''}:`)
+      + ask(`${d.input ? `<p class="wq"><code>${esc(d.input)}</code></p>` : ''}${d.cut ? '<p class="wnote">Cut short here. Open its terminal to read all of it before you allow it.</p>' : ''}${opts(c, d.options)}`);
+  }
+  if (d.kind === 'notice') {
+    return by('alert', `<b>${esc(c.worker)}</b> is waiting on a Claude Code question:`)
+      + ask(`${d.question ? `<p class="wq">${esc(d.question)}</p>` : ''}<p class="wnote">It has no buttons here: answer it in its terminal.</p>`);
+  }
+  return by('alert', `<b>${esc(c.worker)}</b> is stuck on a Claude Code question:`) + ask(`${d.question ? `<p class="wq">${esc(d.question)}</p>` : ''}${opts(c, d.options)}`);
+}
 function doingCard(c) {
   const step = c.step ? `step ${c.steps}: <em>${esc(c.step)}</em>` : '<em>getting started</em>';
   const line = c.gone ? by('x', `<b>${esc(c.worker)}</b> stopped before finishing. Vega decides what's next.`)
-    : c.status === 'needs-input' && c.dialog ? by('alert', `<b>${esc(c.worker)}</b> is stuck on a Claude Code question:`)
-      + `<div class="wask" data-id="${esc(c.id)}" data-dialog="${esc(c.dialog.id)}">${c.dialog.question ? `<p class="wq">${esc(c.dialog.question)}</p>` : ''}<ol class="wopts">${c.dialog.options.map((o, i) => `<li><button class="btn wopt" type="button" data-option="${i}"><kbd>${i + 1}</kbd>${esc(o)}</button></li>`).join('')}</ol></div>`
+    : c.status === 'needs-input' && c.dialog ? question(c)
     : c.status === 'stalled' ? by('alert', `<b>${esc(c.worker)}</b> has stalled: nothing new on its screen and no step for ten minutes. Last ${step}`)
     : by('nib', `<b>${esc(c.worker)}</b>, ${step}`);
   // A live worker's terminal opens from the card, as Agent 007's live job card does: its status is a button to it (off

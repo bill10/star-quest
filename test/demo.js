@@ -28,7 +28,7 @@ export const fakeBillion = ({ mcpConfig, settings, restarted }) => ({ file: proc
 const FAKE_PROMPT = fileURLToPath(new URL('./fake-prompt.js', import.meta.url));
 export const fakePrompt = () => ({ file: process.execPath, args: [FAKE_PROMPT] });
 const FAKE_WORKER = fileURLToPath(new URL('./fake-worker.js', import.meta.url));
-export const fakeWorker = ({ mcpConfig, prompt, sessionId, resume }) => ({ file: process.execPath, args: [FAKE_WORKER, '--mcp-config', mcpConfig, ...(sessionId ? [resume ? '--resume' : '--session-id', sessionId] : []), prompt] });
+export const fakeWorker = ({ mcpConfig, prompt, sessionId, resume, settings }) => ({ file: process.execPath, args: [FAKE_WORKER, '--mcp-config', mcpConfig, ...(settings ? ['--settings', JSON.stringify(settings)] : []), ...(sessionId ? [resume ? '--resume' : '--session-id', sessionId] : []), prompt] });
 // For startServer in the tests: a home with no skills, so no test reads the user's ~/.claude
 export const NO_SKILLS = { home: '/nonexistent/star-quest-test-home', claudeDir: '/nonexistent/star-quest-test-home/.claude' };
 

@@ -15,6 +15,7 @@ import { agentEnv, onPath, thirdPartyAuth } from './env.js';
 import { pretrust } from './claude-trust.js';
 import { guardSettings, mergeSettings } from './guard.js';
 import { vegaHookSettings } from './vega-hook.js';
+import { createWaiting } from './asks.js';
 import { financeInstalled } from './money/import.js';
 import { syncFinanceSkill } from './money/skill.js';
 import { REASON_RESTART, REASON_SETUP } from './reasons.js';
@@ -54,11 +55,12 @@ export const AUTO_COMPACT_WINDOW = 'auto';
 
 export const HOOK_CONFIG = 'billion-hook.json', HOOK_SPOOL = 'hook-spool';
 
-// Claude Code's own word on its turns: hooks on UserPromptSubmit, PreToolUse, PostToolUse and Stop that hand each
+// Claude Code's own word on its turns: hooks on UserPromptSubmit, PreToolUse, PostToolUse, Stop and Notification that hand each
 // payload to the server (server/vega-hook.js: POST /billion-hook with the hooks' own token, read from config, a 0600
 // file in the mcp folder; spooled when the server is down). Loaded with --settings, so nothing is written into
 // Vega's folder and no project trust dialog comes of it. UserPromptSubmit and Stop open and close the turn
-// (HOOK_EVENTS); server/turns.js reads all four for Home's status and reply.
+// (HOOK_EVENTS); server/turns.js reads all four for Home's status and reply. A Notification hook says when it waits on a
+// question (server/asks.js), for the dialogs the screen's patterns miss.
 export function hookSettings({ config, spool, node }) {
   return { autoCompactWindow: AUTO_COMPACT_WINDOW, ...vegaHookSettings({ config, spool, node }) };
 }
@@ -271,8 +273,10 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
   // turnAt: when the last one opened. idleSince: since when the screen hasn't said "esc to interrupt".
   let inTurn = false, turnAt = startedAt, idleSince = 0, turnReason = ''; // turnReason: why the server started the turn (server/reasons.js), '' when the user did
   const openTurn = () => { inTurn = true; turnAt = Date.now(); idleSince = 0; };
-  // A Claude Code dialog on its screen (detectDialog): nothing is typed in while one shows, in a turn or out
-  let dialog = null, dialogSince = 0, goneTimer = null, pressing = false;
+  // A Claude Code dialog on its screen (detectDialog): nothing is typed in while one shows, in a turn or out. Nor
+  // while its Notification hook says it waits on a question the screen didn't read (server/asks.js)
+  let dialog = null, dialogSince = 0, goneTimer = null, pressing = false, waiting = createWaiting({ who: 'Vega' });
+  const stuck = () => !!(dialog || waiting.current);
 
   function launch() {
     clearTimeout(restartTimer); restartTimer = null;
@@ -329,7 +333,7 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
     startedAt = lastOutputAt = turnAt = Date.now();
     turnReason = created && !restarted ? REASON_SETUP : REASON_RESTART; // the start prompt
     seenOutput = false; typing = null; idleSince = 0; inTurn = hooks; lastWorking = true;
-    dialog = null; dialogSince = 0; pressing = false; clearTimeout(goneTimer); goneTimer = null;
+    dialog = null; dialogSince = 0; pressing = false; clearTimeout(goneTimer); goneTimer = null; waiting.clear();
     let p;
     try {
       trustFolder(dir, cmd.file);
@@ -347,7 +351,8 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
     const s = screen = createScreen(); // Party's terminal reads it; the emulator's own replies never reach the pty
     s.onChange(gone => {
       if (gone || screen !== s) return;
-      const d = detectDialog(s.viewport());
+      const view = s.viewport(), d = detectDialog(view);
+      if (waiting.look(view, d ?? dialog)) { flush(); onChange(); }
       if (d) {
         clearTimeout(goneTimer); goneTimer = null;
         const fresh = d.id !== dialog?.id;
@@ -358,6 +363,7 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
           goneTimer = null;
           if (screen !== s || detectDialog(s.viewport() || [])) return;
           dialog = null; dialogSince = 0;
+          waiting.look(s.viewport() || [], null);
           flush();
           onChange();
         }, DIALOG_GONE_MS);
@@ -380,7 +386,7 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
       // A turn cut off mid-paste never reached it: back to the front of the queue, for the next run
       if (typing) { if (!typing.nudge) queue.unshift(typing); typing = null; }
       held = '';
-      clearTimeout(goneTimer); goneTimer = null; dialog = null;
+      clearTimeout(goneTimer); goneTimer = null; dialog = null; waiting.clear();
       s.dispose(); // an open terminal is told it closed
       forget();
       if (!stopped) {
@@ -439,14 +445,30 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
       return true;
     },
     get queued() { return queue.length; }, // waiting to be typed in
-    // The dialog Vega's Claude Code is stopped on: { id, question, options: [label], footer, since } or null
+    // The dialog Vega's Claude Code is stopped on: { id, question, options: [label], footer, since } or null. The
+    // screen's, with its options; else the one its Notification hook told of, with none (kind 'notice': answered in
+    // its terminal)
     get dialog() {
-      return dialog && !exited ? { id: dialog.id, question: dialog.question, options: dialog.options.map(o => o.label), footer: dialog.footer, since: dialogSince } : null;
+      if (exited) return null;
+      if (dialog) return { id: dialog.id, question: dialog.question, options: dialog.options.map(o => o.label), footer: dialog.footer, since: dialogSince };
+      return waiting.dialog;
+    },
+    // Its Notification hook's payload (server/asks.js): a question it waits on, or that it is idle again
+    notify(p) {
+      if (exited || !waiting.notify(p)) return;
+      flush();
+      onChange();
+    },
+    // A turn event of its own (PostToolUse, UserPromptSubmit, Stop): whatever it waited on is answered
+    settle() {
+      if (!waiting.clear()) return;
+      setImmediate(() => { flush(); onChange(); });
     },
     // Home's answer to it: option index of the dialog id it was shown. The keys that pick it (arrows, then
     // Enter), a key at a time. Refused when that dialog has left the screen, so a stale button can't answer the next.
     answerDialog(id, index) {
       if (exited) return { error: 'Vega is not running.' };
+      if (!dialog && waiting.current && id === waiting.dialog.id) return { error: 'That question has no buttons here: answer it in my terminal.' };
       if (!dialog || dialog.id !== id) return { error: 'That question has already gone from my screen.' };
       const option = dialog.options[index];
       if (!Number.isInteger(index) || !option) return { error: 'That is not one of its options.' };
@@ -481,7 +503,7 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
     // Typed now, in a turn or not (a turn an API error ended stays open until its stale-turn close): the
     // "continue" of server/agent-watch.js. Not over a dialog, a paste in progress or the user's own typing.
     nudge(text) {
-      if (exited || dialog || typing || billion.typedAgo() < typingHoldMs) return false;
+      if (exited || stuck() || typing || billion.typedAgo() < typingHoldMs) return false;
       typeIn({ text: String(text).replace(/[\x00-\x08\x0b-\x1f\x7f]/g, ''), nudge: true });
       return true;
     },
@@ -506,7 +528,7 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
 
   // Bracketed paste, a line at a time, then Enter: as Agent 007 types into a TUI.
   function flush() {
-    if (exited || !queue.length || billion.working || dialog || billion.typedAgo() < typingHoldMs) return;
+    if (exited || !queue.length || billion.working || stuck() || billion.typedAgo() < typingHoldMs) return;
     const entry = queue.shift();
     entry.onDeliver?.();
     typeIn(entry);
@@ -535,7 +557,7 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
   // A turn no Stop will close: Esc'd ("Interrupted"), or ended by an error. Claude Code shows
   // "esc to interrupt" all through a turn, a long quiet tool call included.
   function closeStaleTurn() {
-    if (dialog) { idleSince = 0; return; } // stopped on a question, not finished: its Stop comes once it is answered
+    if (stuck()) { idleSince = 0; return; } // stopped on a question, not finished: its Stop comes once it is answered
     if (!hooks || !inTurn || typing || !seenOutput || exited) return;
     const now = Date.now(), tail = (screen.lines(12) || []).join('\n');
     if (/esc to interrupt/i.test(tail)) { idleSince = 0; return; }
