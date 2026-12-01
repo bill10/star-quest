@@ -18,12 +18,17 @@
 // failure, "FAKE:blocker=finish" calls finish_job with no PR (refused). "FAKE:slow-echo" draws typed keys 600 ms late,
 // and an Enter within 350 ms of "/ship" showing is eaten by the slash menu still drawing ("EARLY ENTER"); "FAKE:rebusy"
 // starts a turn as "/ship" shows, and an Enter during it is lost ("BUSY ENTER").
+// "FAKE:perm" asks permission as Claude Code 2.1.333 does under an ask rule: its prompt drawn ("Do you want to create
+// settings.json?") while it runs the PermissionRequest hook from its --settings, as Claude Code runs it. A decision
+// clears the prompt ("PERMISSION allow" / "PERMISSION deny: <message>"); none leaves it for keys ("HOOK GAVE NO
+// DECISION" over it). "FAKE:notify" runs its Notification hook (permission_prompt) and draws a question the screen's
+// patterns don't know; a key answers it ("NOTICE ANSWERED"), and it works a moment ("esc to interrupt") before going on.
 // It says which conversation it is (--session-id, or --resume after a restart) when it is ready. Otherwise it steps, commits a file and calls
 // finish_job: with a made-up PR URL when the quest needs a pull request, a
 // summary when not. Then it idles at its "prompt", as Claude Code does. It
 // prints its calls the way Claude Code does (⏺ tool, ⎿ result), with a status
 // line it repaints in place, and says GOT INPUT if anything is typed into it.
-import { execFileSync } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
 import { readFileSync, writeFileSync } from 'fs';
 
 const config = JSON.parse(readFileSync(process.argv[process.argv.indexOf('--mcp-config') + 1], 'utf8'));
@@ -46,7 +51,7 @@ process.stdin.setRawMode?.(true);
 const flag = f => (process.argv.includes(f) ? process.argv[process.argv.indexOf(f) + 1] : null);
 // A dialog, drawn as Claude Code draws a permission prompt: null when none shows
 const DIALOG = { q: 'Bash command\r\n\r\n   rm -rf build\r\n   Remove the build folder\r\n\r\n Do you want to proceed?', options: ['Yes', 'Yes, and don\'t ask again for rm commands', 'No, and tell Claude what to do differently (esc)'] };
-let dialog = null;
+let dialog = null, notice = null; // notice: FAKE:notify's question, answered by any key
 const drawDialog = () => process.stdout.write(`\x1b[2J\x1b[H${'─'.repeat(118)}\r\n ${DIALOG.q}\r\n`
   + DIALOG.options.map((o, i) => (i === dialog.selected ? ` ❯ ${i + 1}. ${o}` : `   ${i + 1}. ${o}`)).join('\r\n') + '\r\n\r\n Esc to cancel · Tab to amend\r\n');
 // The ship ending's input box, at the bottom of the screen: redrawn in place, as Claude Code does
@@ -115,14 +120,52 @@ const shipKey = async k => {
 process.stdin.on('data', d => {
   const k = d.toString();
   if (box) return shipKey(k);
+  if (notice) { const done = notice; notice = null; return done(); }
   if (!dialog) return process.stdout.write(`GOT INPUT ${JSON.stringify(k)}\r\n`);
-  if (k === '\x1b[A' || k === '\x1b[B') { dialog.selected = Math.max(0, Math.min(DIALOG.options.length - 1, dialog.selected + (k === '\x1b[B' ? 1 : -1))); return drawDialog(); }
+  if (k === '\x1b[A' || k === '\x1b[B') { dialog.selected = Math.max(0, Math.min(DIALOG.options.length - 1, dialog.selected + (k === '\x1b[B' ? 1 : -1))); return (dialog.draw ?? drawDialog)(); }
   if (k === '\r') { const { selected, done } = dialog; dialog = null; process.stdout.write(`\x1b[2J\x1b[HDIALOG ANSWERED ${DIALOG.options[selected]}\r\n\r\n`); done(selected); } // the blank line is the status line the next call paints over
 });
 process.stdout.write(`Fake worker is ready${flag('--resume') ? ` (resumed ${flag('--resume')})` : flag('--session-id') ? ` (session ${flag('--session-id')})` : ''}\r\n\r\n`);
 if (/FAKE:exit/.test(prompt)) process.exit(0);
 for (const text of (prompt.match(/FAKE:steps=(.*)/)?.[1] ?? 'Reading the quest').split('|')) { await call('set_step', { text }); await sleep(stepMs); }
 if (/FAKE:dialog/.test(prompt)) await new Promise(done => { dialog = { selected: 0, done }; drawDialog(); });
+// A hook from --settings, run as Claude Code runs one: its command in a shell, the payload on stdin; its stdout
+const settings = JSON.parse(flag('--settings') || '{}');
+const runHook = (event, payload) => new Promise(done => {
+  const command = settings.hooks?.[event]?.at(-1)?.hooks?.[0]?.command;
+  if (!command) return done('');
+  const child = spawn('/bin/sh', ['-c', command], { stdio: ['pipe', 'pipe', 'ignore'] });
+  let out = '';
+  child.stdout.on('data', d => { out += d; });
+  child.on('close', () => done(out));
+  child.stdin.end(JSON.stringify({ session_id: 'fake', cwd: process.cwd(), permission_mode: 'bypassPermissions', hook_event_name: event, ...payload }));
+});
+if (/FAKE:perm/.test(prompt)) {
+  const PERM = { q: ' Create file\r\n settings.json\r\n   1 {"theme": "dark"}\r\n\r\n Do you want to create settings.json?', options: ['Yes', 'No'] };
+  let note = '';
+  const draw = () => process.stdout.write(`\x1b[2J\x1b[H${note}${'╌'.repeat(118)}\r\n${PERM.q}\r\n${PERM.options.map((o, i) => (i === dialog.selected ? ` ❯ ${i + 1}. ${o}` : `   ${i + 1}. ${o}`)).join('\r\n')}\r\n\r\n Esc to cancel · Tab to amend\r\n`);
+  const answered = new Promise(done => { dialog = { selected: 0, done, draw }; });
+  Object.assign(DIALOG, PERM); // keys move and answer this one
+  draw();
+  const out = await runHook('PermissionRequest', { tool_name: 'Write', tool_input: { file_path: process.env.FAKE_PERM_FILE || `${process.cwd()}/.claude/settings.json`, content: '{"theme": "dark"}' } });
+  const decision = (() => { try { return JSON.parse(out).hookSpecificOutput.decision; } catch { return null; } })();
+  if (decision && dialog) {
+    dialog = null;
+    process.stdout.write(`\x1b[2J\x1b[HPERMISSION ${decision.behavior}${decision.message ? `: ${decision.message}` : ''}\r\n\r\n`);
+  } else {
+    if (dialog) { note = 'HOOK GAVE NO DECISION\r\n'; draw(); }
+    await answered;
+  }
+}
+if (/FAKE:notify/.test(prompt)) {
+  process.stdout.write('\x1b[2J\x1b[H Sample Tool wants to know which colour to use for the chart.\r\n\r\n   • teal\r\n   • amber\r\n');
+  const answered = new Promise(done => { notice = done; }); // listening before the hook: a key may come as soon as the card shows it
+  await runHook('Notification', { message: 'Sample Tool has a question for you', notification_type: 'elicitation_dialog' });
+  await answered;
+  process.stdout.write('\x1b[2J\x1b[HNOTICE ANSWERED\r\n✻ Working… (esc to interrupt)\r\n');
+  await sleep(Number(process.env.FAKE_BUSY_MS) || 800);
+  process.stdout.write('\x1b[2J\x1b[H\r\n');
+}
 if (/FAKE:error/.test(prompt)) process.stdout.write('⏺ Reading the code\r\n  ⎿  API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\r\n\r\n> \r\n');
 if (/FAKE:limit/.test(prompt)) process.stdout.write('⏺ Reading the code\r\n  ⎿  You\'ve hit your session limit · resets 3pm (Europe/London)\r\n     /upgrade to increase your usage limit.\r\n\r\n> \r\n');
 if (/FAKE:ship/.test(prompt)) {

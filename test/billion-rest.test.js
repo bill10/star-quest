@@ -63,7 +63,7 @@ test('a Billion quiet for 5 s mid-turn gets nothing typed in until its turn ends
 // Value: protects=the hooks' wiring: Claude Code is given them, only their token reaches /billion-hook, and the settings and the token's file go with Vega; fails_when=--settings is dropped, a hook is missing, the token rides on the command line, the endpoint takes any caller, or a file outlives the process; seam=a do-nothing command (no fake); no_claim=Claude Code reading --settings
 test('the hooks: claude is started with them; /billion-hook wants their own token; the settings go with Billion', async () => {
   const s = hookSettings({ config: '/c/billion-hook.json', spool: '/c/hook-spool' });
-  assert.deepEqual(Object.keys(s.hooks), ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop']);
+  assert.deepEqual(Object.keys(s.hooks), ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'Notification']);
   assert.match(s.hooks.Stop[0].hooks[0].command, /vega-hook\.js' '--config' '\/c\/billion-hook\.json' '--spool' '\/c\/hook-spool'/);
   assert.equal(s.hooks.PreToolUse[0].matcher, '*');
   const cmd = claudeCommand({ dir: '/nonexistent/billion', mcpConfig: '/m.json', settings: '/s.json', created: true });
@@ -84,7 +84,7 @@ test('the hooks: claude is started with them; /billion-hook wants their own toke
     const vs = JSON.parse(readFileSync(settings, 'utf8'));
     assert.ok(vs.permissions.deny.includes(`Read(/${join(dir, 'money')}/**)`));
     assert.ok(!vs.permissions.deny.some(r => r.includes('/mcp')), 'Vega keeps its own config dir\'s files');
-    assert.deepEqual(Object.keys(vs.hooks), ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop']);
+    assert.deepEqual(Object.keys(vs.hooks), ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'Notification']);
     assert.equal(vs.hooks.PreToolUse.length, 2, 'the turn hook and the guard');
     assert.match(vs.hooks.PreToolUse[1].hooks[0].command, /guard\.js' '--scope' 'vega'/);
     await sleep(400);

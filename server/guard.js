@@ -1,7 +1,7 @@
 // The money ban, enforced (docs/designs/money-v2.md "Build order" M0; the first design's S1, money-subapp.md
 // section 5). Workers (the Claude Code sessions Star Quest starts for quests) must never read or write the money
 // store (<config dir>/money, and ~/.star-quest/money whatever STAR_QUEST_DIR says), ~/.finnamon, or the secrets
-// Star Quest already keeps in its config dir: the agents' MCP tokens and Vega's hook token (mcp/), the remote
+// Star Quest already keeps in its config dir: the agents' MCP tokens and their hook tokens, Vega's and each worker's (mcp/), the remote
 // devices' sign-in (remote-token), an update's handed-over per-start token (restart-handoff.json) and config.json
 // (the money webhook token lands there). Vega reaches money only through Star Quest's own tools (M4), so its
 // settings ban the money store and ~/.finnamon too; the other secrets are its own to run with.

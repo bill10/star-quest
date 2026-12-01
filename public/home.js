@@ -1099,6 +1099,7 @@ function stuck(d) {
     lineEl.dataset.id = d.id;
     lineEl.textContent = 'I\'m stuck on a Claude Code question:';
     if (d.question) lineEl.append(Object.assign(document.createElement('p'), { className: 'asked', textContent: d.question }));
+    if (!d.options.length) lineEl.append(' It has no buttons here: answer it in my terminal.');
   }
   if (ticking?.since !== `stuck ${d.since}` || !subEl.querySelector('time')) {
     subEl.innerHTML = 'Waiting <time></time>';
@@ -1110,7 +1111,8 @@ function stuck(d) {
   }
   if (stuckOn !== d.id) {
     stuckOn = d.id;
-    list.hidden = also.hidden = false;
+    also.hidden = false;
+    list.hidden = !d.options.length; // a question only its Notification hook told of (server/asks.js): answered in the terminal
     list.classList.add('dialog');
     list.replaceChildren(...d.options.map((label, i) => {
       const li = document.createElement('li');

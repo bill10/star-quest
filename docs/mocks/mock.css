@@ -1389,6 +1389,10 @@ a.ptag::after { content: ""; position: absolute; inset: -.35rem 0; } /* a finger
 .qs .wask .wopt:hover { border-color: currentColor; }
 .qs .wask .wopt:disabled { opacity: .5; cursor: progress; }
 .qs .wask .wopt kbd { font: 700 .8rem var(--mono); }
+/* a permission ask (its hook's): what it would touch in the card's mono, as code is; Allow and Deny side by side, the same weight */
+.qs .wask .wq code { font: .86rem/1.45 var(--mono); }
+.qs .wask.wperm .wopts { grid-template-columns: 1fr 1fr; }
+.qs .wask .wnote { margin-top: .35rem; color: var(--paper-ink-2); font-size: .88rem; }
 /* live: the files a quest's worker handed over (give_user_file), for review: the clip and a count, then each name as a link in the card's mono, its size after it */
 .qfiles ul { display: grid; margin: .1rem 0 0 1.6rem; }
 @media (pointer: coarse) { .qfiles .qfile { min-height: 2.75rem; } }
