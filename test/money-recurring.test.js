@@ -375,3 +375,80 @@ test('Zelle streams stored the old way keep first_seen_at: no new_recurring for 
     assert.deepEqual(db.prepare("SELECT payload_json FROM alerts WHERE kind='new_recurring'").all(), []);
   } finally { cleanup(); }
 });
+
+// A Zelle bill that moved to another account under a reworded payee: monthly from checking …1111 on about the 16th,
+// then from …2222 a day later each month, the bank writing the payee another way. Made-up payees and amounts.
+const PLUS = (s, n) => iso(new Date(new Date(`${s}T00:00:00Z`).getTime() + n * 864e5));
+function reworded(db, wording, amount = 150, oldName = k => `Zelle Recurring payment to JANE DOE Conf# ab${k}c12`) {
+  db.exec("INSERT INTO accounts (account_id, item_id, name, type, subtype, mask, owner) VALUES ('chk2','item1','Harbor Joint Checking','depository','checking','2222','sam')");
+  // on a day of the month no later than the 28th, so no month clamps it and the run keeps to the interval on any run date
+  const start = new Date(`${days(-16)}T00:00:00Z`), base = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), Math.min(start.getUTCDate(), 28)));
+  const on = k => iso(months(-k, base));
+  for (let k = 8; k >= 3; k--) txn(db, 'chk', on(k), 150, oldName(k));
+  for (let k = 2; k >= 0; k--) txn(db, 'chk2', PLUS(on(k), 1), amount, wording(k));
+  // month 2 (a week and more after the first due date missed on …1111, paid from …2222), month 3, and today
+  return [PLUS(on(2), 9), PLUS(on(2), 20), PLUS(on(1), 9), PLUS(on(1), 20), PLUS(on(0), 9), days(0)];
+}
+function skippedEachMonth(db, asOfs) {
+  const rule = detect.detectors().find(f => f.endsWith('/recurring_changed.sql'));
+  for (const d of asOfs) {
+    recurring.refresh(db, `${d} 12:00:00`);
+    detect.runOne(db, rule, `${d} 12:00:00`);
+  }
+  return db.prepare("SELECT key, payload_json FROM alerts WHERE kind='anomaly:recurring_changed' ORDER BY key").all()
+    .map(r => [r.key.slice(-7), JSON.parse(r.payload_json).change, JSON.parse(r.payload_json).mask]);
+}
+const AS_WORDED = {
+  'the memo after "for", a hyphen, lower case, a new Conf#': k => `Zelle Recurring payment to jane-doe for "Gym for J and K"; Conf# xy${k}z78`,
+  'the name run together': k => `Zelle Recurring payment to janedoe for "Gym for J and K"; Conf# xy${k}z78`,
+  'a quoted memo with no "for"': k => `ZELLE RECURRING PAYMENT TO JANE-DOE "Gym for J and K"; CONF# XY${k}Z78`,
+  'the earlier exact name': k => `Zelle Recurring payment to JANE DOE Conf# xy${k}z78`,
+};
+
+// Value: protects=recurring_changed's "skipped" for a Zelle bill whose payee the new account words another way; fails_when=the move is missed and the old account's stream reads as skipped every month (the key is per month), or the move holds in month 2 and not month 3; why_new=a moved Zelle bill under a reworded payee was flagged each month; seam=refresh then the copied recurring_changed detector on a real store, month by month; no_claim=other banks' wording beyond these
+for (const [how, wording] of Object.entries(AS_WORDED)) {
+  test(`a Zelle bill that moved to another account, its payee worded another way (${how}), is not skipped in month 2 or 3`, () => {
+    const { db, cleanup } = setup();
+    try {
+      const asOfs = reworded(db, wording);
+      assert.deepEqual(skippedEachMonth(db, asOfs), [], 'moved, not skipped, every month');
+      const rows = streams(db);
+      assert.deepEqual(rows.map(r => [r.account_id, r.is_active, r.frequency]), [['chk2', 1, 'MONTHLY']], 'one stream, on the new account');
+    } finally { cleanup(); }
+  });
+}
+
+// Value: protects=the move staying conservative; fails_when=a reworded payee of another amount, or another payee of the same amount, hides a real skip; why_new=payeeOf; seam=refresh then recurring_changed on a real store; no_claim=none
+test('a reworded payee of another amount, or another payee, on the other account is still a skip', () => {
+  for (const [label, wording, amount, oldName] of [
+    ['another amount', AS_WORDED['the name run together'], 165],
+    ['another payee', k => `Zelle Recurring payment to john-roe for "Gym for J and K"; Conf# xy${k}z78`, 150],
+  ]) {
+    const { db, cleanup } = setup();
+    try {
+      const asOfs = reworded(db, wording, amount, oldName);
+      const got = skippedEachMonth(db, asOfs);
+      assert.ok(got.length >= 1 && got.every(([, change, mask]) => change === 'skipped' && mask === '1111'), `${label}: skipped on …1111 (${JSON.stringify(got)})`);
+    } finally { cleanup(); }
+  }
+});
+
+// Value: protects=the payee a move compares; fails_when=case, a hyphen, a Conf#, or a quoted memo splits one payee, or two payees share one; why_new=payeeOf; seam=payeeOf; no_claim=other banks' wording beyond these
+test('payeeOf: case, hyphens, the Conf# and a quoted memo left out; two payees kept apart', () => {
+  const p = recurring.payeeOf;
+  for (const s of ['Zelle Recurring payment to JANE DOE Conf# abc123', 'Zelle Recurring payment to jane-doe for "Gym for J and K"; Conf# xyz789',
+    'Zelle payment to JaneDoe; Conf# 1', 'ZELLE TO JANE DOE "rent"', 'Zelle payment to Jane Doe for “Gym”', 'Zelle payment to "Jane Doe" for Gym']) assert.equal(p(s), 'janedoe', s);
+  assert.notEqual(p('Zelle payment to Jane Doe'), p('Zelle payment to John Roe'));
+  assert.equal(p('ACME GYM'), null, 'not a Zelle line');
+  assert.equal(p('Zelle payment to Al'), null, 'too short a name to tell anyone apart');
+});
+
+// Value: protects=a same-name Zelle bill keeping AMOUNT_STEP's leeway when it moves; fails_when=a share bill a few cents more the month it moved reads as skipped; why_new=payeeOf's exact-cent rule must hold only for a reworded payee; seam=refresh then recurring_changed on a real store, month by month; no_claim=none
+test('a Zelle bill under the same payee name that moves with a 12-cent change is moved, not skipped', () => {
+  const { db, cleanup } = setup();
+  try {
+    const asOfs = reworded(db, k => `Zelle Recurring payment to JANE DOE Conf# sh${k}r34`, 150.12);
+    assert.deepEqual(skippedEachMonth(db, asOfs), [], 'moved, not skipped, every month');
+    assert.deepEqual(streams(db).map(r => [r.account_id, r.is_active]), [['chk2', 1]], 'one stream, on the new account');
+  } finally { cleanup(); }
+});

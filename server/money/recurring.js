@@ -17,7 +17,9 @@
 //   One charge per day: the biggest of a day's charges. A Zelle line's merchant is its payee (zellePayee).
 // - Moved: a stream overdue on its account whose merchant charged an amount within AMOUNT_STEP on another account
 //   after its last charge (before it would read as ended) moved there, and is not a skip: one stream, on the new
-//   account, keeping its stream_id and first_seen_at (see movedTo). A real skip has no such charge anywhere.
+//   account, keeping its stream_id and first_seen_at (see movedTo). A real skip has no such charge anywhere. A Zelle
+//   payee worded another way there ("JANE DOE" and "janedoe for \"Gym\""; payeeOf) moved too, but only with the same
+//   amount to the cent and a charge about the day it was due.
 // - Frequency: walking back from the latest charge, the longest run of charges each one interval before the next:
 //       WEEKLY        7 days ± 1
 //       BIWEEKLY      gaps of 12 to 16 days, averaging at most 14.6
@@ -98,6 +100,20 @@ export function zellePayee(s) {
   const words = rest.replace(/[^a-z]+/g, ' ').trim();
   return words || null;
 }
+// A Zelle payee as a move compares it (payeeOf), more forgiving than the key: the quoted memo ('for "Gym"', or just
+// '"Gym"') left out as well, then every space, hyphen and other punctuation, so "JANE DOE", "jane-doe" and "JaneDoe"
+// are one payee. Only a move reads it, and only with the same amount and about the due day (see movedTo): two payees
+// whose names run together the same way would have to send the same amount on the same day to be taken for one.
+// Not a Zelle line, or too short a name to tell anyone apart: null.
+export const PAYEE_MIN = 4;
+export function payeeOf(s) {
+  const raw = String(s ?? '');
+  if (!ZELLE.test(raw)) return null;
+  const cut = raw.replace(/\s+for\s*["\u201c\u201d][\s\S]*$/i, ' ').replace(/["\u201c\u201d][^"\u201c\u201d]*(?:["\u201c\u201d]|$)/g, ' ');
+  // a payee the bank itself put in quotes ('to "Jane Doe" for Gym'): nothing left once the quotes go, so read it as written
+  const p = (zellePayee(cut) ?? zellePayee(raw))?.replace(/[^a-z]+/g, '');
+  return p && p.length >= PAYEE_MIN ? p : null;
+}
 export function merchantKey(s) {
   const payee = ZELLE.test(String(s ?? '')) ? zellePayee(s) : null;
   if (payee) return `zelle ${payee}`;
@@ -172,20 +188,30 @@ const nameKey = r => merchantKey(r.alias_canonical ?? (isZelle(r) ? r.name : (r.
 // date and the tolerance), and the same merchant (the same entity, or the same normalised name: for Zelle, the same
 // payee) charged an amount within AMOUNT_STEP of the last one on another account, in the same direction, after the
 // old stream's last charge and before it would read as ended. Then it is one stream that moved, not a skip: the
-// charges on the new account carry it on, and it sits on the new account (once). A real skip has no such charge. Not a
-// move when the other account already had a stream of its own at that merchant before the old one stopped (two bills).
+// charges on the new account carry it on, and it sits on the new account (once). A real skip has no such charge. A Zelle
+// payee worded another way on the new account (payeeOf) counts too, but only with the same amount (to the cent)
+// about the day it was due. Not a move when the other account already had a stream of its own at that
+// merchant before the old one stopped (two bills).
+const PAYEE_DAYS = 4; // a reworded payee's first charge on the new account: within the tolerance and this many days of the due day
 function movedTo(at, s, groups, asOfDay, consumed, chain) {
   const f = FREQUENCIES.find(x => x.name === s.frequency);
   const next = dayNum(s.predicted_next_date);
   if (asOfDay <= next + f.tol) return []; // not overdue yet
-  const lastDay = s.last.day, end = (f.name === 'SEMI_MONTHLY' ? addMonths(lastDay, 1) : step(f, next)) + f.tol;
+  const lastDay = s.last.day, after = f.name === 'SEMI_MONTHLY' ? addMonths(lastDay, 1) : step(f, next), end = after + f.tol;
   const since = (f.name === 'SEMI_MONTHLY' ? addMonths(lastDay, -1) : step(f, lastDay, -1)) - f.tol;
   const out = [];
   for (const h of groups) {
     // an account the bill left earlier may take it back (A, then B, then A again): only the current one is passed over
     if (h === at || h.account_id === at.account_id || (consumed.has(h) && !chain.has(h)) || h.direction !== at.direction) continue;
-    if (h.key !== at.key && ![...h.names].some(n => at.names.has(n))) continue;
-    const c = [...h.days.values()].filter(x => x.day > lastDay && x.day <= end && fits(x.amount, s.last_amount)).sort((x, y) => x.day - y.day)[0];
+    const same = h.key === at.key || [...h.names].some(n => at.names.has(n));
+    // a Zelle payee worded another way ("JANEDOE", "jane-doe \"Gym\""), matched only by payeeOf: the same payee, but it
+    // moves only with the same amount (to the cent) about the day it was due, so another amount or payee is still a skip.
+    // The same key or name keeps the leeway of AMOUNT_STEP (a share bill a few cents more the month it moved).
+    const payee = !same && [...h.payees].some(p => at.payees.has(p));
+    if (!same && !payee) continue;
+    const near = x => [next, after].some(d => Math.abs(x.day - d) <= f.tol + PAYEE_DAYS);
+    const ok = payee ? x => Math.abs(Math.abs(x.amount) - Math.abs(s.last_amount)) <= 0.01 && near(x) : x => fits(x.amount, s.last_amount);
+    const c = [...h.days.values()].filter(x => x.day > lastDay && x.day <= end && ok(x)).sort((x, y) => x.day - y.day)[0];
     if (!c) continue;
     if (!chain.has(h)) {
       // a bill of its own there already: a stream before the old one stopped, or a charge of the bill's size in its last
@@ -224,9 +250,11 @@ export function detect(db, asOf = nowLocal()) {
     }
     const key = entity ? `e:${entity}` : `n:${name}`;
     const g = `${r.account_id}\u0000${direction}\u0000${key}`;
-    if (!byKey.has(g)) byKey.set(g, { account_id: r.account_id, accounts: [r.account_id], direction, key, entity, names: new Set(), days: new Map() });
+    if (!byKey.has(g)) byKey.set(g, { account_id: r.account_id, accounts: [r.account_id], direction, key, entity, names: new Set(), payees: new Set(), days: new Map() });
     const grp = byKey.get(g), d = dayNum(r.date), was = grp.days.get(d);
     grp.names.add(name);
+    const payee = isZelle(r) ? payeeOf(r.name) : null;
+    if (payee) grp.payees.add(payee);
     if (!was || Math.abs(r.amount) > Math.abs(was.amount)) grp.days.set(d, { day: d, amount: r.amount, row: r }); // one charge a day: the biggest
   }
   const groups = [...byKey.values()];
@@ -263,7 +291,7 @@ export function detect(db, asOf = nowLocal()) {
       s = moved;
       // the stream sits where its latest charge was (a bill back on an account it left is there again)
       const here = [...chain].find(x => x.account_id === s.last.row.account_id) ?? m.h;
-      at = { ...here, accounts: [...new Set([...at.accounts, m.h.account_id])], names: new Set([...at.names, ...m.h.names]) };
+      at = { ...here, accounts: [...new Set([...at.accounts, m.h.account_id])], names: new Set([...at.names, ...m.h.names]), payees: new Set([...at.payees, ...m.h.payees]) };
     }
     found.push({ g, at, s });
   }
