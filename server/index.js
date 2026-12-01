@@ -200,7 +200,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     const left = d.since + dialogNoticeMs - Date.now();
     if (left > 0) { clearTimeout(noticeTimer); noticeTimer = setTimeout(noticeDialog, left + 50); noticeTimer.unref?.(); return; }
     const asked = d.question.length > NOTICE_QUESTION_CHARS ? `…${d.question.slice(-NOTICE_QUESTION_CHARS)}` : d.question;
-    const r = bulletin.notify(`I'm stuck on a Claude Code question, and can't go on until it's answered:\n\n${asked || '(no question text)'}\n\nIts options: ${d.options.join(' / ')}. Answer it on Home, or in my terminal.`.slice(0, 3000),
+    const r = bulletin.notify(`I'm stuck on a Claude Code question, and can't go on until it's answered:\n\n${asked || '(no question text)'}\n\n${d.options.length ? `Its options: ${d.options.join(' / ')}. Answer it on Home, or in my terminal.` : 'It has no buttons on Home: answer it in my terminal.'}`.slice(0, 3000),
       { urgency: 'blocking', project: 'Star Quest', screen: true });
     dialogNotice = { dialogId: d.id, qid: r.ok ? chat.messages().findLast(m => m.q?.n === r.n)?.q.id ?? null : null };
     if (r.error) console.error('Could not post the dialog notice:', r.error);
@@ -263,8 +263,9 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     // A question it waits on (server/asks.js), or idle again: Home's status, and nothing typed in meanwhile
     if (p.hook_event_name === 'Notification') { billion.notify(p); return res.status(204).end(); }
     turns.event(p); // before the turn closes: the queue's next message mustn't be taken for this turn's
-    // Its own turn moving on (never PreToolUse: that comes before the permission check that may ask)
-    if (p.hook_event_name !== 'PreToolUse' && !p.agent_id) billion.settle();
+    // Its own turn starting or ending answers what it waited on. Never PreToolUse (it comes before the permission check
+    // that may ask) nor PostToolUse (with tools run side by side, another tool's end is no answer to this one's ask)
+    if ((p.hook_event_name === 'Stop' || p.hook_event_name === 'UserPromptSubmit') && !p.agent_id) billion.settle();
     if (HOOK_EVENTS[p.hook_event_name] && !p.agent_id) billion.hook(HOOK_EVENTS[p.hook_event_name]);
     return res.status(204).end();
   });

@@ -134,6 +134,7 @@ test('a notice: a question type waits until the agent works again or the dialog 
   assert.equal(w.current, null);
   assert.equal(w.notify({ notification_type: 'permission_prompt', message: 'Claude needs your permission' }), true);
   assert.deepEqual(w.dialog, { id: 'notice:1', kind: 'notice', question: 'Claude needs your permission', options: [], footer: 'Answer it in the terminal.', since: 1000 });
+  assert.equal(w.look(['', '✻ Reading… (esc to interrupt)'], null), false, 'the footer of the turn that asked, not yet repainted: no answer');
   assert.equal(w.look(['Some question Star Quest cannot read'], null), false, 'still on screen');
   assert.equal(w.look(['', '✻ Working… (esc to interrupt)'], null), true, 'working again: answered');
   assert.equal(w.current, null);
@@ -298,12 +299,43 @@ test('Vega: a Notification makes its status a question with no buttons, holds it
     assert.ok(app.billion.dialog, 'PreToolUse comes before the permission check: not an answer');
     assert.equal(await hook('PostToolUse', { tool_name: 'Write', agent_id: 'sub1' }), 204);
     assert.ok(app.billion.dialog, 'a subagent\'s tool is not its answer');
-    assert.equal(await hook('PostToolUse', { tool_name: 'Write' }), 204);
-    assert.equal(app.billion.dialog, null, 'its tool ran: answered');
+    assert.equal(await hook('PostToolUse', { tool_name: 'Read' }), 204);
+    assert.ok(app.billion.dialog, 'another tool run alongside ending is no answer');
+    assert.equal(await hook('Stop'), 204);
+    assert.equal(app.billion.dialog, null, 'its turn ended: answered');
     assert.equal(await hook('Notification', { notification_type: 'idle_prompt', message: 'Claude is waiting for your input' }), 204);
     assert.equal(app.billion.dialog, null);
   } finally {
     await app.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// Value: protects=the card keeps the question through a repaint's blank frame, and a notice outlives a hook ask that timed out; fails_when=one bad screen read ends the Allow/Deny ask, or the card says Running while an unread prompt waits; seam=the real server, a fake worker
+test('a blank frame doesn\'t end the ask; a notice that came during an ask outlives its timeout', async () => {
+  const s = await serve({ askWaitMs: 1500 });
+  try {
+    const a = await s.start('FAKE:perm');
+    await until(() => s.card(a)?.dialog?.kind === 'permission');
+    await until(() => detectDialog(s.app.quests.screenOf(a).viewport()));
+    s.app.quests.tick();
+    const id = s.card(a).dialog.id;
+    s.app.quests.screenOf(a).write('\x1b[2J\x1b[H'); // a repaint caught blank
+    await new Promise(r => setTimeout(r, 300)); s.app.quests.tick();
+    s.app.quests.writeTo(a, '\x1b[B'); // it draws its prompt again
+    await new Promise(r => setTimeout(r, 700)); s.app.quests.tick();
+    assert.equal(s.card(a).dialog?.id, id, 'the same ask, still Allow / Deny');
+
+    // A prompt the screen can't read: the hook's ask and a notice; the ask times out, the notice stays
+    const b = await s.start('FAKE:steps=One');
+    await until(() => s.app.quests.read(b).steps >= 1);
+    const wb = s.app.quests.workers.get(b);
+    const asked = s.hook(wb.hookToken, { hook_event_name: 'PermissionRequest', tool: 'mcp__sample__lookup', input: 'weather in Paris', cut: false });
+    await until(() => s.card(b)?.dialog?.kind === 'permission');
+    assert.equal((await s.hook(wb.hookToken, { hook_event_name: 'Notification', notification_type: 'permission_prompt', message: 'Claude needs your permission' })).status, 204);
+    assert.deepEqual(await (await asked).json(), {}, 'timed out: no decision');
+    await new Promise(r => setTimeout(r, 600)); s.app.quests.tick();
+    assert.equal(s.card(b).dialog?.kind, 'notice', 'still waiting: the notice shows');
+    assert.equal(s.card(b).status, 'needs-input');
+  } finally { await s.close(); }
 });

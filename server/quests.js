@@ -28,7 +28,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSy
 import { homedir } from 'os';
 import { basename, isAbsolute, join } from 'path';
 import { fileURLToPath } from 'url';
-import { DIALOG_KEY_GAP_MS, MCP_SERVER_NAME, isRealOutput, stripAnsi, trustAnswerer } from './billion.js';
+import { DIALOG_GONE_MS, DIALOG_KEY_GAP_MS, MCP_SERVER_NAME, isRealOutput, stripAnsi, trustAnswerer } from './billion.js';
 import { describeCron, nextCronIso, parseCron } from './cron.js';
 import { COLS, ROWS, composerOf, createScreen, detectDialog } from './screen.js';
 import { createWaiting, working } from './asks.js';
@@ -282,7 +282,7 @@ export const CHANNEL_PLUGINS = ['telegram', 'discord', 'imessage', 'fakechat'].m
 // extra: the Skills page's switches (server/skill-packages.js switchSettings): skillOverrides "off" for the skills
 // turned off, enabledPlugins false for a plugin package turned off. The channel plugins stay off whatever it says.
 // guard: { configDir, home } for the money ban (server/guard.js): deny rules and the PreToolUse guard hook that keep
-// workers out of the money store,~/.finnamon and Star Quest's secrets. Always on: no switch turns it off.
+// workers out of the money store, ~/.finnamon and Star Quest's secrets. Always on: no switch turns it off.
 // hookConfig: this worker's hook config file, for its Notification, PermissionRequest and Stop hooks (server/worker-hook.js).
 export const workerSettings = (extra = {}, guard = {}, hookConfig = null) => mergeSettings(mergeSettings({ ...extra, enabledPlugins: { ...extra.enabledPlugins, ...Object.fromEntries(CHANNEL_PLUGINS.map(id => [id, false])) } },
   guardSettings({ ...guard, scope: 'worker' })), hookConfig ? workerHookSettings({ config: hookConfig }) : {});
@@ -766,7 +766,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     });
     pty.onExit(async () => {
       w.exited = true;
-      clearTimeout(w.checkTimer); clearInterval(w.ship?.timer);
+      clearTimeout(w.checkTimer); clearTimeout(w.goneCheck); clearInterval(w.ship?.timer);
       endAsk(card.id, w, w.ask, null);
       forget();
       const c = find(card.id);
@@ -798,7 +798,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     const screen = screens.get(c.id);
     screens.delete(c.id);
     screen?.dispose();
-    if (w) { workers.delete(c.id); w.exited = true; clearTimeout(w.checkTimer); clearInterval(w.ship?.timer); rmSync(w.mcpConfig, { force: true }); try { w.pty.kill(); } catch {} }
+    if (w) { endAsk(c.id, w, w.ask, null, false); workers.delete(c.id); w.exited = true; clearTimeout(w.checkTimer); clearTimeout(w.goneCheck); clearInterval(w.ship?.timer); w.forget(); try { w.pty.kill(); } catch {} }
     if (c.worktree && existsSync(c.worktree)) {
       try { await git(['-C', c.repo, 'worktree', 'remove', c.worktree]); delete c.worktree; }
       catch (err) { c.lastError = `Its worktree was kept, at ${c.worktree}: ${(err.stderr || err.message).trim().slice(0, 200)}`; }
@@ -919,9 +919,18 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     if (text !== w.view) { w.view = text; w.changedAt = now(); }
     const before = w.shown?.id ?? null, status0 = w.status;
     w.dialog = c.state === 'in-progress' ? detectDialog(view) : null;
+    // A dialog off the screen for less than DIALOG_GONE_MS still counts as there: a repaint can blank it for a frame
+    if (w.dialog) w.dialogAt = Date.now();
+    const dialogNear = !!w.dialog || Date.now() - (w.dialogAt || 0) < DIALOG_GONE_MS;
+    if (!w.dialog && dialogNear && !w.goneCheck) { // looked at again once it has been gone long enough
+      w.goneCheck = setTimeout(() => { w.goneCheck = null; if (workers.get(id) === w && !w.exited) refresh(id); }, DIALOG_GONE_MS + 50);
+      w.goneCheck.unref?.();
+    }
     // A permission ask whose prompt the screen showed and no longer does was answered in the terminal: the hook's ask goes
-    if (w.ask) { if (w.dialog) w.ask.sawDialog = true; else if (w.ask.sawDialog) endAsk(id, w, w.ask, null, false); }
-    w.waiting.look(view, w.dialog || w.ask);
+    if (w.ask) { if (w.dialog) w.ask.sawDialog = true; else if (w.ask.sawDialog && !dialogNear) endAsk(id, w, w.ask, null, false); }
+    // Only the screen's dialog: a hook's ask is not one, and a notice that came during it outlives it (its prompt may
+    // still be there, unread by the screen)
+    w.waiting.look(view, dialogNear);
     w.shown = c.state === 'in-progress' ? shownOf(w) : null;
     if (w.shipStuck && !w.ship && working(view)) delete w.shipStuck; // past it another way (told to use gh pr create): a turn again
     // A turn that ended in a Skill(ship) call of its own, or with Claude Code suggesting "/ship" in the box: the worker
@@ -1195,7 +1204,7 @@ export function createQuests({ skillSettings = () => ({}), trust: trustFolder = 
     stop() {
       for (const w of workers.values()) {
         if (w.ask) { clearTimeout(w.ask.timer); w.ask.resolve(null); w.ask = null; }
-        w.exited = true; clearTimeout(w.checkTimer); clearInterval(w.ship?.timer); w.forget(); try { w.pty.kill(); } catch {}
+        w.exited = true; clearTimeout(w.checkTimer); clearTimeout(w.goneCheck); clearInterval(w.ship?.timer); w.forget(); try { w.pty.kill(); } catch {}
       }
       workers.clear();
       screens.forEach(s => s.dispose());

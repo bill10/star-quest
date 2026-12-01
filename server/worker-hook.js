@@ -24,7 +24,9 @@ export const WORKER_HOOK_FILE = fileURLToPath(import.meta.url);
 export const WORKER_HOOKS = ['Notification', 'PermissionRequest', 'Stop'];
 // How long the server holds a permission ask for the card's Allow or Deny before it gives no decision (the screen's own
 // prompt stays, and the card shows that instead). The hook's own timeout is longer, so Claude Code never kills it first.
-export const ASK_WAIT_MS = 5 * 60_000;
+// Under 300 s with room to spare: Node's fetch (undici) gives up on a response whose headers take longer than that,
+// whatever the request's own signal says.
+export const ASK_WAIT_MS = 4 * 60_000;
 export const ASK_HOOK_TIMEOUT_S = ASK_WAIT_MS / 1000 + 30;
 export const POST_TIMEOUT_MS = 2000;
 const MAX_STDIN = 4 * 1024 * 1024;

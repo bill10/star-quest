@@ -4,8 +4,10 @@
 // Claude Code wording), so Vega's status and a worker's card say it is waiting even then. Answered in the terminal.
 //
 // A notice comes when Claude Code shows the question and never says when it goes, so a waiting ends on what does show
-// it is over: the agent working again ("esc to interrupt" on its screen), a dialog the screen read leaving it, a turn
-// event (Stop; Vega's PostToolUse and UserPromptSubmit too), or a later notice that it is idle or the question done.
+// it is over: the agent working again ("esc to interrupt" back on its screen after a look without it: the footer of the
+// turn that asked can still be there when the notice lands), a dialog the screen read leaving it (for longer than a
+// repaint: the caller debounces), a turn event (Stop, and Vega's UserPromptSubmit), or a later notice that it is idle
+// or the question done.
 
 // Claude Code 2.1.333's notification_type values (its hooks reference lists them) that Star Quest acts on
 export const ASK_TYPES = ['permission_prompt', 'elicitation_dialog', 'elicitation_url_dialog']; // a question on screen
@@ -26,7 +28,7 @@ const LOGGED = new Set(); // across agents: one line per unknown type for the se
 export function createWaiting({ who = 'An agent', log = console, now = Date.now, logged = LOGGED } = {}) {
   let w = null, n = 0;
   const waiting = {
-    // { n, type, message, since, sawDialog } or null
+    // { n, type, message, since, sawDialog, sawIdle } or null
     get current() { return w; },
     // A Notification hook's payload. Returns whether the waiting changed.
     notify(p = {}) {
@@ -34,7 +36,7 @@ export function createWaiting({ who = 'An agent', log = console, now = Date.now,
       if (ASK_TYPES.includes(type)) {
         const message = String(p.message ?? '').trim() || WORDS[type];
         if (w?.type === type && w.message === message) return false;
-        w = { n: ++n, type, message, since: now(), sawDialog: false };
+        w = { n: ++n, type, message, since: now(), sawDialog: false, sawIdle: false };
         return true;
       }
       if (SETTLE_TYPES.includes(type)) return waiting.clear();
@@ -45,12 +47,13 @@ export function createWaiting({ who = 'An agent', log = console, now = Date.now,
       return false;
     },
     clear() { const had = !!w; w = null; return had; },
-    // The screen again (its viewport) and the dialog read off it, if any: over once it is working, or once a dialog it
-    // showed has gone. Returns whether the waiting changed.
+    // The screen again (its viewport) and whether a dialog the screen read is on it: over once it is working again
+    // (after a look that it wasn't), or once a dialog it showed has gone. Returns whether the waiting changed.
     look(view, dialog) {
       if (!w) return false;
       if (dialog) { w.sawDialog = true; return false; }
-      return w.sawDialog || working(view) ? waiting.clear() : false;
+      if (!working(view)) { w.sawIdle = true; return w.sawDialog ? waiting.clear() : false; }
+      return w.sawIdle || w.sawDialog ? waiting.clear() : false;
     },
     // As the card and Home show a dialog: no options, it is answered in the terminal
     get dialog() {
