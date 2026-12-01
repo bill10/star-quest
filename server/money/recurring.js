@@ -110,7 +110,8 @@ export function payeeOf(s) {
   const raw = String(s ?? '');
   if (!ZELLE.test(raw)) return null;
   const cut = raw.replace(/\s+for\s*["\u201c\u201d][\s\S]*$/i, ' ').replace(/["\u201c\u201d][^"\u201c\u201d]*(?:["\u201c\u201d]|$)/g, ' ');
-  const p = zellePayee(cut)?.replace(/[^a-z]+/g, '');
+  // a payee the bank itself put in quotes ('to "Jane Doe" for Gym'): nothing left once the quotes go, so read it as written
+  const p = (zellePayee(cut) ?? zellePayee(raw))?.replace(/[^a-z]+/g, '');
   return p && p.length >= PAYEE_MIN ? p : null;
 }
 export function merchantKey(s) {
@@ -196,7 +197,7 @@ function movedTo(at, s, groups, asOfDay, consumed, chain) {
   const f = FREQUENCIES.find(x => x.name === s.frequency);
   const next = dayNum(s.predicted_next_date);
   if (asOfDay <= next + f.tol) return []; // not overdue yet
-  const lastDay = s.last.day, end = (f.name === 'SEMI_MONTHLY' ? addMonths(lastDay, 1) : step(f, next)) + f.tol;
+  const lastDay = s.last.day, after = f.name === 'SEMI_MONTHLY' ? addMonths(lastDay, 1) : step(f, next), end = after + f.tol;
   const since = (f.name === 'SEMI_MONTHLY' ? addMonths(lastDay, -1) : step(f, lastDay, -1)) - f.tol;
   const out = [];
   for (const h of groups) {
@@ -208,8 +209,8 @@ function movedTo(at, s, groups, asOfDay, consumed, chain) {
     // any amount, so another amount there is another payment, and the bill is still a skip
     const payee = !same && [...h.payees].some(p => at.payees.has(p));
     if (!same && !payee) continue;
-    const near = x => [next, step(f, next)].some(d => Math.abs(x.day - d) <= f.tol + PAYEE_DAYS);
-    const ok = payee || at.payees.size ? x => Math.abs(Math.abs(x.amount) - Math.abs(s.last_amount)) <= 0.01 && near(x) : x => fits(x.amount, s.last_amount);
+    const near = x => [next, after].some(d => Math.abs(x.day - d) <= f.tol + PAYEE_DAYS);
+    const ok = payee || at.key.startsWith('n:zelle ') ? x => Math.abs(Math.abs(x.amount) - Math.abs(s.last_amount)) <= 0.01 && near(x) : x => fits(x.amount, s.last_amount);
     const c = [...h.days.values()].filter(x => x.day > lastDay && x.day <= end && ok(x)).sort((x, y) => x.day - y.day)[0];
     if (!c) continue;
     if (!chain.has(h)) {
