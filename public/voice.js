@@ -245,7 +245,7 @@ export function dictation({ button, input, pill, status, refocus = () => {}, set
         ortConfig: ort => { ort.env.logLevel = 'error'; ort.env.wasm.numThreads = 1; },
         positiveSpeechThreshold: 0.5,
         negativeSpeechThreshold: 0.35,
-        redemptionMs: 500, // a pause this long ends an utterance; shorter ones stay in it (500 not 700: voice trial 11/19, ends on background chatter, ~0.2 s sooner)
+        redemptionMs: 1000, // a pause this long ends an utterance; shorter ones stay in it (1000: the user, 11/30, a half-second thinking pause split sentences and whisper got fragments)
         preSpeechPadMs: 300,
         minSpeechMs: 250,
         submitUserSpeechOnPause: true, // the words said just before the stop are kept
