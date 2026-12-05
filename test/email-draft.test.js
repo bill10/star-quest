@@ -179,13 +179,11 @@ test('the user\'s words with edits, then Vega\'s tell_user: the draft stays open
       const e = view(state()).email;
       assert.equal(e?.state, 'open', `${how}: still open after Vega's reply`);
       assert.equal(e.q.edit, edit);
-      assert.deepEqual(e.replies.slice(-1), [s.chat.messages().at(-1).id], `${how}: the letters stay up beside Vega's reply`);
     }
-    // Something else of the user's: Vega's answer to that is no reply on the draft (it stays open, waiting behind)
+    // Something else of the user's: the draft stays open
     s.chat.userSays('what time is it?', { nonce: 'w3' });
     s.call('tell_user', { text: 'Nine.' });
     assert.equal(view(state()).email.state, 'open');
-    assert.equal(view(state()).email.replies.includes(s.chat.messages().at(-1).id), false);
     // Send decides it, with the edit
     assert.equal(s.chat.answer(m().q.id, 'Send', { edit }).ok, true);
     assert.equal(view(state()).email.state, 'sending');

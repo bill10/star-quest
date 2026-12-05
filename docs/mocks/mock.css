@@ -2235,3 +2235,73 @@ body.space { background: #0b0908; }
 .tip:hover, .tip:focus-visible { opacity: 1; color: var(--ink); }
 .tip:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
 .tip-pop { position: fixed; inset: auto; margin: 0; max-width: min(18rem, calc(100vw - 1rem)); padding: .45rem .65rem; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 4px; color: var(--ink); font: 400 .85rem/1.4 var(--font); box-shadow: 0 6px 18px rgb(0 0 0 / .35); }
+
+/* ---------- Home: Vega's box is the conversation (home.js). Every message as the Log has it, newest at the bottom, in a list that
+   scrolls inside the box; a question's choices and an email draft's Send · Not now sit in its entry. Under the list, one live
+   line while Vega works on a message of yours. The Log's entry (.said) is drawn in the box's own inks here, not the paper's ---------- */
+.i-down { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M6 13l6 6 6-6'/%3E%3C/svg%3E"); }
+[data-view="home"] .say.talk { position: relative; min-height: 0; padding: 2.4rem 0 0; }
+.convo { --paper-ink: var(--ink); --paper-ink-2: var(--ink-2); --paper-line: var(--line); --row: calc(1.45 * var(--say));
+  height: clamp(calc(6 * var(--row)), calc(46svh - 9.5rem), calc(18 * var(--row))); overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; padding: 0 1.5rem .25rem; }
+.convo:focus { outline: 0; }
+.convo:focus-visible { outline: 2px solid var(--c); outline-offset: -2px; }
+/* more above or below than shows: that edge fades, as the line's foot did */
+.convo.below { mask-image: linear-gradient(#000 calc(100% - 2rem), transparent); }
+.convo.above { mask-image: linear-gradient(transparent, #000 1.6rem); }
+.convo.above.below { mask-image: linear-gradient(transparent, #000 1.6rem, #000 calc(100% - 2rem), transparent); }
+.convo .entries { display: grid; }
+.convo .said { padding: .85rem 0; border-bottom: 1px solid var(--line); }
+.convo .said:first-child { padding-top: .2rem; }
+.convo .said:last-child { border-bottom: 0; }
+.convo .said > b { flex-wrap: wrap; row-gap: .1rem; }
+.convo .said.by > b span { color: var(--c); }
+.convo .said > b .state { font: 400 .85rem var(--font); text-transform: none; color: var(--ink-2); }
+.convo .said > b .state::before { content: "· "; }
+/* Vega's words at the box's speaking size; yours set in from the left under a rule, a size down, as written */
+.convo .said.by .body { font-size: var(--say); line-height: 1.45; --mark: var(--c); }
+.convo .said.by .body :is(p, li) { font-size: inherit; line-height: inherit; max-width: 68ch; }
+.convo .said:not(.by) { padding-left: .9rem; border-left: 3px solid var(--line-2); }
+.convo .said:not(.by) + .said:not(.by) { margin-top: -1px; }
+.convo .said:not(.by) .body p { font-size: 1.05rem; }
+.convo .said .body p.chose { color: var(--ink-2); font-size: .95rem; }
+.convo .said table { display: block; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.convo .said.pending { opacity: .7; }
+.convo .said.pending time { font-style: italic; }
+.convo .said .files { color: var(--ink-2); font-size: .95rem; }
+@media (prefers-reduced-motion: no-preference) { .convo .said.new { animation: fade .3s ease reverse both; } }
+/* a question's answers, in its entry: the recommended one first and marked; the newest open question's have the number keys */
+.convo .picks { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .5rem; margin-top: .7rem; }
+.convo .pick { position: relative; display: inline-flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding: .35rem 1rem .35rem .6rem; background: var(--ground); border: 1px solid var(--line-2); border-radius: 4px; color: var(--ink); cursor: pointer; text-align: left; transition: border-color .15s, background .15s; }
+.convo .pick strong { font: 800 1.02rem/1.05 var(--display); font-stretch: 112%; text-transform: uppercase; }
+.convo .pick.rec { border-color: var(--c); }
+.convo .pick:hover, .convo .pick:focus-visible { background: var(--surface-2); border-color: var(--c); }
+.convo .pick:focus-visible { outline-offset: 2px; }
+.convo .picks:not(.keyed) .pick kbd { display: none; }
+.convo .picks:not(.keyed) .pick { padding-left: 1rem; }
+.convo .picks .btn { min-height: 2.75rem; padding: 0 .6rem; color: var(--ink-2); }
+.convo .picks .btn:hover { color: var(--ink); }
+.convo .picks .btn[aria-pressed="true"] { color: var(--c); text-decoration: underline var(--c) 2px; text-underline-offset: 4px; }
+.convo .picks.sent { opacity: .5; pointer-events: none; }
+/* scrolled up while new messages came: a control takes you down to them */
+.window { position: relative; }
+.jump { position: absolute; z-index: 1; left: 50%; bottom: .6rem; translate: -50% 0; isolation: isolate; display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem; padding: 0 1.1rem; background: none; border: 0; color: var(--on-c); font: 800 .9rem/1 var(--display); font-stretch: 112%; text-transform: uppercase; cursor: pointer; }
+.jump::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--c); transform: skewX(-12deg); border-radius: 3px; box-shadow: var(--shadow); transition: background .15s; }
+.jump:hover::before { background: var(--c-hi); }
+.jump .i { width: 1rem; height: 1rem; }
+/* the live line: what Vega is doing while a message of yours waits, or why it can't hear you; under the list, never in it */
+.live { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; padding: .55rem 1.5rem .7rem; border-top: 1px solid var(--line); }
+.live .line.status + .sub { margin: 0; }
+.live .line.stuck, .live .line.cant, .live .line.cant + .sub { flex-basis: 100%; }
+.live .sub:empty { display: none; }
+.oops { padding: 0 1.5rem .6rem; color: var(--ink); font-size: .95rem; }
+.oops::before { content: ""; display: inline-block; width: .5rem; height: .5rem; margin: 0 .6rem .1em 0; background: var(--warn, var(--c)); rotate: 45deg; }
+@media (max-width: 760px) {
+  [data-view="home"] .say.talk { padding: 2.9rem 0 0; }
+  .convo { height: clamp(calc(7 * var(--row)), calc(60svh - 9rem), calc(100svh - 17rem)); padding: 0 1rem .25rem; }
+  .convo .said { padding: .7rem 0; }
+  .convo .picks { gap: .4rem; }
+  .convo .pick { flex: 1 1 100%; }
+  .live { padding: .5rem 1rem .6rem; }
+  .oops { padding: 0 1rem .5rem; }
+}

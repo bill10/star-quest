@@ -7,7 +7,7 @@ import { readFileSync, rmSync, existsSync, mkdtempSync, mkdirSync, realpathSync,
 import { tmpdir } from 'os';
 import { join } from 'path';
 import WebSocket from 'ws';
-import { connect, view, leadOf, qAbout } from '../public/billion.js';
+import { connect, view, qAbout } from '../public/billion.js';
 import { startServer, fromOwnPage } from '../server/index.js';
 import { createChat, PREFIX, MAX_STATUS_CHARS, STATUS_TTL_MS, QUIET_MS } from '../server/chat.js';
 import { handleMcpMessage } from '../server/mcp.js';
@@ -75,10 +75,10 @@ test('sent while Billion works, messages queue oldest first; a withdrawn one lea
 test('a released question shows its choices; answering it closes it', async () => {
   await client.say('ask about the merge');
   const asked = await until(v => v.question && !v.working);
-  assert.match(asked.said.text, /Merge it\?$/);
   assert.deepEqual(asked.question.choices, ['Merge it', 'Show me first']);
   assert.equal(asked.question.recommended, 'Merge it');
   client.answer(asked.question.id, 'Merge it');
+  assert.ok(client.state.messages.findIndex(m => m.q?.id === asked.question.id) < client.state.messages.findIndex(m => m.text === 'Done. One thing needs you before it ships.'), 'the question, then the reply its turn ended with: the true order');
   const after = await until(v => !v.question && /^Merge it: done/.test(v.said.text));
   assert.equal(after.working, false);
 });
@@ -123,103 +123,36 @@ test('view: a server notice or a released question does not end the work; a requ
   assert.equal(stale.working, false);
 });
 
-// Value: protects=view's answer, the typed answer Home keeps on the stage under its question; fails_when=it is missing, shows for a
-// tapped choice (no message of yours), or stays once Vega or you said something newer; seam=none
-test('view: your own words answering the question in the box are its answer, until something newer is said', () => {
-  const q = { id: 'q1', at: 't1', from: 'billion', text: 'Merge it?', q: { id: 'q', n: 3, status: 'answered', answer: 'Diff first', choices: ['Merge', 'No'] } };
-  const typed = { id: 'o1', at: 't2', from: 'owner', text: 'Diff first', re: 3 };
-  const v = ms => view({ connected: true, status: { running: true }, messages: ms });
-  assert.equal(v([q, typed]).answer.id, 'o1');
-  assert.equal(v([q, typed]).question, null);
-  assert.equal(v([q]).answer, null, 'a tapped choice: no message of yours');
-  assert.equal(v([q, typed, { id: 'o2', from: 'owner', text: 'Also this' }]).answer, null, 'you said more');
-  assert.equal(v([q, typed, { id: 'b2', from: 'billion', text: 'Here it is' }]).answer, null, 'Vega said more');
-  assert.equal(v([{ ...q, q: { ...q.q, status: 'open' } }, typed]).answer, null);
-});
-
-// Value: protects=view's answer for words given on the Bulletin to an older question, while Vega works and after its reply, and
-// the lead naming what a box answers (a question, a note); fails_when=answer is null whenever said is another line (11/28), stays
-// once Vega replied, or a background line takes it down; seam=none
-test('view: your own words on an older question are your answer while Billion works, and go when it replies', () => {
-  const q7 = { id: 'b7', at: 't1', from: 'billion', text: 'Rename the Pantry tab to Stock? It reads shorter.', q: { id: 'q7', n: 7, status: 'answered', answer: 'Keep Pantry', choices: ['Rename', 'Keep'] } };
-  const q8 = { id: 'b8', at: 't2', from: 'billion', text: 'Book the dentist?', q: { id: 'q8', n: 8, status: 'open', choices: ['Yes', 'No'] } };
-  const note = { id: 'b9', at: 't3', from: 'billion', text: 'Digest: nothing urgent.', note: { id: 'n9', num: 9, status: 'open', title: 'Email digest' } };
-  const typed = { id: 'o7', at: 't4', from: 'owner', text: 'Keep Pantry', re: 7, reQ: { id: 'q7', n: 7, about: 'Rename the Pantry tab to Stock?' } };
-  const v = (ms, working = true) => view({ connected: true, status: { running: true, working, currentRequest: null, pending: [] }, messages: ms });
-  const now = v([q7, q8, note, typed]);
-  assert.equal(now.said.id, 'b9', 'said is a later line, not Q7');
-  assert.equal(now.answer?.id, 'o7', 'while Vega works on it');
-  assert.equal(now.question?.id, undefined, 'the box\'s line is the note: no choices of Q8 there');
-  assert.equal(v([q7, q8, note, typed], false).answer?.id, 'o7', 'given and not yet taken up: still yours');
-  assert.equal(v([q7, q8, note, typed, { id: 'c1', at: 't5', from: 'billion', text: 'A cycle note', background: true }]).answer?.id, 'o7', 'a background line doesn\'t take it down');
-  assert.equal(v([q7, q8, note, typed, { id: 'o8', at: 't5', from: 'owner', text: 'Yes', re: 8, picked: true }]).answer?.id, 'o7', 'a tap on Q8 is no word on Q7');
-  const replied = v([q7, q8, note, typed, { id: 'r1', at: 't6', from: 'billion', text: 'Keeping Pantry.', replyTo: 'o7' }], false);
-  assert.equal(replied.answer, null, 'replied: headFor keeps your words over the reply, by its replyTo');
-  assert.equal(replied.said.replyTo, 'o7');
-  assert.equal(leadOf(typed), 'Your answer to Q7 · Rename the Pantry tab to Stock?');
-  assert.equal(leadOf({ re: 7 }), 'Your answer to Q7', 'an answer saved before reQ');
-});
-
-// Value: protects=an answer given while Vega is busy, and one whose turn ends with no line; fails_when=the reply to the message
-// Vega was already on takes it down before Vega has read it (it flickers), it stays up for good after a turn that said nothing,
-// or the question is matched by its number instead of its id; seam=state.now
-test('view: an answer waiting behind Vega\'s turn stays up through that turn\'s reply, and goes once its own turn says nothing', () => {
-  const q7 = { id: 'b7', at: '2026-11-28T09:00:00.000Z', from: 'billion', text: 'Rename the tab?', q: { id: 'q7', n: 7, status: 'answered', answer: 'Keep it', choices: ['Rename', 'Keep'] } };
-  const msg = { id: 'o1', at: '2026-11-28T09:01:00.000Z', deliveredAt: '2026-11-28T09:01:00.000Z', from: 'owner', text: 'Fix the login bug' };
-  const typed = { id: 'o7', at: '2026-11-28T09:02:00.000Z', from: 'owner', text: 'Keep it', re: 7, reQ: { id: 'q7', n: 7, about: 'Rename the tab?' }, undelivered: true };
-  const reply = { id: 'r1', at: '2026-11-28T09:03:00.000Z', from: 'billion', text: 'Fixed.', replyTo: 'o1' };
-  const v = (ms, working, now) => view({ connected: true, now, status: { running: true, working, currentRequest: null, pending: [] }, messages: ms });
-  assert.equal(v([q7, msg, typed, reply], true).answer?.id, 'o7', 'still in the queue: the reply to the earlier message says nothing about it');
-  const given = { ...typed, undelivered: undefined, deliveredAt: '2026-11-28T09:03:01.000Z' };
-  assert.equal(v([q7, msg, given, reply], true).answer?.id, 'o7', 'typed in after that reply: the reply came before it');
-  const early = { id: 'e1', at: '2026-11-28T09:03:30.000Z', from: 'billion', text: 'On it.' };
-  assert.equal(v([q7, msg, given, reply, early], true).answer, null, 'a line of Vega\'s since it was typed in');
-  const at = Date.parse(given.deliveredAt);
-  assert.equal(v([q7, msg, given, reply], false, at + 5e3).answer?.id, 'o7', 'a moment after: Vega may not have started');
-  assert.equal(v([q7, msg, given, reply], false, at + 60e3).answer, null, 'its turn over with no line: it goes');
-  assert.equal(v([q7, msg, typed, reply], false).answer, null, 'undelivered with Vega at rest: stale');
-  const twin = { id: 'b7b', at: '2026-11-28T09:01:30.000Z', from: 'billion', text: 'Another Q7', q: { id: 'q7b', n: 7, status: 'open', choices: ['Yes', 'No'] } };
-  assert.equal(v([q7, twin, given], true).answer?.id, 'o7', 'the question by its id: another open Q7 doesn\'t hide it');
-  const old = { id: 'old', at: '2026-11-28T09:04:00.000Z', from: 'owner', text: 'Keep it', re: 7 };
-  assert.equal(leadOf(old, [q7, old]), 'Your answer to Q7 · Rename the tab?', 'an answer saved before reQ, named from the thread');
-});
-
-// Value: protects=a reply to a note, from the Bulletin: pinned while Vega works, led by the note; fails_when=it isn't pinned, or
-// its box says only "You" with nothing of the note it is about; seam=none
-test('view: a reply to a note given on the Bulletin is pinned while Billion works, led by the note', () => {
+// Value: protects=a reply to a note, from the Bulletin: pinned while Vega works, and answered by Vega's reply; fails_when=it isn't pinned; seam=none
+test('view: a reply to a note given on the Bulletin is pinned while Billion works', () => {
   const note = { id: 'b9', at: 't1', from: 'billion', text: 'Digest: nothing urgent.', note: { id: 'n9', num: 9, status: 'open', title: 'Email digest' } };
   const reply = { id: 'o9', at: 't2', deliveredAt: 't2', from: 'owner', text: 'Move the dentist to Wednesday', awaitsReply: true, reNote: { id: 'n9', num: 9, about: 'Email digest' } };
   const s = { running: true, working: true, currentRequest: 'o9', pending: ['o9'] };
   const now = view({ connected: true, status: s, messages: [note, reply] });
   assert.equal(now.pinned?.id, 'o9');
   assert.equal(now.working, true);
-  assert.equal(now.answer, null, 'a note reply is a message: the pinned box, not an answer');
-  assert.equal(leadOf(now.pinned), 'Your reply to note 9 · Email digest');
   const after = view({ connected: true, status: { running: true, currentRequest: null, pending: [] }, messages: [note, reply, { id: 'r9', at: 't3', from: 'billion', text: 'Asked them.', replyTo: 'o9' }] });
-  assert.equal(after.said.replyTo, 'o9', 'the reply answers it: Home keeps it over the reply (headFor)');
-  assert.equal(leadOf({ text: 'hi' }), '', 'a plain message has no lead');
+  assert.equal(after.said.replyTo, 'o9', 'the reply answers it');
+  assert.equal(after.working, false);
 });
 
-// Value: protects=an answer typed on the Bulletin to an older question (not Vega's latest line) showing on Home as yours, while Vega
-// works and over its reply, and a tap on one keeping today's moment; fails_when=view's answer is null because said is another line
-// (11/28: "it doesn't show up on the chat page"), or the reply carries no replyTo, so Home shows it alone; seam=the scripted Vega
-test('your own words on an older question: Home shows them while Billion works on them, and over its reply', async () => {
+// Value: protects=an answer typed (on the Bulletin, or with Reply in your own words) to an older question, not the newest one: it goes
+// to Vega led by the question it answers, and Vega's reply answers it; a tap on another question answers no message of yours;
+// fails_when=the answer goes to the wrong question, or the reply carries no replyTo; seam=the scripted Vega
+test('your own words on an older question: led by it, and Billion\'s reply answers them', async () => {
   await client.say('ask first');
   const first = await until(v => v.question && !v.working);
   await client.say('ask second');
   const second = await until(v => v.question && v.question.id !== first.question.id && !v.working);
-  assert.notEqual(second.said.id, first.said.id, 'the question answered is not the latest line');
   assert.deepEqual(await client.say('Keep Pantry, it is shorter', { answers: first.question.id }), { ok: true });
-  const working = await until(v => v.busy && v.answer?.text === 'Keep Pantry, it is shorter');
-  assert.equal(working.answer.re, first.question.n);
-  assert.equal(leadOf(working.answer), `Your answer to Q${first.question.n} · ${qAbout(first.said)}`, 'led by the question it answers');
   const done = await until(v => /^Keep Pantry, it is shorter: done/.test(v.said?.text ?? ''));
-  assert.equal(done.answer, null, 'answered: the reply keeps your words over it now (home.js headFor), not view\'s answer');
-  assert.equal(done.said.replyTo, working.answer.id, 'the reply answers your words');
-  // A tap on the other question: a moment on Home, never held up; its reply answers no message of yours
+  const typed = client.state.messages.findLast(m => m.from === 'owner' && m.text === 'Keep Pantry, it is shorter');
+  assert.equal(typed.re, first.question.n);
+  assert.equal(typed.reQ.about, qAbout(client.state.messages.find(m => m.q?.id === first.question.id)), 'led by the question it answers');
+  assert.equal(done.said.replyTo, typed.id, 'the reply answers your words');
+  // A tap on the other question: its reply answers no message of yours
   client.answer(second.question.id, 'Yes');
   const tapped = await until(v => /^Yes: done/.test(v.said?.text ?? ''));
-  assert.equal(tapped.answer, null);
   assert.equal(tapped.said.replyTo, undefined);
 });
 
