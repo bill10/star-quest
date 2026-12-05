@@ -216,7 +216,7 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
   // Lines of turns the user didn't start stay unbound
   const midTurn = () => {
     const t = turns?.current?.();
-    const m = t?.user ? t.took.map(id => messages.find(x => x.id === id)).find(x => x && !x.cancelled) : null;
+    const m = t?.user ? t.took.map(id => messages.find(x => x.id === id)).find(x => x && waits(x)) : null; // still waiting for its reply
     return m ? { replyTo: m.id, midTurn: true } : {};
   };
   // The steps of Vega's own turn, for Home's step paper ("What I'm doing"): each set_status and tool line of the turn
@@ -499,7 +499,8 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       const bound = to ? { replyTo: to.id, ...(to.workDetails?.length ? { workDetails: to.workDetails } : {}) } : {};
       const same = told.map(id => messages.find(m => m.id === id)).find(m => m && m.text.trim() === body);
       let m;
-      if (same) m = put({ ...Object.fromEntries(Object.entries(same).filter(([k]) => k !== 'midTurn')), ...bound, ...((same.files || kept.files.length) ? { files: [...(same.files || []), ...kept.files] } : {}) });
+      // The reply: no longer a mid-turn line; its mid-turn binding goes with it when the reply answers nothing
+      if (same) m = put({ ...Object.fromEntries(Object.entries(same).filter(([k]) => k !== 'midTurn' && !(k === 'replyTo' && same.midTurn && !to))), ...bound, ...((same.files || kept.files.length) ? { files: [...(same.files || []), ...kept.files] } : {}) });
       else m = add({ from: 'billion', text: body, ...withFiles(kept.files), ...bound });
       publish();
       return { ok: true, id: m.id };

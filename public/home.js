@@ -46,11 +46,14 @@ const hhmm = at => { const d = new Date(at); return Number.isNaN(+d) ? '' : (d.t
 let at = null, awaiting = null, opened = false;
 const vega = m => m.from === 'billion';
 const rowsNow = () => logRows(server.state.messages);
-const after = (rs, id) => { const i = id ? rs.findIndex(m => m.id === id) : -1; return rs.slice(i + 1).filter(vega); }; // Vega's messages after it
+const after = (rs, id) => { const i = id ? rs.findIndex(m => m.id === id) : -1; return id && i < 0 ? [] : rs.slice(i + 1).filter(vega); }; // Vega's messages after it (none after one not in the list)
 const ahead = rs => (awaiting ? [] : after(rs, at)); // Next's count
-// The status is not a message: the first of Vega's after the send replaces it
-function arrive(rs) {
-  const n = awaiting && after(rs, awaiting.after)[0];
+// The status is not a message: the first of Vega's after the send replaces it. A line of Vega's own work (background) doesn't
+// while a message of yours that awaits its reply is still being worked on (owed): the reply does. An answer awaits none (what
+// Vega says to it is background), and with nothing working on yours, the first line after the send shows
+function arrive(rs, owed) {
+  const ns = awaiting ? after(rs, awaiting.after) : [];
+  const n = ns.find(m => !m.background) ?? (owed ? null : ns[0]);
   if (n) { at = n.id; awaiting = null; }
 }
 // Next: the next pair, Vega's next message after the one shown
@@ -66,11 +69,16 @@ function next() {
 // box stays: what you sent is on the step paper, quoted, with Vega's status, and comes into the box when Next reaches its reply.
 // With nothing waiting, the new pair shows at once: your words in your box, Vega's status in its box until its first message
 // comes (rule 4). The one place that decides, so a change of that rule is a change here
+// It gives back an undo, for a send that didn't go: the box goes back to what it showed
 function onSend(box) {
-  if (!awaiting && after(rowsNow(), at).length) return;
+  const was = { at, awaiting };
+  const undo = () => { at = was.at; awaiting = was.awaiting; render(); };
+  if (!awaiting && after(rowsNow(), at).length) return undo;
   hush();
   awaiting = { after: awaiting?.after ?? at, box };
+  return undo;
 }
+let undoAnswer = null; // { id: the question, undo }: a tapped answer the server may still refuse
 
 // ----- the Log: a letter like any other evidence. Vega steps aside and it takes the paper's place. Every message, oldest first,
 // opened at the newest: what the box hasn't shown is here
@@ -96,7 +104,7 @@ let logged = '';
 // Your answer to a question is led by what it answers, quoted under "You, to Q60" (reQ): "Acme: did you sign…?", so a reply hours
 // after the question still reads against it. An answer from before the thread kept taps is filled in from its question (logRows)
 function renderLog(messages) {
-  const key = messages.map(m => m.id + (m.cancelled ? 'c' : '') + (m.q?.status ?? '') + (m.q?.answeredAt ?? '') + (m.q?.sent ? 's' : '') + m.text.length).join();
+  const key = messages.map(m => m.id + (m.cancelled ? 'c' : '') + (m.q?.status ?? '') + (m.q?.answeredAt ?? '') + (m.q?.sent ? 's' : '') + (m.q?.edit ? 'e' : '') + (m.edited ? 'E' : '') + (m.files || []).map(f => f.id).join('.') + m.text.length).join();
   if (key === logged) return;
   logged = key;
   const end = logbook.scrollHeight - logbook.scrollTop - logbook.clientHeight < 4;
@@ -282,7 +290,7 @@ function controls(m) {
       if (q.email && c === 'Edit') { editing = true; render(); if (ev.detail > 0) placeCaretAtEnd(draftEl); else setTimeout(() => placeCaretAtEnd(draftEl)); return; }
       box.classList.add('sent');
       if (replyTo === q.id) unreply();
-      onSend({ text: c, note: `Your answer to Q${q.n}` }); // an answer is a send
+      undoAnswer = { id: q.id, undo: onSend({ text: c, note: `Your answer to Q${q.n}` }) }; // an answer is a send
       if (q.email) { const text = draftText(); keepEdit(q, null); server.answer(q.id, c, text); editing = false; } else server.answer(q.id, c);
     };
     box.append(b);
@@ -293,7 +301,7 @@ function controls(m) {
   box.append(own);
   if (!q.email) {
     const dismiss = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Dismiss' });
-    dismiss.onclick = () => { if (!ready()) return; box.classList.add('sent'); onSend(null); if (replyTo === q.id) unreply(); server.dismiss(q.id); };
+    dismiss.onclick = () => { if (!ready()) return; box.classList.add('sent'); hush(); if (replyTo === q.id) unreply(); server.dismiss(q.id); }; // Vega isn't told: no reply to wait for, the box stays
     box.append(dismiss);
   }
   return box;
@@ -315,7 +323,7 @@ msgEl.addEventListener('keydown', e => {
 addEventListener('keydown', e => {
   if (!/^[1-9]$/.test(e.key) || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open) return;
   if (e.target.closest('input, textarea, [contenteditable]') || !list.hidden) return; // a dialog's options (mock.js) have the keys then
-  const b = msgEl.querySelectorAll('.picks[role=group] .pick')[e.key - 1];
+  const b = msgEl.querySelector('.picks[role=group]')?.querySelectorAll('.pick')[e.key - 1]; // the first group's: an email's under a question is tapped
   if (b) { e.preventDefault(); b.click(); }
 });
 function unreply() { replyTo = null; mine(!form.classList.contains('wait')); }
@@ -462,7 +470,7 @@ form.addEventListener('submit', async e => {
   // A send moves the box on (rules 3, 5)
   const q = answers && server.state.messages.find(m => m.q?.id === answers)?.q;
   lastSaid = { text, files: sending };
-  onSend({ text, note: q ? `Your answer to Q${q.n}` : '', files: sending, nonce });
+  const undo = onSend({ text, note: q ? `Your answer to Q${q.n}` : '', files: sending, nonce });
   render();
   const r = await sent;
   if (!r.error) { keepPicked(picked); return; } // gone through: only what was picked since is kept
@@ -472,6 +480,7 @@ form.addEventListener('submit', async e => {
   if (!picked.length) { picked = sending; renderPicked(); } // not sent: the files are back on the input
   if (!input.value) { input.value = text; input.dispatchEvent(new Event('input')); }
   if (expecting?.nonce === nonce) expecting = null;
+  undo(); // not sent: the box shows what it showed
   if (answers && server.state.messages.some(m => m.q?.id === answers && m.q.status === 'open')) { replyTo = answers; mine(true); }
   render();
   oops(again ? `${r.error} It goes again once the connection is back.` : r.error);
@@ -889,11 +898,19 @@ function render() {
   renderMail();
   renderQueue(v.queue);
   const rs = rowsNow();
-  if (v.loaded && !opened) { opened = true; at = rs.findLast(vega)?.id ?? null; rs.filter(vega).forEach(m => preload.add(m.id)); } // rule 1: Vega's last message
-  arrive(rs);
+  if (v.loaded && !opened) { // rule 1: Vega's last message (a send before the thread came: its status waits for what comes after that)
+    opened = true; at = rs.findLast(vega)?.id ?? null; rs.filter(vega).forEach(m => preload.add(m.id));
+    if (awaiting) awaiting.after = at;
+  }
+  if (opened && at && !rs.some(m => m.id === at)) at = rs.findLast(vega)?.id ?? null; // its message trimmed off the thread: the last
+  if (awaiting?.after && !rs.some(m => m.id === awaiting.after)) awaiting.after = rs.findLast(vega)?.id ?? null;
+  const sent = awaiting?.box?.nonce && server.state.messages.find(m => m.utterance === `chat-${awaiting.box.nonce}`);
+  arrive(rs, (sent ? !!sent.awaitsReply : !!awaiting?.box?.nonce && !awaiting.box.note) && (!!expecting || v.working || v.queue.length > 0));
   const why = !v.connected ? 'I can\'t hear you right now: the connection dropped. Trying again…'
     : !v.running && !v.down ? 'I\'m not running yet, so I can\'t pick up your messages.' : '';
-  const yoursWaits = !!expecting || v.working || v.queue.length > 0 ; // a message of yours, sent and not yet answered
+  // A message of yours, sent and not yet answered; or a turn on what you sent while the box waits (an answer awaits no reply, so
+  // it is not Vega's current request): the status shows
+  const yoursWaits = !!expecting || v.working || v.queue.length > 0 || (!!awaiting && !!server.state.status.working);
   mode = why ? 'notice' : v.down ? 'down' : v.dialog ? 'dialog' : yoursWaits ? 'status' : '';
   if (mode !== 'dialog') unstick();
   if (mode !== 'down') undown();
@@ -939,7 +956,8 @@ function render() {
   if (err) {
     server.state.error = '';
     oops(err.text);
-    if (err.id && server.state.messages.find(m => m.id === msgEl.dataset.id)?.q?.id === err.id) msgEl.querySelector('.picks.sent')?.classList.remove('sent');
+    if (err.id && undoAnswer?.id === err.id) { undoAnswer.undo(); undoAnswer = null; } // the box goes back to the question
+    if (err.id) msgEl.querySelectorAll('.picks.sent').forEach(g => g.classList.remove('sent')); // its choices come back
   }
 }
 

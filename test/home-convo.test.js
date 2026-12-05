@@ -176,3 +176,55 @@ test('Home: your box is the message the shown one answers: a second reply to it 
     assert.equal(await page.evaluate('document.querySelector(".yours .you")'), null);
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+// protects: Dismiss tells Vega nothing, so the box stays (no "Sent. Nothing back" waiting for a reply that never comes); with an
+//   open email's Send · Edit · Not now under a question, a number key picks the question's choice, never the email's Send; an
+//   answer the server refuses puts the box back on the question with its choices
+test('Home: Dismiss keeps the box; number keys pick the question, not an open email under it; a refused answer comes back', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+  const dir = seededDir();
+  const step = process.env.FAKE_STEP_MS;
+  process.env.FAKE_STEP_MS = '20000'; // no scripted turn ends inside the test
+  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 } });
+  if (step === undefined) delete process.env.FAKE_STEP_MS; else process.env.FAKE_STEP_MS = step;
+  const page = await chrome();
+  const mcp = (name, args) => fetch(`http://127.0.0.1:${app.port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${app.billion.token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }).then(r => r.json());
+  const PICKS = '[...document.querySelectorAll(".say .msg .picks[role=group]")].map(g => [...g.querySelectorAll(".pick strong")].map(s => s.textContent).join("|")).join(" / ")';
+  const reach = async text => { await page.until(`${NEXT} >= 1`, 8000); await page.evaluate('document.querySelector(".say .next").click()'); await page.until(`${TEXT}.startsWith(${JSON.stringify(text)})`, 5000); };
+  try {
+    await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1280, height: 860 });
+    await page.until(`${SHOWN} === "m2"`);
+    // Dismiss, caught up: the box stays on the question, no status, nothing waiting
+    await mcp('notify_user', { text: 'Rotate the staging keys tonight?', choices: ['Yes', 'Later'] });
+    await reach('Rotate the staging keys');
+    const q = await page.evaluate(SHOWN);
+    await sleep(500); // a control that just appeared ignores a press for a moment
+    await page.evaluate('[...document.querySelectorAll(".say .msg .btn")].find(b => b.textContent === "Dismiss").click()');
+    await page.until(`!document.querySelector(".say .msg .picks[role=group]")`, 5000);
+    await sleep(500);
+    assert.equal(await page.evaluate(SHOWN), q, 'the box stays on the dismissed question');
+    assert.doesNotMatch(await page.evaluate(TEXT), /Nothing back/);
+    assert.equal(await page.evaluate(LIVE), false, 'no status: Vega is not told');
+
+    // An open email draft, then a question: the email's choices sit under the question's; 3 is no key of the question's
+    await mcp('show_email_draft', { draft_id: 'r-9', text: 'I drafted a note to the venue.', draft: { to: 'Pine Hall', subject: 'Saturday', body: 'Hello,\n\nWe arrive at 9.' } });
+    await reach('I drafted a note');
+    await mcp('notify_user', { text: 'Which room for the demo?', choices: ['North', 'South'] });
+    await reach('Which room');
+    assert.equal(await page.evaluate(PICKS), 'North|South / Send|Edit|Not now');
+    await page.evaluate('document.activeElement?.blur()');
+    await sleep(500);
+    await page.key('3');
+    await sleep(500);
+    assert.equal(app.chat.messages().find(m => m.q?.email)?.q.status, 'open', 'the email is not sent by 3');
+
+    // A refused answer: the box is back on the question, its choices live again
+    const answer = app.chat.answer;
+    app.chat.answer = () => ({ error: 'That question is gone.' });
+    await page.key('1');
+    await page.until('document.querySelector(".oops")?.textContent.includes("That question is gone")', 5000);
+    app.chat.answer = answer;
+    await page.until(`!document.querySelector(".say .msg .picks[role=group].sent") && ${TEXT}.startsWith("Which room")`, 5000);
+    assert.equal(await page.evaluate('document.querySelector(".yours .you")'), null, 'not your answer over a status');
+  } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
+});

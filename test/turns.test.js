@@ -409,3 +409,35 @@ test('a reply\'s picture from an allowed folder is copied into the Backpack and 
     assert.ok(existsSync(join(t.dir, 'attachments', reply.files[0].id, 'chart.png')));
   } finally { t.done(); }
 });
+
+// Value: protects=a mid-turn line binds only to a message still waiting for its reply, and a closing text that repeats a mid-turn
+//   line answering nothing loses that binding; fails_when=a question asked after Vega answered the message is shown under it, or the
+//   repeated line becomes what reads as that message's reply; seam=createChat+createTurns
+test('a mid-turn line binds to a message still waiting; repeated as a closing text that answers nothing, it loses the binding', () => {
+  const t = setup();
+  try {
+    const m = t.say('Check the certificates');
+    t.prompt(`${PREFIX} Check the certificates`);
+    t.chat.tellUser('Looking now.');
+    assert.deepEqual([t.vega().at(-1).replyTo, t.vega().at(-1).midTurn], [m.id, true], 'mid-turn, while the message waits: bound');
+    t.chat.tellUser('All three renew in May.', m.id); // answered early, by reply_to
+    assert.equal(m.awaitsReply, false);
+    t.chat.notifyUser('Renew them now?', { choices: ['Yes', 'No'] });
+    const q = t.vega().at(-1);
+    assert.equal(q.replyTo, undefined, 'the message has its answer: a question after it is not bound to it');
+    assert.equal(q.midTurn, undefined);
+    t.stop({ last_assistant_message: 'Looking now.' }); // the closing text repeats the first line, and answers nothing
+    const same = t.vega().filter(x => x.text === 'Looking now.');
+    assert.equal(same.length, 1);
+    assert.equal(same[0].replyTo, undefined, 'the reply answers nothing: its mid-turn binding goes');
+    assert.equal(same[0].midTurn, undefined);
+
+    // Still waiting when the turn ends: the repeated line is the message's reply
+    const n = t.say('Ping the venue');
+    t.prompt(`${PREFIX} Ping the venue`, 'p2');
+    t.chat.tellUser('Calling them now.');
+    assert.equal(t.vega().at(-1).replyTo, n.id);
+    t.stop({ last_assistant_message: 'Calling them now.' }, 'p2');
+    assert.deepEqual(t.vega().filter(x => x.text === 'Calling them now.').map(x => [x.replyTo, !!x.midTurn]), [[n.id, false]]);
+  } finally { t.done(); }
+});
