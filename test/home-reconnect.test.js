@@ -16,7 +16,7 @@ import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 import { proxy } from './dead-link.js';
 
-const LINE = 'document.querySelector(".convo").textContent'; // the conversation
+const LINE = 'document.querySelector(".say").textContent'; // the conversation
 const CHIPS = 'JSON.stringify([...document.querySelectorAll(".picked .text")].map(e => e.textContent))';
 const PICK = (name, body) => `(() => {
   const dt = new DataTransfer();

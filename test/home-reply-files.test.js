@@ -19,13 +19,13 @@ import { KOKORO_PAGE } from './kokoro-page.js';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const STUB = `${KOKORO_PAGE}
 window.__ttsMs = 10;`;
-const BOX = `(() => { const e = [...document.querySelectorAll('.convo .said.by')].findLast(x => x.querySelector('.figs')), l = e?.querySelector('.body'), f = l?.querySelector('.figs'); return f && JSON.stringify({
+const BOX = `(() => { const f = document.querySelector('.say .msg .figs'); return f && JSON.stringify({
   lineW: f.clientWidth, overflow: document.documentElement.scrollWidth - innerWidth,
   figs: [...f.querySelectorAll('figure')].map(x => { const a = x.querySelector('a.fig'), i = a.querySelector('img'); return { href: a.getAttribute('href'), target: a.target, w: Math.round(a.getBoundingClientRect().width), loaded: i.complete && i.naturalWidth > 0, cap: x.querySelector('figcaption .nm').textContent }; }),
   files: [...f.querySelectorAll('a.file')].map(a => ({ href: a.getAttribute('href'), name: a.querySelector('.nm').textContent })),
 }); })()`;
 
-test('Vega\'s reply shows its pictures large in the conversation and on the Bulletin; Read speaks the words only', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+test('Vega\'s reply shows its pictures large in the box and on the Bulletin; Read speaks the words only', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sq-rfig-')), out = realpathSync(mkdtempSync(join(tmpdir(), 'sq-rfig-out-')));
   writeFileSync(join(out, 'contact-sheet.png'), png(1600, 500, (x, y) => [x % 200 < 190 ? 200 : 40, 120, y % 100 < 90 ? 90 : 30]));
   writeFileSync(join(out, 'notes.pdf'), '%PDF-1.4');
@@ -36,11 +36,13 @@ test('Vega\'s reply shows its pictures large in the conversation and on the Bull
   try {
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: STUB });
     await page.open(home, { cookie: app.cookie });
-    await page.until('!!document.querySelector(".convo .entries > li")');
+    await page.until('!!document.querySelector(".say .msg:not(:empty)")');
     await page.evaluate('document.querySelector(".tool[aria-pressed]").click()'); // Read on
     await page.until('window.__said.join(" ").includes("aloud")');
     const r = await mcp('tell_user', { text: 'Here is the contact sheet.', files: [join(out, 'contact-sheet.png'), join(out, 'notes.pdf')] });
     assert.ok(!r.isError, JSON.stringify(r));
+    await page.until('!document.querySelector(".say .next").hidden', 10000); // Vega's own: behind Next
+    await page.evaluate('document.querySelector(".say .next").click()');
     const m = app.chat.messages().findLast(x => x.files);
     const [sheet, pdf] = m.files;
     await page.until(`(${BOX}) && JSON.parse(${BOX}).figs[0]?.loaded`, 10000);

@@ -25,13 +25,13 @@ test('Home and Party: Billion down says "I\'ve stopped; restarting in …", and 
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
     await page.until('document.querySelector(".line.down")', 15000);
-    assert.match(await page.evaluate('document.querySelector(".line").textContent'), /^I've stopped; restarting in (59|60)s…$/);
+    assert.match(await page.evaluate('document.querySelector(".live .line").textContent'), /^I've stopped; restarting in (59|60)s…$/);
     assert.match(await page.evaluate('document.querySelector(".sub").textContent'), /exited|waits/);
     const start = '[...document.querySelectorAll(".also .btn")].find(b => b.textContent === "Start now" && b.offsetParent)';
     assert.ok(await page.evaluate(`!!${start}`), 'a Start now button');
-    const first = await page.evaluate('document.querySelector(".line").textContent');
+    const first = await page.evaluate('document.querySelector(".live .line").textContent');
     await sleep(2100);
-    assert.notEqual(await page.evaluate('document.querySelector(".line").textContent'), first, 'the countdown ticks');
+    assert.notEqual(await page.evaluate('document.querySelector(".live .line").textContent'), first, 'the countdown ticks');
     await page.evaluate(`${start}.click()`);
     await page.until('!document.querySelector(".line.down")', 5000);
     assert.equal(launches, 2, 'started at once, not after the minute');
@@ -56,11 +56,11 @@ test('Home and Party: Claude Code missing or signed out says what to do, not a c
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
     await page.until('document.querySelector(".line.down")', 15000);
-    assert.equal(await page.evaluate('document.querySelector(".line").textContent'), 'I can\'t start: Claude Code isn\'t installed on this computer.');
+    assert.equal(await page.evaluate('document.querySelector(".live .line").textContent'), 'I can\'t start: Claude Code isn\'t installed on this computer.');
     assert.match(await page.evaluate('document.querySelector(".sub").textContent'), /^Install it from claude\.com\/claude-code and run claude once in a terminal to sign in, then press Start now\./);
     assert.equal(await page.evaluate('document.querySelector(".sub a").href'), 'https://claude.com/claude-code');
     await sleep(1200);
-    assert.equal(await page.evaluate('document.querySelector(".line").textContent'), 'I can\'t start: Claude Code isn\'t installed on this computer.', 'no countdown');
+    assert.equal(await page.evaluate('document.querySelector(".live .line").textContent'), 'I can\'t start: Claude Code isn\'t installed on this computer.', 'no countdown');
     await page.open(`http://127.0.0.1:${app.port}/party.html`, { cookie: app.cookie });
     await page.until('document.querySelector(".peek.start")', 8000);
     assert.match(await page.evaluate('document.body.innerText'), /Can't start: Claude Code isn't installed/);
@@ -69,7 +69,7 @@ test('Home and Party: Claude Code missing or signed out says what to do, not a c
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
     await page.until('document.querySelector(".line.down")', 8000);
     await page.evaluate('[...document.querySelectorAll(".also .btn")].find(b => b.textContent === "Start now").click()');
-    await page.until('document.querySelector(".line").textContent === "I can\'t start: Claude Code isn\'t signed in."', 8000);
+    await page.until('document.querySelector(".live .line").textContent === "I can\'t start: Claude Code isn\'t signed in."', 8000);
     assert.match(await page.evaluate('document.body.innerText'), /Claude Code still isn't signed in/);
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });

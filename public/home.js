@@ -1,10 +1,20 @@
-// Home: talking to Vega, live on Star Quest's server (billion.js). Vega's box is the conversation itself: every message
-// the thread holds (server state.messages, as logRows lists them), yours and Vega's, oldest first and newest at the
-// bottom, in the order the server keeps them. Nothing is paged, grouped, held back or reordered here (12/4: "Make it
-// simple, just show what the logs show"). A question carries its choices in the list, an email draft its Send and
-// Not now; the one live line under the list says what Vega is doing while a message of yours waits.
-// Beside it, as before: the Queue and What I'm doing papers, an email draft's letters, Vega's terminal (term.js,
-// Party's), Read aloud, the mic and attachments. mock.js (loaded first, a classic script) supplies mark and the menu keys.
+// Home: talking to Vega, live on Star Quest's server (billion.js). Vega's box shows one of Vega's messages at a time: a pointer
+// into the Log's own list (logRows, the same messages in the same order as the Log). 12/4: "Log is still log. But chat doesn't
+// need to be smart." The owner's rules:
+//   1. A page load shows Vega's last message.
+//   2. The box shows one pair: your message and Vega's message that answers it (its replyTo), or Vega's message alone when it
+//      said it on its own (a cycle, a routine). It stays until you press Next, which moves to the next pair: Vega's next message
+//      in the Log after the one shown. With none, there is no Next; else Next says how many, "Next (2)".
+//   3. A send (answering or dismissing a question counts as one) while messages wait behind Next leaves the box as it is: your
+//      message is on the step paper, quoted, with Vega's working status (renderLedger), and comes into the box with its reply
+//      when Next reaches it.
+//   4. A send with nothing waiting shows the new pair at once: your message in your box, Vega's working status in its box, and
+//      the first message of Vega's that comes replaces the status (the status is not a message, so rule 2 doesn't hold it).
+//   5. A page load during a turn: Vega's last message, and the status on the step paper.
+// The box shows the message as the Log has its words, with its files and a question's choices; a long one scrolls inside it.
+// Next is the hint (with how many wait), Enter on an empty input, or a tap on the box.
+// Beside it: the Queue and What I'm doing papers, an email draft's letters, Vega's terminal (term.js, Party's), Read aloud, the
+// mic and attachments. mock.js (loaded first, a classic script) supplies mark and the menu keys.
 import { connect, view, badges, fileSize, figures, logRows } from './billion.js';
 import { terminal, restartIn } from './term.js';
 import { render as md } from './md.js';
@@ -12,7 +22,7 @@ import { dictation, readVoiceSetup } from './voice.js';
 import * as aloud from './readaloud.js';
 
 const $ = s => document.querySelector(s);
-const room = $('.room'), dlg = $('.dlg'), plate = $('.plate'), convo = $('.convo'), entries = $('.convo .entries'), jump = $('.jump');
+const room = $('.room'), dlg = $('.dlg'), plate = $('.plate'), yours = $('.yours'), say = $('.say'), msgEl = $('.say .msg'), hint = $('.say .next');
 const live = $('.live'), lineEl = $('.live .line'), subEl = $('.live .sub'), oopsEl = $('.oops');
 const list = $('.choices'), also = $('.also'), form = $('.reply'), input = $('#say');
 const papers = $('.papers'), ledger = $('.ledger'), rows = $('.ledger ol');
@@ -21,110 +31,229 @@ const termTool = $('.tool[aria-haspopup=dialog]'), termEl = $('#term'), readTool
 const lettersEl = $('.letters'), cameEl = $('.letter.came'), draftLetter = $('.letter.draft'), draftEl = $('#draft');
 
 const phone = matchMedia('(max-width: 760px)');
+const keyboard = matchMedia('(hover: hover)').matches; // on a touch screen focus stays put: moving it would close the keyboard
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const armed = () => { const at = Date.now() + 400; return () => Date.now() >= at; }; // a control that just appeared ignores a press meant for the last thing
 const HELLO = 'Hello. I\'m Vega, your steward. Tell me what needs doing in plain words and I\'ll make it a quest, put a worker on it and see it through. You\'ll only hear from me when something needs your decision.';
 
 const server = connect();
 let v = view(server.state);
-
-// ----- the conversation: the Log's entries (logRows), one renderer. Each entry: who said it and when, the words (markdown for
-// either side, md.js's safe subset), what an answer answers (reQ), an email draft's recipient, the answer a question got, the files.
-// An open question adds its choices, an open email draft its Send · Edit · Not now (controls). Rebuilt only where an entry changed
 const hhmm = at => { const d = new Date(at); return Number.isNaN(+d) ? '' : (d.toDateString() === new Date().toDateString() ? '' : `${d.toLocaleDateString([], { weekday: 'short' })} `) + d.toTimeString().slice(0, 5); };
-const who = m => (m.from === 'billion' ? 'Vega' : m.re ? `You, to Q${m.re}` : m.reNote ? `You, re note${m.reNote.num ? ` ${m.reNote.num}` : ''}` : 'You');
-function entry(m) {
-  const li = document.createElement('li');
-  li.className = m.from === 'billion' ? 'said by' : 'said';
-  li.dataset.id = m.id;
-  li.innerHTML = '<b><span></span><time></time></b><div class="body"></div>';
-  li.querySelector('span').textContent = who(m);
-  li.querySelector('time').textContent = hhmm(m.at);
-  if (m.queued) li.querySelector('b').append(Object.assign(document.createElement('small'), { className: 'state', textContent: 'Waiting for Vega' })); // on the Queue paper too, where it can be withdrawn
-  const body = li.querySelector('.body');
-  if (m.reQ) body.append(Object.assign(document.createElement('p'), { className: 're', textContent: m.reQ.about })); // the header names Qn
-  if (m.text) body.append(md(m.edited && m.text === 'Send' ? 'Send, with your edits' : m.text)); // the safe markdown subset (md.js), as the Log always had it
-  if (m.q?.email) body.append(Object.assign(document.createElement('p'), { textContent: `Email to ${m.q.email.draft.to}: ${m.q.email.draft.subject}` }));
-  if (m.q?.answer) body.append(Object.assign(document.createElement('p'), { className: 'chose', textContent: !m.q.choices || m.q.choices.includes(m.q.answer) ? `You chose ${m.q.answer}${m.q.edit ? ', with your changes' : ''}.` : `Q${m.q.n}: you answered in your own words.` }));
-  if (m.files?.length) body.append(figures(m.files, { onLoad: stick })); // in the Backpack: a picture as a print, else the clip and name; each opens it
-  const c = controls(m);
-  if (c) li.append(c);
-  return li;
+
+// ----- the pointer. at: the id of the Vega message the box shows (null before there is one). awaiting: a send that had no newer
+// message to move to (rule 4): { after: the id the box was on, box: your words for your box over it }; the box shows the status
+// until a message of Vega's after that one is in the Log, and then shows it. Nothing but a send or Next moves the pointer
+let at = null, awaiting = null, opened = false;
+const vega = m => m.from === 'billion';
+const rowsNow = () => logRows(server.state.messages);
+const after = (rs, id) => { const i = id ? rs.findIndex(m => m.id === id) : -1; return rs.slice(i + 1).filter(vega); }; // Vega's messages after it
+const ahead = rs => (awaiting ? [] : after(rs, at)); // Next's count
+// The status is not a message: the first of Vega's after the send replaces it
+function arrive(rs) {
+  const n = awaiting && after(rs, awaiting.after)[0];
+  if (n) { at = n.id; awaiting = null; }
 }
-// The open question an entry asks, as the thread has it now. Of the email drafts, only the latest is answerable (its letters are up)
+// Next: the next pair, Vega's next message after the one shown
+function next() {
+  const n = awaiting ? null : after(rowsNow(), at)[0];
+  if (!n) return false;
+  hush(); // the voice reads what the box shows: it moves on, so does the voice
+  at = n.id;
+  render();
+  return true;
+}
+// A send (an answer to a question, or dismissing one, too; box: your words, for your box). With messages waiting behind Next, the
+// box stays: what you sent is on the step paper, quoted, with Vega's status, and comes into the box when Next reaches its reply.
+// With nothing waiting, the new pair shows at once: your words in your box, Vega's status in its box until its first message
+// comes (rule 4). The one place that decides, so a change of that rule is a change here
+function onSend(box) {
+  if (!awaiting && after(rowsNow(), at).length) return;
+  hush();
+  awaiting = { after: awaiting?.after ?? at, box };
+}
+
+// ----- the Log: a letter like any other evidence. Vega steps aside and it takes the paper's place. Every message, oldest first,
+// opened at the newest: what the box hasn't shown is here
+const logbook = $('#log'), logEntries = $('#log .entries'), logTool = $('.tool[aria-controls=log]');
+const reading = () => room.classList.contains('reading');
+function shut() {
+  if (!reading()) return;
+  room.classList.remove('reading');
+  logTool.setAttribute('aria-expanded', false);
+  fold();
+}
+logTool.addEventListener('click', () => {
+  if (reading()) return shut();
+  room.classList.add('reading');
+  logTool.setAttribute('aria-expanded', true);
+  fold();
+  logbook.scrollTop = logbook.scrollHeight;
+  logbook.focus({ preventScroll: true });
+});
+logbook.querySelector('.shut').addEventListener('click', shut);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !termEl.open) shut(); });
+let logged = '';
+// Your answer to a question is led by what it answers, quoted under "You, to Q60" (reQ): "Acme: did you sign…?", so a reply hours
+// after the question still reads against it. An answer from before the thread kept taps is filled in from its question (logRows)
+function renderLog(messages) {
+  const key = messages.map(m => m.id + (m.cancelled ? 'c' : '') + (m.q?.status ?? '') + (m.q?.answeredAt ?? '') + (m.q?.sent ? 's' : '') + m.text.length).join();
+  if (key === logged) return;
+  logged = key;
+  const end = logbook.scrollHeight - logbook.scrollTop - logbook.clientHeight < 4;
+  logEntries.replaceChildren(...logRows(messages).map(m => {
+    const li = document.createElement('li');
+    li.className = m.from === 'billion' ? 'said by' : 'said';
+    li.dataset.id = m.id;
+    li.innerHTML = '<b><span></span><time></time></b><div class="body"></div>';
+    li.querySelector('span').textContent = m.from === 'billion' ? 'Vega' : m.re ? `You, to Q${m.re}` : m.reNote ? `You, re note${m.reNote.num ? ` ${m.reNote.num}` : ''}` : 'You';
+    li.querySelector('time').textContent = hhmm(m.at);
+    const body = li.querySelector('.body');
+    if (m.reQ) body.append(Object.assign(document.createElement('p'), { className: 're', textContent: m.reQ.about })); // the header names Qn
+    body.append(md(m.edited && m.text === 'Send' ? 'Send, with your edits' : m.text));
+    if (m.q?.email) body.append(Object.assign(document.createElement('p'), { textContent: `Email to ${m.q.email.draft.to}: ${m.q.email.draft.subject}` }));
+    if (m.q?.answer) body.append(Object.assign(document.createElement('p'), { textContent: !m.q.choices || m.q.choices.includes(m.q.answer) ? `You chose ${m.q.answer}${m.q.edit ? ', with your changes' : ''}.` : `Q${m.q.n}: you answered in your own words.` }));
+    if (m.files?.length) body.append(figures(m.files)); // in the Backpack: a picture as a small print, else the clip and name; each opens it
+    return li;
+  }));
+  if (end) logbook.scrollTop = logbook.scrollHeight;
+}
+
+// ----- the box: the message at the pointer, as the Log has its words (markdown, md.js's safe subset), its files, an email
+// draft's recipient, the answer a question got; an open question adds its choices, an open email draft its Send · Edit · Not now.
+// Rebuilt only when what it shows changes (a screen reader would read it again)
 const openQ = m => (m.q?.status === 'open' && !m.cancelled && (!m.q.email || v.email?.m.id === m.id) ? m.q : null);
-// What an entry's controls depend on, so an entry is rebuilt when they change
-const ctlKey = m => { const q = openQ(m); return q ? `${q.id}${q.email ? `:${v.email.state}:${editing}` : ''}:${replyTo === q.id}` : m.noReply && m.id === lastVega()?.id ? 'term' : ''; };
-const keyOf = m => [m.id, m.text, m.q?.status, m.q?.answer, m.q?.answeredAt, m.q?.edit ? 'e' : '', m.queued ? 'w' : '', m.reQ?.about, (m.files || []).map(f => f.id).join('.')].join('|');
-const lastVega = () => server.state.messages.findLast(m => m.from === 'billion' && !m.cancelled && !m.screen);
-
-// ----- scrolling: the list keeps to its newest message while you are at the bottom: a new message scrolls it down. Scrolled up
-// to read, it stays where you are and a "new messages" control over its foot takes you down. A message of yours always brings you down to it
-const AT_END = 24; // px: this close to the bottom counts as there
-const atEnd = () => convo.scrollHeight - convo.scrollTop - convo.clientHeight < AT_END;
-let following = true, unseen = 0;
-function toEnd() { convo.scrollTop = convo.scrollHeight; following = true; setUnseen(0); }
-function setUnseen(n) {
-  unseen = n;
-  jump.hidden = !n;
-  jump.querySelector('span').textContent = n === 1 ? '1 new message' : `${n} new messages`;
+const ctlKey = m => { const q = openQ(m); return q ? `${q.id}${q.email ? `:${v.email.state}:${editing}` : ''}:${replyTo === q.id}` : m.noReply ? 'term' : ''; };
+const keyOf = m => [m.id, m.text, m.q?.status, m.q?.answer, m.q?.answeredAt, m.q?.edit ? 'e' : '', (m.files || []).map(f => f.id).join('.'), ctlKey(m)].join('|');
+function words(m) {
+  const frag = document.createDocumentFragment();
+  if (m.text) frag.append(md(m.text));
+  if (m.q?.email) frag.append(Object.assign(document.createElement('p'), { className: 'chose', textContent: `Email to ${m.q.email.draft.to}: ${m.q.email.draft.subject}` }));
+  if (m.q?.answer) frag.append(Object.assign(document.createElement('p'), { className: 'chose', textContent: !m.q.choices || m.q.choices.includes(m.q.answer) ? `You chose ${m.q.answer}${m.q.edit ? ', with your changes' : ''}.` : `Q${m.q.n}: you answered in your own words.` }));
+  if (m.files?.length) frag.append(figures(m.files, { onLoad: () => mark(msgEl) })); // in the Backpack: a picture as a print, else the clip and name
+  const c = controls(m);
+  if (c) frag.append(c);
+  return frag;
 }
-const edge = () => { mark(convo); convo.classList.toggle('above', convo.scrollTop > 2); }; // more above or below than shows: that edge fades
-const stick = () => { if (following) convo.scrollTop = convo.scrollHeight; edge(); }; // something grew (a picture loaded, the window resized)
-convo.addEventListener('scroll', () => { following = atEnd(); if (following && unseen) setUnseen(0); edge(); }, { passive: true });
-jump.addEventListener('click', () => { toEnd(); convo.focus({ preventScroll: true }); });
-{ const grew = new ResizeObserver(stick); grew.observe(convo); grew.observe(entries); }
-
-let shownKeys = new Map(), loadedOnce = false;
-function renderConvo() {
-  const rowsNow = logRows(server.state.messages);
-  const was = new Map([...entries.querySelectorAll(':scope > li[data-id]')].map(li => [li.dataset.id, li]));
-  const keys = new Map(), added = [];
-  let prev = null;
-  for (const m of rowsNow) {
-    const key = keyOf(m), ctl = ctlKey(m), had = shownKeys.get(m.id);
-    let li = was.get(m.id);
-    if (!li || had?.key !== key) {
-      const fresh = entry(m);
-      if (li) li.replaceWith(fresh); else added.push(m);
-      li = fresh;
-    } else if (had.ctl !== ctl) { // only its controls changed: swap them, not the words (a screen reader would read the entry again)
-      li.querySelector(':scope > .picks')?.remove();
-      const c = controls(m);
-      if (c) li.append(c);
-    }
-    was.delete(m.id);
-    keys.set(m.id, { key, ctl });
-    if (prev ? prev.nextElementSibling !== li : entries.firstElementChild !== li) (prev ? prev.after(li) : entries.prepend(li));
-    prev = li;
+let shownKey = null, shownId = null;
+function renderBox() {
+  const rs = rowsNow();
+  const i = at ? rs.findIndex(m => m.id === at) : -1, m = awaiting ? null : rs[i] ?? null;
+  // Nothing of Vega's yet (or the thread not here yet): the hello. A send waiting on Vega with the status gone (its turn ended
+  // with nothing said here): say it went
+  const show = m ?? (awaiting ? null : { id: 'hello', from: 'billion', text: HELLO });
+  const idle = !!awaiting && live.hidden;
+  // An open email draft's choices stay under whatever the box shows: its letters are up, and only Send or Not now decide it
+  const mail = v.email?.state === 'open' && show?.id !== v.email.m.id ? v.email.m : null;
+  const key = (show ? keyOf(show) : idle ? 'sent' : 'waiting') + (mail ? `|${ctlKey(mail)}` : '');
+  if (key !== shownKey) {
+    const moved = (show?.id ?? null) !== shownId;
+    shownKey = key;
+    shownId = show?.id ?? null;
+    msgEl.replaceChildren(...(show ? [words(show)] : idle ? [Object.assign(document.createElement('p'), { className: 'chose', textContent: 'Sent. Nothing back from me yet.' })] : []), ...(mail ? [controls(mail)] : []));
+    msgEl.hidden = !show && !idle && !mail;
+    msgEl.dataset.id = show && show.id !== 'hello' ? show.id : '';
+    if (moved) { msgEl.scrollTop = 0; msgEl.classList.remove('came'); void msgEl.offsetWidth; msgEl.classList.add('came'); if (show) readShown(show); } // it fades up: the box moved
+    keyed(moved);
   }
-  was.forEach(li => li.remove()); // withdrawn, or dropped from the thread
-  shownKeys = keys;
-  // Sent from here and not in the thread yet: under the rest, until the server has it
-  let pending = entries.querySelector('.pending');
-  if (pending) { if (expecting && pending.dataset.nonce === expecting.nonce && !rowsNow.some(m => m.utterance === `chat-${expecting.nonce}`)) entries.append(pending); else { pending.remove(); pending = null; } }
-  // Before the thread has arrived (or when it holds nothing), Vega's hello stands alone
-  let hello = entries.querySelector('.hello');
-  if (!rowsNow.length && !pending) {
-    if (!hello) { hello = entry({ id: 'hello', from: 'billion', text: HELLO }); hello.classList.add('hello'); delete hello.dataset.id; hello.querySelector('time').remove(); entries.append(hello); }
-  } else hello?.remove();
-  if (!v.loaded) return;
-  if (!loadedOnce) { loadedOnce = true; toEnd(); return; } // the page opens at the newest
-  if (!added.length) return edge();
-  added.forEach(m => entries.querySelector(`[data-id="${CSS.escape(m.id)}"]`)?.classList.add('new'));
-  if (added.some(m => m.from !== 'billion' && m.utterance === `chat-${lastSent}`)) return toEnd(); // yours: down to it
-  if (!following) return setUnseen(unseen + added.filter(m => m.from === 'billion').length);
-  toEnd();
-  edge();
+  mark(msgEl);
+  renderYours(rs, m);
+  const n = ahead(rs).length;
+  hint.hidden = !n;
+  hint.dataset.count = n;
+  hint.querySelector('.pg').textContent = n ? `Next (${n})` : '';
 }
+// Your box over Vega's: while the box waits on Vega (the status), what you sent; else your message the shown one answers (its
+// replyTo, which the server binds to the message of yours its turn took in). One of Vega's own (a cycle, a routine): none
+let yoursKey = null;
+function renderYours(rs, m) {
+  const own = m?.replyTo ? rs.find(x => x.id === m.replyTo && x.from === 'owner') : null;
+  // While it waits on Vega, your words as sent; once the thread has them, its copy (the files' Backpack links)
+  const mine = awaiting?.box?.nonce ? rs.find(x => x.utterance === `chat-${awaiting.box.nonce}`) : null;
+  const of = m => ({ text: m.text, note: leadOf(m), files: m.files, id: m.id });
+  const box = mine ? of(mine) : awaiting ? awaiting.box : own ? of(own) : null;
+  const key = box ? JSON.stringify([box.id ?? 'sending', box.text, box.note, (box.files || []).map(f => f.id ?? f.name)]) : '';
+  if (key === yoursKey) return;
+  yoursKey = key;
+  yours.querySelectorAll('.you').forEach(el => { release(el); el.remove(); });
+  if (!box) return;
+  const el = yourBox(box.text, box.note, box.files);
+  yours.append(el);
+  clamped(el);
+}
+// What a message of yours answers, over its box: the question or note, as the Log names it
+const leadOf = m => {
+  const what = m.re ? `Your answer to Q${m.re}` : m.reNote ? `Your reply to note${m.reNote.num ? ` ${m.reNote.num}` : ''}` : '';
+  const about = (m.re ? m.reQ?.about : m.reNote?.about) || '';
+  return what && about ? `${what} · ${about}` : what;
+};
+// Your box: what you said, its first lines, with Show all when there is more. Plain text, never parsed. note: a line over it
+// ("Your answer to Q2"). files: what went with it, under the words; files alone, no words, is a box too
+function yourBox(text, note = '', files = []) {
+  const el = document.createElement('div');
+  el.className = 'you';
+  el.innerHTML = '<b>You</b><small></small><p></p><button class="more" type="button" aria-expanded="false" hidden>Show all</button>';
+  el.querySelector('p').textContent = text || '';
+  if (note) Object.assign(el.querySelector('small'), { textContent: note, title: note }); else el.querySelector('small').remove();
+  attach(el, files);
+  return el;
+}
+// The box's files: the clip and the name, opening it in the Backpack once the server has it; an image shows small too.
+// files: the thread's ({ id, name, type }), or while sending the File itself, shown from an object URL that goes with the box
+const isImage = f => /^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(f.type || '');
+function attach(el, files) {
+  if (!files?.length) return;
+  const ul = document.createElement('ul');
+  ul.className = 'att';
+  ul.ariaLabel = 'Attached';
+  for (const f of files) {
+    const li = document.createElement('li');
+    const href = f.id ? `/backpack/${encodeURIComponent(f.id)}/${encodeURIComponent(f.name)}` : '';
+    const a = href ? Object.assign(document.createElement('a'), { href, target: '_blank', rel: 'noopener noreferrer' }) : document.createElement('span');
+    a.className = 'file';
+    a.title = f.size ? `${f.name}, ${fileSize(f.size)}` : f.name;
+    if (isImage(f)) {
+      const src = f instanceof Blob ? URL.createObjectURL(f) : href;
+      if (f instanceof Blob) (el.urls ??= []).push(src);
+      if (src) a.append(Object.assign(document.createElement('img'), { className: 'thumb', src, alt: '', decoding: 'async' }));
+    }
+    const name = Object.assign(document.createElement('span'), { className: 'nm', textContent: f.name });
+    a.append(Object.assign(document.createElement('i'), { className: 'i i-clip' }), name);
+    li.append(a);
+    ul.append(li);
+  }
+  el.querySelector('.more').before(ul);
+}
+function release(el) { el.urls?.forEach(u => URL.revokeObjectURL(u)); el.urls = null; }
+const clamped = el => { const p = el.querySelector('p'); el.querySelector('.more').hidden = p.scrollHeight <= p.clientHeight + 1; };
+yours.addEventListener('click', e => {
+  const b = e.target.closest('.more');
+  if (!b) return;
+  const on = b.parentElement.classList.toggle('open');
+  b.setAttribute('aria-expanded', on);
+  b.textContent = on ? 'Show less' : 'Show all';
+});
+addEventListener('resize', () => { yours.querySelectorAll('.you:not(.open)').forEach(clamped); mark(msgEl); });
+// Next: the hint, Enter on an empty input or with nothing focused, a tap on the box (not on its links, buttons or a selection)
+hint.addEventListener('click', () => { next(); });
+if (!keyboard) hint.querySelector('kbd').textContent = 'Tap';
+say.addEventListener('click', e => {
+  if (e.target.closest('a, button, input, textarea, [contenteditable], .fig') || String(getSelection()).trim() || hint.hidden) return;
+  next();
+});
+addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.repeat || e.isComposing || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || termEl.open || hint.hidden) return;
+  if (e.target.closest?.('a, button, input, textarea, select, [contenteditable], .picks') || document.querySelector('dialog[open], :popover-open')) return;
+  e.preventDefault(); // mock.js puts the cursor in the input on Enter, unless the key was taken
+  next();
+});
 
-// ----- a question in the list: its choices (the recommended one first and marked), Reply in your own words, Dismiss. Number
-// keys pick the newest open question's choices (never while typing). An email draft: Send · Edit · Not now, and your own words
+// ----- a question in the box: its choices (the recommended one first and marked), Reply in your own words, Dismiss. Number keys
+// pick them (never while typing). An email draft: Send · Edit · Not now, and your own words
 const CHOICE_WHAT = { Send: to => `Goes to ${to} now.`, Edit: () => 'Puts your cursor in the draft.', 'Not now': () => 'Stays a draft.' };
 function controls(m) {
   const q = openQ(m);
   if (!q) {
-    if (!m.noReply || m.id !== lastVega()?.id) return null;
+    if (!m.noReply) return null;
     const box = Object.assign(document.createElement('div'), { className: 'picks' }); // a turn of yours ended without its words reaching Home: they are in the terminal
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Open terminal' });
     b.onclick = () => termTool.click();
@@ -153,6 +282,7 @@ function controls(m) {
       if (q.email && c === 'Edit') { editing = true; render(); if (ev.detail > 0) placeCaretAtEnd(draftEl); else setTimeout(() => placeCaretAtEnd(draftEl)); return; }
       box.classList.add('sent');
       if (replyTo === q.id) unreply();
+      onSend({ text: c, note: `Your answer to Q${q.n}` }); // an answer is a send
       if (q.email) { const text = draftText(); keepEdit(q, null); server.answer(q.id, c, text); editing = false; } else server.answer(q.id, c);
     };
     box.append(b);
@@ -163,39 +293,21 @@ function controls(m) {
   box.append(own);
   if (!q.email) {
     const dismiss = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Dismiss' });
-    dismiss.onclick = () => { if (!ready()) return; box.classList.add('sent'); if (replyTo === q.id) unreply(); server.dismiss(q.id); };
+    dismiss.onclick = () => { if (!ready()) return; box.classList.add('sent'); onSend(null); if (replyTo === q.id) unreply(); server.dismiss(q.id); };
     box.append(dismiss);
   }
   return box;
 }
-// The newest open question's controls have the number keys, while it is the last thing asked of you: once you have said something
-// else after it (anything but your own words answering it), the keys leave it, though its buttons stay
-function currentPicks() {
-  const g = [...entries.querySelectorAll('.picks[role=group]')].at(-1), li = g?.closest('li');
-  if (!li) return null;
-  const n = server.state.messages.find(m => m.id === li.dataset.id)?.q?.n;
-  for (let x = li.nextElementSibling; x; x = x.nextElementSibling) {
-    if (!x.matches('.said:not(.by)')) continue;
-    if (server.state.messages.find(m => m.id === x.dataset.id)?.re !== n) return null;
-  }
-  return g;
+// A question newly in the box while the input is empty: the keys go to its choices (focus leaves the input), so 1, 2… answer it
+// at once; Enter or / goes back to the input (mock.js), and typing there is never taken
+function keyed(moved) {
+  const g = msgEl.querySelector('.picks[role=group]');
+  if (!g || !moved) return;
+  if (keyboard && document.activeElement === input && !input.value.trim()) { g.tabIndex = -1; g.focus({ preventScroll: true }); }
 }
-let keyedFor = null; // the entry whose controls last took the keys
-function markKeys() {
-  const cur = currentPicks();
-  entries.querySelectorAll('.picks[role=group]').forEach(p => p.classList.toggle('keyed', p === cur));
-  // A new question while the input is empty: the keys go to its choices (focus leaves the input, as when the choices took the
-  // input's place), so 1, 2… answer it at once; Enter or / goes back to the input (mock.js), and typing there is never taken
-  const id = cur?.closest('li[data-id]')?.dataset.id ?? null;
-  if (id !== keyedFor) {
-    keyedFor = id;
-    if (cur && keyboard && document.activeElement === input && !input.value.trim()) { cur.tabIndex = -1; cur.focus({ preventScroll: true }); }
-  }
-}
-const keyboard = matchMedia('(hover: hover)').matches; // on a touch screen focus stays put: moving it would close the keyboard
 // Choices holding the keys: a number picks (below), Esc goes to the menu (mock.js); Enter, / or any other letter goes back to the
 // input, the letter typed into it, and never reaches the menu's keys
-entries.addEventListener('keydown', e => {
+msgEl.addEventListener('keydown', e => {
   if (!e.target.matches('.picks') || e.metaKey || e.ctrlKey || e.altKey || /^[1-9]$/.test(e.key)) return;
   if (e.key === 'Enter' || e.key === '/') { e.preventDefault(); e.stopPropagation(); input.focus(); }
   else if (e.key.length === 1) { e.stopPropagation(); input.focus(); } // the letter lands in the input
@@ -203,7 +315,7 @@ entries.addEventListener('keydown', e => {
 addEventListener('keydown', e => {
   if (!/^[1-9]$/.test(e.key) || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open) return;
   if (e.target.closest('input, textarea, [contenteditable]') || !list.hidden) return; // a dialog's options (mock.js) have the keys then
-  const b = currentPicks()?.querySelectorAll('.pick')[e.key - 1];
+  const b = msgEl.querySelectorAll('.picks[role=group] .pick')[e.key - 1];
   if (b) { e.preventDefault(); b.click(); }
 });
 function unreply() { replyTo = null; mine(!form.classList.contains('wait')); }
@@ -227,6 +339,7 @@ input.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
   e.preventDefault();
   if (input.value.trim() || picked.length) form.requestSubmit();
+  else next(); // empty: Vega's next message, when there is one
 });
 
 // ----- the mic: dictation into the box (voice.js, Agent 007's), transcribed on the computer running Star Quest by whisper.cpp.
@@ -322,8 +435,8 @@ const UNSENT = 'sq.home.unsent';
 let unsent = (() => { try { const u = JSON.parse(sessionStorage.getItem(UNSENT)); return u?.key && u?.nonce ? { key: u.key, nonce: u.nonce, again: false } : null; } catch { return null; } })();
 const setUnsent = u => { unsent = u; try { if (u) sessionStorage.setItem(UNSENT, JSON.stringify(u)); else sessionStorage.removeItem(UNSENT); } catch {} };
 let encoding = false; // the files are being read: a second Enter must not send them twice
-let expecting = null; // { nonce, at }: you said it here and the server doesn't have it yet: it shows at the list's foot, Sending…
-let lastSent = null; // the nonce of your last send: when the thread has it, the list comes down to it
+let lastSaid = null; // the words of your last send, for the step paper until the thread has them
+let expecting = null; // { nonce, at }: you said it here and it hasn't settled yet (the server has it and Vega is on it, it waits, or Vega answered)
 form.addEventListener('submit', async e => {
   e.preventDefault();
   const text = input.value.trim(), sending = [...picked];
@@ -346,10 +459,11 @@ form.addEventListener('submit', async e => {
   const along = draftAlong(), mailAnswer = answers && answers === along.draft;
   const sent = server.say(text, { answers, nonce, files, ...(answers && !mailAnswer ? {} : along) });
   expecting = { nonce, at: new Date().toISOString() };
-  lastSent = nonce;
-  showPending(text, sending, answers);
+  // A send moves the box on (rules 3, 5)
+  const q = answers && server.state.messages.find(m => m.q?.id === answers)?.q;
+  lastSaid = { text, files: sending };
+  onSend({ text, note: q ? `Your answer to Q${q.n}` : '', files: sending, nonce });
   render();
-  toEnd();
   const r = await sent;
   if (!r.error) { keepPicked(picked); return; } // gone through: only what was picked since is kept
   // The connection died under it: it may have arrived, so it goes once more, with its nonce, when the socket is back
@@ -357,23 +471,11 @@ form.addEventListener('submit', async e => {
   setUnsent({ key, nonce, again });
   if (!picked.length) { picked = sending; renderPicked(); } // not sent: the files are back on the input
   if (!input.value) { input.value = text; input.dispatchEvent(new Event('input')); }
-  if (expecting?.nonce === nonce) { expecting = null; entries.querySelector('.pending')?.remove(); }
+  if (expecting?.nonce === nonce) expecting = null;
   if (answers && server.state.messages.some(m => m.q?.id === answers && m.q.status === 'open')) { replyTo = answers; mine(true); }
   render();
   oops(again ? `${r.error} It goes again once the connection is back.` : r.error);
 });
-// What you just sent, at the foot of the list until the thread has it: Sending…, then it is the thread's own entry
-function showPending(text, files, answers) {
-  entries.querySelector('.pending')?.remove();
-  const q = answers && server.state.messages.find(m => m.q?.id === answers)?.q;
-  const li = entry({ id: 'pending', from: 'owner', text, ...(q ? { re: q.n } : {}) });
-  li.classList.add('pending', 'new');
-  delete li.dataset.id;
-  li.dataset.nonce = expecting.nonce;
-  li.querySelector('time').textContent = 'Sending…';
-  if (files.length) li.querySelector('.body').append(Object.assign(document.createElement('p'), { className: 'files', textContent: files.map(f => f.name).join(', ') }));
-  entries.append(li);
-}
 // A send the connection dropped, sent once more when it is back (Agent 007's "a send is never lost or doubled",
 // public/modules/ws.js). Its nonce rides with it, so if the server had it already, it isn't taken twice. Only while
 // the words and files on the input are still that send's: edited, it is yours to send.
@@ -385,7 +487,7 @@ function resend(state) {
   unsent.again = false;
   if (!replyTo && JSON.stringify([input.value.trim(), picked.map(f => [f.name, f.size])]) === unsent.key) form.requestSubmit();
 }
-// Something didn't go through: said under the list, until the next send
+// Something didn't go through: said in the box, until the next send
 function oops(text) {
   oopsEl.textContent = !text ? '' : text.startsWith('Not') ? text : `Not sent: ${text}`;
   oopsEl.hidden = !text;
@@ -426,7 +528,7 @@ notes.addEventListener('click', e => {
   });
 });
 
-// ----- the live line under the list: what Vega is doing while a message of yours waits, in Vega's own voice, set apart from
+// ----- the live line in the box: what Vega is doing while a message of yours waits, in Vega's own voice, set apart from
 // speech: On it… until there is a real step to name, with its clock. then: a mark after the clock ("then yours": your message is
 // next, behind what Vega is doing now). The same line says when there is no connection, Vega is down, or stuck on a dialog
 let ticking = null;
@@ -457,14 +559,17 @@ const stopTicking = () => { clearInterval(ticking?.id); ticking = null; };
 // else while Vega works (a dialog, a notice, or nothing: Vega on its own work), the paper keeps the current step as its last row
 // with its clock. steps: your message's, or those of a turn of Vega's own (v.own: the reason Star Quest started it, then its steps).
 // hold: a usage limit's pause or a logout (holdText), a row of its own under the heading, whatever else is on the paper
-const countEl = $('.ledger .at-step'), holdEl = $('.ledger .hold');
+const countEl = $('.ledger .at-step'), forEl = $('.ledger .for'), holdEl = $('.ledger .hold');
 // lead: rows ahead of the steps that aren't steps of Vega's (an own turn's reason), left out of "Step n"
-function renderLedger(steps, since, { now = false, hold = null, lead = 0 } = {}) {
+// on: the message of yours Vega is working on, quoted under the heading while your box doesn't show it (the box has a message in it)
+function renderLedger(steps, since, { now = false, hold = null, lead = 0, on = null } = {}) {
   const shown = now ? steps : steps.slice(0, -1);
   ledger.hidden = !shown.length && !hold;
   papers.hidden = ledger.hidden && lineup.hidden && lettersEl.hidden; // the Queue paper beside it, or an email's letters, keep the column up on their own
   room.classList.toggle('working', !!shown.length || !lineup.hidden || !lettersEl.hidden || steps.length > 0); // the work pose from the first step, not from the first finished one; not for a pause alone
   countEl.textContent = steps.length > lead ? `Step ${steps.length - lead}` : '';
+  forEl.hidden = !on || !shown.length;
+  if (!forEl.hidden) { const label = labelOf(on), t = forEl.querySelector('span'); if (t.textContent !== label) t.textContent = forEl.title = label; }
   holdEl.hidden = !hold;
   ledger.classList.toggle('holding', !!hold); // mock.css: its hold row stays where the rest of the ledger gives way
   if (hold && (holdEl.querySelector('b').textContent !== hold.head || holdEl.title !== hold.line)) {
@@ -500,7 +605,7 @@ function fold() {
   papers.querySelectorAll('.cut').forEach(el => el.classList.remove('cut'));
   before.hidden = true;
   papers.style.top = '';
-  const fits = !phone.matches && !papers.hidden;
+  const fits = !phone.matches && !papers.hidden && !reading();
   papers.classList.toggle('fitted', fits);
   if (!fits) {
     papers.style.maxHeight = '';
@@ -544,7 +649,7 @@ document.fonts?.ready.then(fold);
 const stepText = s => `${s.text.replace(/[.…\s]+$/, '')}…`; // its number is on What I'm doing
 
 // ----- an email draft (show_email_draft): the email that came in on the left as a letter, Vega's draft on the right, which you
-// can edit (Edit puts the cursor in it; Esc leaves it), a note under it. Its entry in the list has Send · Edit · Not now. Your edits
+// can edit (Edit puts the cursor in it; Esc leaves it), a note under it. Its message in the box has Send · Edit · Not now. Your edits
 // are kept in localStorage by the Gmail draft's id (a reload or a reconnect keeps them) until Send or Not now, which carry the text
 // to the server (it goes to Vega only if it changed). Anything you say while the draft is open carries your changed text too, and
 // your own words leave the draft open: only Send or Not now decide it (11/19). After Send the draft says Sending… until Vega's
@@ -637,14 +742,14 @@ draftEl.addEventListener('input', () => { if (v.email?.state === 'open') keepEdi
 const plainIn = text => { if (text) document.execCommand('insertText', false, text.replace(/\r\n?/g, '\n')); };
 draftEl.addEventListener('paste', e => { e.preventDefault(); plainIn(e.clipboardData?.getData('text/plain')); });
 draftEl.addEventListener('drop', e => { e.preventDefault(); plainIn(e.dataTransfer?.getData('text/plain')); });
-// Esc leaves the draft for its choices in the list, whose number keys work again; a click on it goes back in
+// Esc leaves the draft for its choices in the box (when the box is on it), whose number keys work again; a click on it goes back in
 draftEl.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.isComposing) return;
   e.preventDefault();
   e.stopPropagation();
   draftEl.blur();
-  const picks = entries.querySelector(`[data-id="${CSS.escape(v.email?.m.id ?? '')}"] .picks`);
-  (picks?.querySelector('.pick') ?? convo).focus({ preventScroll: true });
+  const picks = v.email && msgEl.dataset.id === v.email.m.id ? msgEl.querySelector('.picks') : null;
+  (picks?.querySelector('.pick') ?? msgEl).focus({ preventScroll: true });
 });
 // Clicking into the draft is editing it: its choices become Send and Not now
 const intoDraft = () => { if (v.email?.state === 'open' && !editing) { editing = true; render(); } };
@@ -754,7 +859,7 @@ function undown() {
 }
 
 // A usage limit or a logout (server/agent-watch.js): Star Quest prompts nothing of its own until it clears (Vega's cycles, new
-// workers, the auto-continues). A status, not speech: a row on the step paper (renderLedger), never in the list, whose
+// workers, the auto-continues). A status, not speech: a row on the step paper (renderLedger), never in the box, whose
 // replies and questions still show when they come (11/26: the owner had switched Vega to another model, and it went on answering).
 // Worded for what is held, never as if Vega had stopped. The CLI's own line is the row's tooltip
 const until = ms => {
@@ -765,12 +870,12 @@ const holdText = h => (!h ? null : h.signedOut
   ? { head: 'Claude Code is signed out', more: 'Run claude in a terminal and type /login. Scheduled work and new workers wait until then.', line: h.line }
   : { head: `Paused until ${until(h.until)}`, more: 'Usage limit: scheduled work and new workers wait.', line: h.line });
 
-// ----- from the server to the stage. The list is the thread, always. The live line under it shows one of four things, or
+// ----- from the server to the stage. The box is on the pointer's message (renderBox). The live line in it shows one of four things, or
 // nothing: a notice (no connection, Vega not running), Vega down and restarting, a dialog Vega is stuck on, or a status while a
 // message of yours waits (Vega is on it, or on its own work with yours next). Vega's own work alone (a turn you didn't start:
 // v.own) puts nothing on the live line (11/26: "if I don't send anything ... don't change your message box"): its steps are on
 // the step paper
-let mode = '', wasFree = true;
+let mode = '', wasFree = true, paperSince = null;
 function render() {
   // A send that came back "dropped" had reached the thread after all: the input it was put back on clears
   if (unsent && server.state.messages.some(m => m.utterance === `chat-${unsent.nonce}` && !m.cancelled)) {
@@ -782,18 +887,21 @@ function render() {
   if (had && (had.cancelled || v.working || v.queue.length || server.state.messages.some(m => m.replyTo === had.id) || Date.now() - Date.parse(expecting.at) > 10e3)) expecting = null;
   if (replyTo && !server.state.messages.some(m => m.q?.id === replyTo && m.q.status === 'open')) unreply(); // answered or dismissed elsewhere
   renderMail();
-  renderConvo();
-  markKeys();
   renderQueue(v.queue);
-  readNewest();
+  const rs = rowsNow();
+  if (v.loaded && !opened) { opened = true; at = rs.findLast(vega)?.id ?? null; rs.filter(vega).forEach(m => preload.add(m.id)); } // rule 1: Vega's last message
+  arrive(rs);
   const why = !v.connected ? 'I can\'t hear you right now: the connection dropped. Trying again…'
     : !v.running && !v.down ? 'I\'m not running yet, so I can\'t pick up your messages.' : '';
-  const yoursWaits = !!expecting || v.working || v.queue.length > 0; // a message of yours, sent and not yet answered
+  const yoursWaits = !!expecting || v.working || v.queue.length > 0 ; // a message of yours, sent and not yet answered
   mode = why ? 'notice' : v.down ? 'down' : v.dialog ? 'dialog' : yoursWaits ? 'status' : '';
   if (mode !== 'dialog') unstick();
   if (mode !== 'down') undown();
   if (mode !== 'status') room.classList.remove('busy');
-  live.hidden = !mode;
+  // The status in the box only while the box waits on Vega (rule 4); with a message in it, on the step paper (rules 3, 5)
+  const onPaper = mode === 'status' && !awaiting;
+  paperSince = onPaper ? paperSince ?? new Date().toISOString() : null;
+  live.hidden = !mode || onPaper;
   if (mode === 'notice') {
     stopTicking();
     lineEl.className = 'line status';
@@ -801,6 +909,7 @@ function render() {
     subEl.textContent = '';
   } else if (mode === 'down') downed(v.down);
   else if (mode === 'dialog') stuck(v.dialog);
+  else if (onPaper) { stopTicking(); room.classList.add('busy'); }
   else if (mode === 'status') {
     const last = v.working ? v.steps.at(-1) : null, own = !v.working && v.own?.steps.at(-1);
     // Yours waits behind a turn of Vega's own: what Vega is doing now, timed from that step, then "then yours" (the Queue paper has
@@ -809,11 +918,17 @@ function render() {
     else status(last ? stepText(last) : 'On it…', last?.at || (v.working ? v.since : expecting?.at ?? v.queue[0]?.deliveredAt ?? v.queue[0]?.at));
   } else { stopTicking(); lineEl.className = 'line'; lineEl.textContent = subEl.textContent = ''; } // nothing to say: the line is empty (and hidden)
   if (stuckOn === null && downSince === null) { list.hidden = also.hidden = true; }
-  // The step paper: the steps of your message Vega is on, or of its own turn; the current one is on the live line when it shows it
-  const hold = holdText(v.held);
-  if (v.working) renderLedger(v.steps, v.since, { now: mode !== 'status', hold });
-  else if (v.own) renderLedger(v.own.steps, v.own.steps[0].at, { now: mode !== 'status', hold, lead: 1 });
+  // The step paper: the steps of your message Vega is on, or of its own turn; the current one is on the live line when it shows
+  // it, else the paper's last row with its clock. The status on the paper before Vega has named a step: On it, as its one row
+  const hold = holdText(v.held), now = mode !== 'status' || onPaper;
+  // On the paper, the message Vega is on, or the one you just sent: quoted under the heading
+  const on = !onPaper ? null : v.working ? v.pinned : expecting ? server.state.messages.find(m => m.utterance === `chat-${expecting.nonce}`) ?? lastSaid : null;
+  if (v.working && (v.steps.length || !onPaper)) renderLedger(v.steps, v.since, { now, hold, on });
+  else if (v.own) renderLedger(v.own.steps, v.own.steps[0].at, { now, hold, lead: 1 });
+  else if (onPaper) renderLedger([{ text: 'On it…', at: v.working ? v.since : expecting?.at ?? v.queue[0]?.deliveredAt ?? v.queue[0]?.at ?? paperSince }], null, { now, hold, lead: 1, on });
   else renderLedger([], null, { hold });
+  renderLog(server.state.messages);
+  renderBox(); // after the live line: the box shows it while it waits on Vega
   // While a message of yours waits, what you send now waits too, and the input says so
   const free = mode !== 'status';
   if (free !== wasFree) mine(free);
@@ -824,39 +939,23 @@ function render() {
   if (err) {
     server.state.error = '';
     oops(err.text);
-    const li = err.id && [...entries.querySelectorAll('li[data-id]')].find(x => x.querySelector('.picks.sent') && server.state.messages.find(m => m.id === x.dataset.id)?.q?.id === err.id);
-    li?.querySelector('.picks').classList.remove('sent');
+    if (err.id && server.state.messages.find(m => m.id === msgEl.dataset.id)?.q?.id === err.id) msgEl.querySelector('.picks.sent')?.classList.remove('sent');
   }
 }
 
 // ----- Read aloud (readaloud.js, Agent 007's; Kokoro on the computer running Star Quest, server/tts.js, and only there:
 // without it the Read tool isn't shown and R does nothing): the Read tool, key R (never while typing), switches it on and off for this
-// browser. While on, each new message of Vega's is spoken when it comes, once, one after another in the order they came (a turn
-// that asks a question and then replies: the question, then the reply): messages in the thread when the page opened, statuses and
-// notices never are. A send stops it and drops what waited. Pressing Read while it speaks stops it, and turns it off. After a reload
-// the browser lets the page speak only after a tap: a message that comes before one waits, the tool says Resume, and the first tap
-// or key on the page speaks it
+// browser. While on, the message the box moves to (by Next, or as your turn's lines come) is spoken, once: a message shown when
+// the page opened, statuses and notices never are. A send, a tapped answer or Next stops it. Pressing Read while it speaks stops it,
+// and turns it off. After a reload the browser lets the page speak only after a tap: a message that comes before one waits, the
+// tool says Resume, and the first tap or key on the page speaks it
 const preload = new Set(); // Vega's messages already in the thread when the page loaded
-let preloaded = false, toSay = [], saying = false;
-const queued = new Set(); // every message ever put on toSay: each is read once
-function readNewest() {
-  if (!v.loaded) return;
-  const vega = server.state.messages.filter(m => m.from === 'billion' && !m.cancelled && !m.screen);
-  if (!preloaded) { preloaded = true; vega.forEach(m => preload.add(m.id)); return; }
-  for (const m of vega) {
-    if (preload.has(m.id) || queued.has(m.id)) continue;
-    queued.add(m.id);
-    if (aloud.readOn() && !aloud.heard(m.id)) toSay.push(m);
-  }
-  sayNext();
+function readShown(m) {
+  if (!opened || m.id === 'hello' || m.notice || preload.has(m.id) || !aloud.readOn() || aloud.heard(m.id)) return;
+  aloud.stop();
+  aloud.say(aloud.speakableText(m), m.id); // marked heard once spoken, not when it merely waits for a tap
 }
-function sayNext() {
-  if (saying || !toSay.length) return;
-  const m = toSay.shift();
-  saying = true;
-  aloud.say(aloud.speakableText(m), m.id).then(() => { saying = false; sayNext(); }); // marked heard once spoken, not when it merely waits for a tap
-}
-function hush() { toSay = []; aloud.stop(); }
+function hush() { aloud.stop(); }
 function renderRead() {
   const on = aloud.readOn(), resume = aloud.needsResume(), why = aloud.trouble();
   readTool.hidden = !aloud.readAloudSupported();
@@ -870,7 +969,7 @@ function renderRead() {
 }
 readTool.addEventListener('click', () => { // mock.js flips aria-pressed first; renderRead sets it from what is stored
   if (aloud.needsResume()) aloud.unlock();
-  else { if (aloud.readOn()) toSay = []; aloud.setReadOn(!aloud.readOn()); }
+  else aloud.setReadOn(!aloud.readOn());
   renderRead();
 });
 aloud.onReadChange(renderRead);
@@ -886,7 +985,7 @@ addEventListener('pointerdown', gesture, true);
 addEventListener('keydown', gesture, true);
 
 // ----- Vega's terminal: Party's, over Home. T or the tool opens it; Back, a click outside or Ctrl ] and Esc close it.
-// Nothing under it changes: the draft, the queue and where the list is scrolled are as they were
+// Nothing under it changes: the draft, the queue and the message in the box are as they were
 // Closed, the focus goes back where it was (the tool), or, opened from nowhere with T, to the chat's input (unless Esc had left it on purpose)
 const term = terminal(server, termEl, { onClose: () => setTimeout(() => { // after the dialog has put the focus back
   if ((document.activeElement === document.body || termEl.contains(document.activeElement)) && !form.hidden && !('left' in input.dataset)) input.focus({ preventScroll: true }); // not if you left the box with Esc

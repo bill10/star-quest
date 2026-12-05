@@ -14,7 +14,7 @@ import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
-const LINE = '([...document.querySelectorAll(".convo .said.by")].at(-1)?.textContent ?? "")'; // Vega's newest entry
+const LINE = '(document.querySelector(".say .msg").textContent ?? "")'; // Vega's newest entry
 const SEND = t => `(() => { const i = document.querySelector("#say"); i.value = ${JSON.stringify(t)}; i.closest("form").requestSubmit(); })()`;
 const SHOWN = { 'fix the login': 'Nothing has shipped', note: 'Ask the vendor', long: 'The answer differs' };
 // The pose on show (the others are there at opacity 0), and the plate's top edge and its name tag, in CSS pixels
@@ -39,7 +39,7 @@ for (const text of ['fix the login', 'note', 'long']) {
     try {
       await page.send('Page.addScriptToEvaluateOnNewDocument', { source: "localStorage.setItem('sq.read', '0')" });
       await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 390, height: 844, mobile: true });
-      await page.until('!!document.querySelector(".convo .entries > li")', 20000);
+      await page.until('!!document.querySelector(".say .msg:not(:empty)")', 20000);
       await page.evaluate(SEND(text));
       await page.until(`document.querySelector(".live").hidden && ${LINE}.includes(${JSON.stringify(SHOWN[text])})`, 20000);
       for (const [width, height] of SIZES) {

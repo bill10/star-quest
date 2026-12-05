@@ -19,7 +19,7 @@ import { NO_REPLY_TEXT } from '../server/chat.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
-const LAST = '([...document.querySelectorAll(".convo .said.by")].at(-1)?.textContent ?? "")'; // Vega's newest entry in the conversation
+const LAST = '(document.querySelector(".say .msg").textContent ?? "")'; // Vega's newest entry in the conversation
 const LIVE = '(document.querySelector(".live").hidden ? "" : document.querySelector(".live .line").textContent)'; // the live line under it
 const env = { FAKE_STEP_MS: '2400', FAKE_STEPS: 'Run the login tests in /Users/someone/app|Open the pull request', FAKE_CYCLE_STEPS: 'Reviewing the quests' };
 
@@ -34,7 +34,7 @@ test('Home from the hooks: status from a tool call, the reply from Stop, a cycle
   const send = async text => { await page.evaluate('document.querySelector("#say").focus()'); await page.type(text); await page.key('Enter'); };
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
-    await page.until('!!document.querySelector(".convo .entries > li")', 20000);
+    await page.until('!!document.querySelector(".say .msg:not(:empty)")', 20000);
     await page.until('!document.querySelector(".reply").classList.contains("wait")', 20000); // the start's Stop: at rest
 
     // A turn of the user's: its first tool call's description is the status as written (a path and all), its command and result never show
@@ -59,18 +59,22 @@ test('Home from the hooks: status from a tool call, the reply from Stop, a cycle
     assert.equal(await page.evaluate('document.querySelector(".reply").classList.contains("wait")'), false, 'nor does the input change for Vega\'s own work');
     const r = await mcp('post_note', { text: 'The nightly backup ran clean.', title: 'Backup' });
     assert.ok(!r.result.isError, JSON.stringify(r));
+    // Vega's own: the box stays on the reply, and Next shows the note
+    await page.until('!document.querySelector(".say .next").hidden', 10000);
+    assert.match(await page.evaluate(LAST), /Fix the login bug/, 'no auto-advance');
+    await page.evaluate('document.querySelector(".say .next").click()');
     await page.until(`${LAST}.includes("The nightly backup ran clean.")`, 10000);
     await page.until('document.querySelector(".ledger").hidden', 20000); // the cycle's Stop
     const said = app.chat.messages().slice(before);
     assert.deepEqual(said.map(m => m.text), ['**Backup**\n\nThe nightly backup ran clean.'], 'only the note: no "Cycle done" line');
-    assert.doesNotMatch(await page.evaluate('document.querySelector(".convo").textContent'), /Cycle done/);
+    assert.doesNotMatch(await page.evaluate('document.querySelector(".say").textContent'), /Cycle done/);
 
     // A turn of the user's that ends with no closing text: Home says so, Open terminal is there, the message still waits
     await send('noreply please');
     await page.until(`${LAST}.includes(${JSON.stringify(NO_REPLY_TEXT.slice(0, 30))})`, 20000);
-    await page.until('[...document.querySelectorAll(".convo .said.by")].at(-1).querySelector(".picks button")?.textContent === "Open terminal"', 10000);
+    await page.until('document.querySelector(".say .msg").querySelector(".picks button")?.textContent === "Open terminal"', 10000);
     assert.equal(app.chat.messages().find(m => m.text === 'noreply please').awaitsReply, true);
-    await page.evaluate('[...document.querySelectorAll(".convo .said.by")].at(-1).querySelector(".picks button").click()');
+    await page.evaluate('document.querySelector(".say .msg").querySelector(".picks button").click()');
     await page.until('document.querySelector("#term").open', 5000);
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });

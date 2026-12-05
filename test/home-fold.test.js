@@ -51,7 +51,7 @@ test('a short window shows whole rows only: "+n more" on the Queue, "+n earlier 
   const size = async (width, height, mobile = false) => { await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile }); await sleep(300); };
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1280, height: 800 });
-    await page.until('!!document.querySelector(".convo .entries > li")', 20000);
+    await page.until('!!document.querySelector(".say .msg:not(:empty)")', 20000);
     await page.evaluate('document.querySelector("#say").focus()');
     for (let i = 0; i <= 8; i++) { await page.type(i ? `Waiting message number ${i}` : 'First: fix the login bug'); await page.key('Enter'); await sleep(150); }
     await page.until('document.querySelectorAll(".lineup li").length === 8 && document.querySelectorAll(".ledger li").length >= 7', 30000);

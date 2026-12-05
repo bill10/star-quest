@@ -1,7 +1,7 @@
 // Home's Read tool: Vega's new messages read aloud, by Kokoro on the server and nothing else. Headless Chrome
 // (test/chrome.js), the real server and the scripted Vega, with Kokoro faked in the page (test/kokoro-page.js) to record
 // what it is asked to say. No model, no Claude usage, no sound.
-// protects: Read on → a new line of Vega's spoken in pieces, its question's choices last; a reload not reading it
+// protects: Read on → each message the box moves to spoken in pieces, a question's choices last; Next reads the next; a reload not reading it
 //   again; Resume until the page's first tap; R and the tool turning it off, which stops the voice; without Kokoro on
 //   the server no Read tool at all, R doing nothing, and a Read left on in this browser reading nothing
 // fails_when: Read stays the mock's switch, a line is read again on every visit, statuses are read, or Read off leaves
@@ -18,7 +18,7 @@ import { CHROME, chrome } from './chrome.js';
 import { KOKORO_PAGE } from './kokoro-page.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const LINE = 'document.querySelector(".convo").textContent'; // the conversation, all of it
+const LINE = 'document.querySelector(".say").textContent'; // Vega's box: the message shown, or the status
 const SAID = 'window.__said.join(" | ")';
 const PRESSED = 'document.querySelector(".tool[aria-pressed]").getAttribute("aria-pressed")';
 const LABEL = 'document.querySelector(".tool[aria-pressed] span").textContent';
@@ -63,28 +63,28 @@ test('Read reads Billion\'s new lines aloud once, in pieces; a reload doesn\'t r
     assert.match(pieces.join(' '), /PR number 58/, 'read as said, not as written');
     assert.ok(!said.some(t => /On it|step|Reading the login code/.test(t)), `no status is read: ${JSON.stringify(said)}`);
 
-    // The turn's reply came after the question: read after it, not over it
+    // The turn's reply came after the question: it waits behind Next, and Next reads it
+    await page.until('!document.querySelector(".say .next").hidden', 10000);
+    await sleep(300);
+    assert.ok(!(await page.evaluate(SAID)).includes('One thing needs you'), 'not read while it waits behind Next');
+    await page.evaluate('document.querySelector(".say .next").click()');
     await page.until(`${SAID}.includes("Done. One thing needs you before it ships.")`, 10000);
-    const all = await page.evaluate('window.__said.slice()');
-    assert.ok(all.findIndex(t => t.includes('Done. One thing needs you')) > all.findIndex(t => t.startsWith('Choices:')), 'the question first, then the reply, one after the other');
-    // A reload: still on, and the messages already read are not read again
-    await page.until('[...document.querySelectorAll(".convo .picks.keyed .pick")].some(b => b.offsetParent)', 20000);
+    // A reload: still on, and the message shown (the last, already read) is not read again
     await page.open(home, { cookie: app.cookie });
-    await page.until(`${LINE}.includes("Merge it?")`);
+    await page.until(`${LINE}.includes("One thing needs you")`);
     assert.equal(await page.evaluate(PRESSED), 'true', 'remembered across a reload');
     await sleep(1500);
     assert.equal(await page.evaluate(SAID), '', 'not read again after a reload');
 
-    // A new line before any tap on the page: it waits, and Read says Resume. The first key on the page reads it
+    // A new line before any tap on the page (a send with nothing waiting, its reply in the box): it waits, and Read says Resume.
+    // The first key on the page reads it
     await page.evaluate('window.__ttsMs = 4000; document.activeElement?.blur()');
-    await page.until('[...document.querySelectorAll(".convo .picks.keyed .pick")].filter(b => b.offsetParent).length === 2', 5000);
-    await sleep(500); // a control that just appeared ignores a press for a moment
-    await page.evaluate('[...document.querySelectorAll(".convo .picks.keyed .pick")].find(b => b.textContent.includes("Merge it")).click()');
-    await page.until(`${LINE}.includes("Merge it: done")`, 20000);
+    await page.evaluate('(i => { i.value = "Is the backup done?"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
+    await page.until(`${LINE}.includes("About “Is the backup done?")`, 20000);
     await page.until(`${LABEL} === "Resume"`, 5000);
     assert.equal(await page.evaluate(SAID), '', 'the browser may not speak before a tap');
     await page.key('ArrowLeft');
-    await page.until(`${SAID}.includes("Merge it: done.")`, 5000);
+    await page.until(`${SAID}.includes("Is the backup done?")`, 5000);
     assert.equal(await page.evaluate(LABEL), 'Read');
 
     // R (not typing) while it speaks: off, and the voice stops

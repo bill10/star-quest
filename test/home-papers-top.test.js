@@ -28,7 +28,7 @@ test('the paper column starts level with the top of Billion\'s hair at any deskt
   const page = await chrome();
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1280, height: 800 });
-    await page.until('!!document.querySelector(".convo .entries > li")', 20000);
+    await page.until('!!document.querySelector(".say .msg:not(:empty)")', 20000);
     await page.evaluate('document.querySelector("#say").focus()');
     await page.type('Fix the login bug'); await page.key('Enter');
     await page.until('document.querySelectorAll(".ledger li").length >= 1 && !document.querySelector(".papers").hidden', 30000);

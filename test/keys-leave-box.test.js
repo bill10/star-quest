@@ -11,7 +11,7 @@ import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
-const LINE = 'document.querySelector(".convo").textContent'; // the conversation
+const LINE = 'document.querySelector(".say").textContent'; // the conversation
 const ON = sel => `document.activeElement === document.querySelector(${JSON.stringify(sel)})`;
 
 test('Esc leaves the box and the menu keys work; Enter or / goes back to it, the draft kept', { skip: !CHROME && 'no Chrome to drive' }, async () => {

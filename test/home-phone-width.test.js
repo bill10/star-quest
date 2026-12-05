@@ -18,19 +18,19 @@ import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const LINE = '([...document.querySelectorAll(".convo .said.by")].at(-1)?.textContent ?? "")'; // Vega's newest entry
+const LINE = '(document.querySelector(".say .msg").textContent ?? "")'; // Vega's newest entry
 const SEND = t => `(() => { const i = document.querySelector("#say"); i.value = ${JSON.stringify(t)}; i.closest("form").requestSubmit(); })()`;
 // What reaches past the screen's right edge (or its left): the boxes themselves, and any line of words in them. A table's cells may
 // run on past its edge when the table scrolls sideways itself; so may a code block's
 const WIDE = `(() => {
   const d = document.documentElement, vw = d.clientWidth, name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.classList.length ? '.' + [...e.classList].join('.') : '');
   const scrolls = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p.matches('table, pre')) return true; return false; };
-  const boxes = ['.stack', '.papers', '.plate', '.say', '.convo', '.convo .entries > li', '.live', '.reply', '.reply .send'];
-  const els = [...document.querySelectorAll(boxes.join(',')), ...document.querySelectorAll('.convo .body :is(p, li, td, th, pre, table)')];
+  const boxes = ['.stack', '.papers', '.plate', '.say', '.say .msg', '.yours .you', '.live', '.reply', '.reply .send'];
+  const els = [...document.querySelectorAll(boxes.join(',')), ...document.querySelectorAll('.say .msg :is(p, li, td, th, pre, table)')];
   const out = els.filter(e => e.getClientRects().length && !scrolls(e)).map(e => [name(e), e.getBoundingClientRect()]).filter(([, r]) => r.right > vw + 0.5 || r.left < -0.5).map(([n, r]) => \`\${n} \${Math.round(r.left)}..\${Math.round(r.right)}\`);
   // words that spill out of their paragraph run past its box without moving it
   const spill = els.filter(e => e.matches('p, li') && !e.closest('.vh') && e.getClientRects().length && !scrolls(e) && e.scrollWidth > e.clientWidth + 1).map(e => \`\${name(e)} spills \${e.scrollWidth - e.clientWidth}px: \${e.textContent.slice(0, 40)}\`);
-  const tables = [...document.querySelectorAll('.convo .body table')].filter(t => t.getClientRects().length).map(t => ({ fits: t.getBoundingClientRect().right <= vw + 0.5, scrolls: t.scrollWidth <= t.clientWidth + 1 || /auto|scroll/.test(getComputedStyle(t).overflowX) }));
+  const tables = [...document.querySelectorAll('.say .msg table')].filter(t => t.getClientRects().length).map(t => ({ fits: t.getBoundingClientRect().right <= vw + 0.5, scrolls: t.scrollWidth <= t.clientWidth + 1 || /auto|scroll/.test(getComputedStyle(t).overflowX) }));
   return { sw: d.scrollWidth, cw: vw, out: [...new Set([...out, ...spill])], tables };
 })()`;
 
@@ -44,7 +44,7 @@ test('on a phone, Home keeps to the screen\'s width: wide tables, long words, an
   try {
     await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 402, height: 874, mobile: true });
-    await page.until('!!document.querySelector(".convo .entries > li")', 20000);
+    await page.until('!!document.querySelector(".say .msg:not(:empty)")', 20000);
     const check = async when => {
       await sleep(300);
       const w = await page.evaluate(WIDE);
@@ -58,9 +58,9 @@ test('on a phone, Home keeps to the screen\'s width: wide tables, long words, an
       await page.until(`document.querySelector(".live").hidden && ${LINE}.includes(${JSON.stringify(starts)})`, 30000);
       await check(`after "${turn}"`);
     }
-    assert.ok(await page.evaluate('[...document.querySelectorAll(".convo .body")].some(b => b.textContent.includes("larkfieldattendance@school.example.org"))'), 'the conversation has the long-address reply');
-    // Every entry still on the page, scrolled through: none reaches past the edge
-    await page.evaluate('document.querySelector(".convo").scrollTop = 0');
+    assert.ok(await page.evaluate('[...document.querySelectorAll(".say .msg")].some(b => b.textContent.includes("larkfieldattendance@school.example.org"))'), 'the conversation has the long-address reply');
+    // The box scrolled back to the top of that message: nothing reaches past the edge
+    await page.evaluate('document.querySelector(".say .msg").scrollTop = 0');
     await check('scrolled to the top');
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });

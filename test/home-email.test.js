@@ -16,7 +16,7 @@ import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const CHOICES = '[...document.querySelectorAll(".convo .picks.keyed .pick strong")].map(s => s.textContent.trim()).join("|")';
+const CHOICES = '[...document.querySelectorAll(".say .msg .picks[role=group] .pick strong")].map(s => s.textContent.trim()).join("|")';
 const DRAFT = {
   draft_id: 'r-42', text: 'The teacher replied; I drafted an answer.',
   draft: { to: 'Ms. Alder', subject: 'Re: The river trip', body: 'Hello Ms. Alder, thank you.\n\nThe signed form will come in with Juno on Monday.' },
@@ -37,10 +37,12 @@ test('an email draft on Home: letters, Edit, Esc, Send with the edit, Sending…
   try {
     const url = `http://127.0.0.1:${app.port}/`;
     await page.open(url, { cookie: app.cookie, width: 1280, height: 860 });
-    await page.until('document.querySelector(".convo .entries > li")');
+    await page.until('document.querySelector(".say .msg:not(:empty)")');
     const typed = [], send = app.billion.send.bind(app.billion);
     app.billion.send = (text, o) => { typed.push(text); return send(text, o); };
     await mcp('show_email_draft', DRAFT);
+    await page.until('!document.querySelector(".say .next").hidden', 15000); // Vega's own: behind Next, its letters up
+    await page.evaluate('document.querySelector(".say .next").click()');
     await page.until(`!document.querySelector(".letters").hidden && ${CHOICES} === "Send|Edit|Not now"`, 15000);
     assert.equal(await page.evaluate('document.querySelector(".letter.came").hidden'), false, 'the email that came in');
     assert.equal(await page.evaluate('document.querySelectorAll(".letters mark").length'), 2, 'the ask, marked in both letters');

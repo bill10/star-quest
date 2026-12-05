@@ -14,7 +14,7 @@ import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const CONVO = 'document.querySelector(".convo").textContent';
+const CONVO = 'document.querySelector(".say").textContent';
 const LIVE = '(document.querySelector(".live").hidden ? "" : document.querySelector(".live").textContent)';
 const HOLD_HEAD = 'document.querySelector(".ledger .hold b").textContent';
 
@@ -33,7 +33,7 @@ async function limited(text, fn) {
   const page = await chrome();
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
-    await page.until('!!document.querySelector(".convo .entries > li")', 20000);
+    await page.until('!!document.querySelector(".say .msg:not(:empty)")', 20000);
     for (const end = Date.now() + 20000; app.billion.working && Date.now() < end;) await sleep(50); // the start prompt's turn
     await page.evaluate('document.querySelector("#say").focus()');
     await page.type(text);

@@ -125,13 +125,14 @@ test('the Bulletin and Home: Billion\'s note and question in the Log and on the 
     assert.equal(await page.evaluate('location.pathname'), '/bulletin.html', 'Done stays on the Bulletin');
     await shot('bulletin-done.png');
 
-    // Home: the question and the note are both in the conversation (the Log), the note still there after its Done
+    // Home: the question and the note are both in the Log, the note still there after its Done
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
-    await page.until('document.querySelector(".convo .said.by")', 20000);
-    const log = JSON.parse(await page.evaluate(texts('.said.by .body')));
+    await page.until('document.querySelector(".say .msg:not(:empty)")', 20000);
+    await page.evaluate('document.querySelector("[aria-controls=log]").click()');
+    const log = JSON.parse(await page.evaluate(texts('#log .said.by .body')));
     assert.ok(log.some(t => t.startsWith(QUESTION)), 'the question is in the Log');
     assert.ok(log.some(t => t.startsWith('Evening picks') && t.includes('A post on pty sizing')), 'the note is in the Log, after its Done too');
-    assert.ok(JSON.parse(await page.evaluate(texts('.said:not(.by) b span'))).includes('You, re note 2'), 'the reply in the Log as the user\'s, naming the note');
+    assert.ok(JSON.parse(await page.evaluate(texts('#log .said:not(.by) b span'))).includes('You, re note 2'), 'the reply in the Log as the user\'s, naming the note');
     await shot('home.png');
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });

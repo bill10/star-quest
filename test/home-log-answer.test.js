@@ -1,10 +1,10 @@
-// Home's conversation (the Log): your answer to a question is led by the question it answers, quoted, at the time you gave it, right above
+// Home's Log: your answer to a question is led by the question it answers, quoted, at the time you gave it, right above
 // Vega's reply; a question answered by a tap before the thread kept taps shows the same way. Headless Chrome (test/chrome.js),
 // the real server and the scripted Vega, a seeded thread. No Claude usage.
 // protects: "if I answer your question on the bulletin by pick a choice, the log doesn't show the question at all but only your answer" (user 11/25)
 // fails_when: the Log entry before Vega's 11:09 reply is not the user's "Signed, still running" under "You, to Q60" with the
 //   question's first sentence quoted above it, or a typed answer's entry has no quote, or the Log fails to draw the thread
-// seam=public/home.js entry (the conversation is the Log); public/billion.js logRows
+// seam=public/home.js renderLog; public/billion.js logRows
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
@@ -22,7 +22,7 @@ const SEED = [
   { id: 'o61', at: t(0, 2), from: 'owner', via: 'app', text: 'Friday', re: 61 },
   { id: 'a2', at: t(0, 9), from: 'billion', text: 'Recorded. The contract now has its own row.' },
 ];
-const ROWS = `JSON.stringify([...document.querySelectorAll('.convo .entries > li[data-id]')].map(li => ({ who: li.querySelector('b span').textContent,
+const ROWS = `JSON.stringify([...document.querySelectorAll('#log .entries > li')].map(li => ({ who: li.querySelector('b span').textContent,
   re: li.querySelector('.body p.re')?.textContent ?? null, text: li.querySelector('.body').lastElementChild.textContent })))`;
 
 test('Home\'s Log: an answer is led by its question, quoted, right above Vega\'s reply', { skip: !CHROME && 'no Chrome to drive' }, async () => {
@@ -32,7 +32,7 @@ test('Home\'s Log: an answer is led by its question, quoted, right above Vega\'s
   const page = await chrome();
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 390, height: 844, mobile: true });
-    await page.until('document.querySelectorAll(".convo .entries > li[data-id]").length >= 6', 20000);
+    await page.until('document.querySelectorAll("#log .entries > li").length >= 6', 20000);
     const rows = JSON.parse(await page.evaluate(ROWS));
     const reply = rows.findIndex(r => r.text.startsWith('Recorded.'));
     assert.deepEqual(rows[reply - 1], { who: 'You, to Q60', re: 'Acme: did you sign the contract, and is it still running?', text: 'Signed, still running' });

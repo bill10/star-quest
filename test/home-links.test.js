@@ -21,12 +21,12 @@ test('Home: a bare URL in Billion\'s reply is a link in the conversation', { ski
   const page = await chrome();
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
-    await page.until('!!document.querySelector(".convo .entries > li")', 20000);
+    await page.until('!!document.querySelector(".say .msg:not(:empty)")', 20000);
     await page.evaluate('document.querySelector("#say").focus()');
     await page.type(`See ${URL_}.`);
     await page.key('Enter');
     const want = [URL_, '_blank', 'noopener noreferrer', URL_]; // a page may keep a copy of the line to measure it: every link is this one
-    await page.until(`${LINKS('.convo .said.by .body a')} !== "[]"`, 20000);
-    assert.deepEqual(JSON.parse(await page.evaluate(LINKS('.convo .said.by .body a'))), [want], 'Vega\'s reply in the conversation');
+    await page.until(`${LINKS('.say .msg a')} !== "[]"`, 20000);
+    assert.deepEqual(JSON.parse(await page.evaluate(LINKS('.say .msg a'))), [want], 'Vega\'s reply in the conversation');
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });

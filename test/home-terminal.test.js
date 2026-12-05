@@ -20,9 +20,9 @@ test('Terminal tool: T opens Billion\'s terminal over Home, keys reach its pty, 
   try {
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: KOKORO_PAGE }); // Kokoro set up, so the Read tool is there
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
-    await page.until('!!document.querySelector(".convo .entries > li") && !document.querySelector(".tool[aria-pressed]").hidden');
+    await page.until('!!document.querySelector(".say .msg:not(:empty)") && !document.querySelector(".tool[aria-pressed]").hidden');
     assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".tools .tool")].map(b => b.textContent.trim())'),
-      ['Terminal', 'Read new messages aloud'], 'Terminal · Read');
+      ['LogConversation log', 'Terminal', 'Read new messages aloud'], 'Log · Terminal · Read');
     assert.equal(await page.evaluate('document.querySelector(".tool[aria-haspopup=dialog]").ariaLabel'), 'Vega\'s terminal');
     // A draft in the chat: T typed into it is a letter, not the shortcut
     await page.evaluate('document.querySelector("#say").focus()');
