@@ -17,7 +17,7 @@ import { CHROME, chrome } from './chrome.js';
 
 const LINE = '(document.querySelector(".live").hidden ? "" : document.querySelector(".live .line").textContent)'; // the live line
 const STATUS = '!document.querySelector(".live").hidden';
-const LAST = '([...document.querySelectorAll(".convo .said.by")].at(-1)?.textContent ?? "")'; // Vega's newest entry
+const LAST = '(document.querySelector(".say .msg").textContent ?? "")'; // Vega's newest entry
 const WAITING = 'document.querySelector(".lineup .waiting").textContent';
 const NOW = 'document.querySelector(".ledger:not([hidden]) li.now span")?.textContent'; // the paper's current step
 const CHIPS = '[...document.querySelectorAll(".lineup li .text")].map(t => t.textContent)'; // the Queue paper's waiting messages

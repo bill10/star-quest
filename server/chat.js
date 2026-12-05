@@ -190,7 +190,7 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
     const t = lastTyped;
     lastTyped = null;
     if (!t || t.at > since || since - t.at > TYPED_MS || t.m.picked || t.m.cancelled) return null;
-    if (messages.find(x => x.q?.id === t.m.reQ?.id)?.q.email || messages.some(x => x.replyTo === t.m.id)) return null;
+    if (messages.find(x => x.q?.id === t.m.reQ?.id)?.q.email || messages.some(x => x.replyTo === t.m.id && !x.midTurn)) return null;
     return t.m;
   }
   // Those Vega has read: typed in at rest, before its current turn began. One given to it during a turn
@@ -210,6 +210,15 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
     return answering().length > 0 || (!!b?.working && !b.turnReason);
   };
   const background = () => (userTurn() ? {} : { background: true });
+  // A line Vega says during a turn the user started (a tell_user before its reply, a question, a note): bound to the message
+  // whose turn it is, as the turn's reply will be (turnReply), so Home shows it under that message. midTurn: it answers
+  // nothing (the message still waits for its reply); Home's working status and the typed answer's binding ignore it.
+  // Lines of turns the user didn't start stay unbound
+  const midTurn = () => {
+    const t = turns?.current?.();
+    const m = t?.user ? t.took.map(id => messages.find(x => x.id === id)).find(x => x && waits(x)) : null; // still waiting for its reply
+    return m ? { replyTo: m.id, midTurn: true } : {};
+  };
   // The steps of Vega's own turn, for Home's step paper ("What I'm doing"): each set_status and tool line of the turn
   // the user didn't start, kept for that turn only (at: its turnAt). Never in a message's step log, never the box's status
   let ownLog = { at: 0, steps: [] };
@@ -435,7 +444,7 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       const to = early ? null : wanted ? (wanted.length >= SHORT_ID_CHARS ? awaiting().find(m => m.id.startsWith(wanted)) : null) : answering()[0];
       if (to) { to.awaitsReply = false; put(to); }
       if (sent && !sent.q.sent) { sent.q = { ...sent.q, sent: new Date().toISOString() }; put(sent); }
-      const line = add({ from: 'billion', text: body, ...(to || early ? {} : background()), ...withFiles(kept.files), ...(sent ? { sentDraft: sent.q.email.draftId } : {}), ...(to ? { replyTo: to.id, ...(to.workDetails?.length ? { workDetails: to.workDetails } : {}) } : {}) });
+      const line = add({ from: 'billion', text: body, ...(to || early ? {} : background()), ...(early ? midTurn() : {}), ...withFiles(kept.files), ...(sent ? { sentDraft: sent.q.email.draftId } : {}), ...(to ? { replyTo: to.id, ...(to.workDetails?.length ? { workDetails: to.workDetails } : {}) } : {}) });
       if (early) turns.told(line.id);
       publish();
       const notes = [wanted && !to ? `reply_to "${replyTo}" matched no message waiting for a reply, so this answers none of them.` : '', sentNote].filter(Boolean);
@@ -490,7 +499,8 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       const bound = to ? { replyTo: to.id, ...(to.workDetails?.length ? { workDetails: to.workDetails } : {}) } : {};
       const same = told.map(id => messages.find(m => m.id === id)).find(m => m && m.text.trim() === body);
       let m;
-      if (same) m = put({ ...same, ...bound, ...((same.files || kept.files.length) ? { files: [...(same.files || []), ...kept.files] } : {}) });
+      // The reply: no longer a mid-turn line; its mid-turn binding goes with it when the reply answers nothing
+      if (same) m = put({ ...Object.fromEntries(Object.entries(same).filter(([k]) => k !== 'midTurn' && !(k === 'replyTo' && same.midTurn && !to))), ...bound, ...((same.files || kept.files.length) ? { files: [...(same.files || []), ...kept.files] } : {}) });
       else m = add({ from: 'billion', text: body, ...withFiles(kept.files), ...bound });
       publish();
       return { ok: true, id: m.id };
@@ -513,7 +523,7 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       if (q.error) return q;
       const kept = hand(paths, quest);
       if (kept.error) return kept;
-      add({ from: 'billion', text: q.body, ...withFiles(kept.files), ...(screen ? { screen: true } : background()), q: { id, n, status: 'open', ...(q.choices ? { choices: q.choices, recommended: q.recommended } : {}), ...(num ? { num } : {}), ...(project ? { project } : {}), ...(email ? { email } : {}) } });
+      add({ from: 'billion', text: q.body, ...withFiles(kept.files), ...(screen ? { screen: true } : { ...background(), ...midTurn() }), q: { id, n, status: 'open', ...(q.choices ? { choices: q.choices, recommended: q.recommended } : {}), ...(num ? { num } : {}), ...(project ? { project } : {}), ...(email ? { email } : {}) } });
       return { ok: true, n, ...withFiles(kept.files) };
     },
     maxN: () => Math.max(0, ...messages.map(m => m.q?.n || 0)),
@@ -525,7 +535,7 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       if (error) return { error };
       const kept = hand(paths, quest);
       if (kept.error) return kept;
-      add({ from: 'billion', text: title ? `**${title.replace(/\*/g, '')}**\n\n${body}` : body, ...background(), ...withFiles(kept.files), note: { id, status: 'open', ...(num ? { num } : {}), ...(project ? { project } : {}), ...(title ? { title } : {}) } });
+      add({ from: 'billion', text: title ? `**${title.replace(/\*/g, '')}**\n\n${body}` : body, ...background(), ...midTurn(), ...withFiles(kept.files), note: { id, status: 'open', ...(num ? { num } : {}), ...(project ? { project } : {}), ...(title ? { title } : {}) } });
       publish();
       return { ok: true, ...withFiles(kept.files) };
     },

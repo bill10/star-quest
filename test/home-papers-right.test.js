@@ -47,7 +47,7 @@ test('Home\'s papers end at the box\'s right edge at desktop widths: the letters
   };
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1280, height: 800 });
-    await page.until('!!document.querySelector(".convo .entries > li")', 20000);
+    await page.until('!!document.querySelector(".say .msg:not(:empty)")', 20000);
     await mcp('show_email_draft', DRAFT);
     await page.until('!document.querySelector(".letters").hidden && !document.querySelector(".letter.came").hidden', 15000);
     await check('an email and the draft', '.letters > .letter');

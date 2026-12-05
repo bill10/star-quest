@@ -26,8 +26,8 @@ test('Home: Billion stuck on a Claude Code dialog says so, shows the question, a
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
     await page.until('document.querySelector(".line.stuck")', 15000);
-    assert.match(await page.evaluate('document.querySelector(".line").textContent'), /^I'm stuck on a Claude Code question:We recommend compacting earlier/);
-    assert.match(await page.evaluate('document.querySelector(".line .asked").textContent'), /Want to autocompact at 400k tokens instead\?/);
+    assert.match(await page.evaluate('document.querySelector(".live .line").textContent'), /^I'm stuck on a Claude Code question:We recommend compacting earlier/);
+    assert.match(await page.evaluate('document.querySelector(".live .line .asked").textContent'), /Want to autocompact at 400k tokens instead\?/);
     assert.deepEqual(JSON.parse(await page.evaluate(CHOICES)), ['Autocompact at 400k tokens', 'Keep 1M tokens (default via auto setting)']);
     assert.equal(await page.evaluate('[...document.querySelectorAll(".also .btn")].some(b => b.textContent === "Open terminal" && b.offsetParent)'), true);
     await sleep(500); // a control that just appeared ignores a press for a moment

@@ -167,17 +167,18 @@ test('a subagent\'s Stop or SubagentStop is ignored; the turn goes on to its own
   } finally { t.done(); }
 });
 
-// Value: protects=tell_user in a user's turn doesn't show the reply twice; fails_when=the same words appear twice, or the early part takes the binding; seam=createChat+createTurns
+// Value: protects=tell_user in a user's turn doesn't show the reply twice, and is bound to the turn's message as a mid-turn line (Home shows it under that message) without answering it; fails_when=the same words appear twice, the early part answers the message, or it is left unbound; seam=createChat+createTurns
 test('tell_user inside a user\'s turn is an earlier part; the closing text is the reply, and the same words become it once', () => {
   const t = setup();
   try {
     const m = t.say('Ship it');
     t.prompt(`${PREFIX} Ship it`);
     t.chat.tellUser('Starting now; about ten minutes.');
-    assert.equal(t.vega().at(-1).replyTo, undefined, 'an earlier part answers nothing');
+    assert.equal(t.vega().at(-1).replyTo, m.id, 'an earlier part is bound to the turn\'s message');
+    assert.equal(t.vega().at(-1).midTurn, true, 'as a mid-turn line: it answers nothing');
     assert.equal(m.awaitsReply, true);
     t.stop({ last_assistant_message: 'Shipped.' });
-    assert.deepEqual(t.vega().map(x => [x.text, x.replyTo ?? null]), [['Starting now; about ten minutes.', null], ['Shipped.', m.id]]);
+    assert.deepEqual(t.vega().map(x => [x.text, x.replyTo ?? null, !!x.midTurn]), [['Starting now; about ten minutes.', m.id, true], ['Shipped.', m.id, false]]);
 
     const n = t.say('Again');
     t.prompt(`${PREFIX} Again`, 'p2');
@@ -186,6 +187,7 @@ test('tell_user inside a user\'s turn is an earlier part; the closing text is th
     const same = t.vega().filter(x => x.text === 'Done again.');
     assert.equal(same.length, 1, 'shown once');
     assert.equal(same[0].replyTo, n.id);
+    assert.equal(same[0].midTurn, undefined, 'become the reply, it is no longer a mid-turn line');
     assert.equal(n.awaitsReply, false);
 
     // Outside a user's turn tell_user works as before: it answers the oldest waiting message
@@ -405,5 +407,37 @@ test('a reply\'s picture from an allowed folder is copied into the Backpack and 
     assert.equal(reply.files.length, 1);
     assert.equal(reply.files[0].name, 'chart.png');
     assert.ok(existsSync(join(t.dir, 'attachments', reply.files[0].id, 'chart.png')));
+  } finally { t.done(); }
+});
+
+// Value: protects=a mid-turn line binds only to a message still waiting for its reply, and a closing text that repeats a mid-turn
+//   line answering nothing loses that binding; fails_when=a question asked after Vega answered the message is shown under it, or the
+//   repeated line becomes what reads as that message's reply; seam=createChat+createTurns
+test('a mid-turn line binds to a message still waiting; repeated as a closing text that answers nothing, it loses the binding', () => {
+  const t = setup();
+  try {
+    const m = t.say('Check the certificates');
+    t.prompt(`${PREFIX} Check the certificates`);
+    t.chat.tellUser('Looking now.');
+    assert.deepEqual([t.vega().at(-1).replyTo, t.vega().at(-1).midTurn], [m.id, true], 'mid-turn, while the message waits: bound');
+    t.chat.tellUser('All three renew in May.', m.id); // answered early, by reply_to
+    assert.equal(m.awaitsReply, false);
+    t.chat.notifyUser('Renew them now?', { choices: ['Yes', 'No'] });
+    const q = t.vega().at(-1);
+    assert.equal(q.replyTo, undefined, 'the message has its answer: a question after it is not bound to it');
+    assert.equal(q.midTurn, undefined);
+    t.stop({ last_assistant_message: 'Looking now.' }); // the closing text repeats the first line, and answers nothing
+    const same = t.vega().filter(x => x.text === 'Looking now.');
+    assert.equal(same.length, 1);
+    assert.equal(same[0].replyTo, undefined, 'the reply answers nothing: its mid-turn binding goes');
+    assert.equal(same[0].midTurn, undefined);
+
+    // Still waiting when the turn ends: the repeated line is the message's reply
+    const n = t.say('Ping the venue');
+    t.prompt(`${PREFIX} Ping the venue`, 'p2');
+    t.chat.tellUser('Calling them now.');
+    assert.equal(t.vega().at(-1).replyTo, n.id);
+    t.stop({ last_assistant_message: 'Calling them now.' }, 'p2');
+    assert.deepEqual(t.vega().filter(x => x.text === 'Calling them now.').map(x => [x.replyTo, !!x.midTurn]), [[n.id, false]]);
   } finally { t.done(); }
 });

@@ -304,8 +304,8 @@ export function view(state) {
   // A queued message is in the thread before the replies that came while it waited: what counts is when Vega was given it
   const given = pinned && Date.parse(pinned.deliveredAt || pinned.at);
   // A server notice, a question or a note says nothing about this message: only Vega's own lines count
-  const spoke = live.findLast(m => m.from === 'billion' && !m.screen && !m.notice && !m.q && !m.note);
-  const working = !!pinned && !live.some(m => m.from === 'billion' && m.replyTo === pinned.id) && !(Date.parse(spoke?.at) > given);
+  const spoke = live.findLast(m => m.from === 'billion' && !m.screen && !m.notice && !m.q && !m.note && !m.midTurn); // a line said mid-turn: the turn goes on
+  const working = !!pinned && !live.some(m => m.from === 'billion' && m.replyTo === pinned.id && !m.midTurn) && !(Date.parse(spoke?.at) > given);
   const steps = (pinned && (state.status.progress?.[pinned.id] || pinned.workDetails) || [])
     .map(s => (typeof s === 'string' ? { text: s, at: null } : s));
   return {
