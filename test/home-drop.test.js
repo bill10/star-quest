@@ -30,7 +30,7 @@ test('a dropped PDF becomes a chip and the page stays', { skip: !CHROME && 'no C
   const page = await chrome();
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
-    await page.until('document.querySelector("#say") && document.querySelector(".line").textContent.length > 0', 20000);
+    await page.until('document.querySelector("#say") && !!document.querySelector(".convo .entries > li")', 20000);
     const here = await page.evaluate('location.href');
     // Missing the input entirely (the page's body) still attaches, and shows then clears the target
     const r = await page.evaluate(DROP('document.body', PDF));

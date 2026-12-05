@@ -2,7 +2,7 @@
 // Headless Chrome (test/chrome.js), the real server and the scripted Vega, the drafts shown through /mcp. No Claude usage.
 // protects: the email letters (a draft, a draft with the email it answers, Sent) pinned near the window's edge, up to 11rem right of
 //   the box, with an empty gap between Vega and the paper (user 11/19, a 1496×648 laptop)
-// fails_when: a letter's or the Log's right edge is more than a few px off the box's at 1280×800, 1440×900, 1496×648 or 1920×1080,
+// fails_when: a letter's right edge is more than a few px off the box's at 1280×800, 1440×900, 1496×648 or 1920×1080,
 //   a letter reaches over Vega's face, or a paper rides up under the menu
 // seam=docs/mocks/mock.css: .flow.mailing .papers right (the box's: max(1rem, 50% - 33rem)), .flow.mailing:has(.letters.solo) --px
 import { test } from 'node:test';
@@ -27,7 +27,7 @@ const DRAFT = {
 };
 const SOLO = { draft_id: 'r-43', text: 'I drafted a follow-up.', draft: { to: 'Pat Lee', subject: 'Re: A question about the order', body: 'Hi Pat,\n\nI\'m following up on my email from last Friday. Could you let me know who I should contact?\n\nThank you,\nAlex' } };
 
-test('Home\'s papers end at the box\'s right edge at desktop widths: letters and the Log, clear of Billion\'s face and the menu', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+test('Home\'s papers end at the box\'s right edge at desktop widths: the letters, clear of Billion\'s face and the menu', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sq-papers-right-'));
   const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 } });
   const page = await chrome();
@@ -47,22 +47,13 @@ test('Home\'s papers end at the box\'s right edge at desktop widths: letters and
   };
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1280, height: 800 });
-    await page.until('document.querySelector(".line").textContent.length > 0 && !document.body.classList.contains("typing")', 20000);
-    await page.evaluate('document.querySelector(".tool[aria-controls=log]").click()');
-    await page.until('document.querySelector(".logbook").getClientRects().length > 0');
-    await check('the Log', '.logbook', { face: false }); // the Log takes the whole upper area and Vega steps out (test/home-log-full.test.js)
-    await page.key('Escape');
-    await page.until('!document.querySelector(".logbook").getClientRects().length');
+    await page.until('!!document.querySelector(".convo .entries > li")', 20000);
     await mcp('show_email_draft', DRAFT);
     await page.until('!document.querySelector(".letters").hidden && !document.querySelector(".letter.came").hidden', 15000);
     await check('an email and the draft', '.letters > .letter');
     await mcp('show_email_draft', SOLO);
     await page.until('document.querySelector(".letters").classList.contains("solo")', 15000);
     await check('a new email\'s draft', '.letters > .letter:not([hidden])');
-    // the Log opened over a new email's draft takes the whole upper area too
-    await page.evaluate('document.querySelector(".tool[aria-controls=log]").click()');
-    await page.until('document.querySelector(".logbook").getClientRects().length > 0');
-    await check('the Log over a new email\'s draft', '.logbook', { face: false });
   } finally {
     await page.close();
     await app.close();

@@ -881,35 +881,13 @@ body:not(.speaking) .asking .portrait:not(.listen) { opacity: 0; }
 .you .att { display: flex; flex-wrap: wrap; gap: .15rem 1rem; margin-top: .3rem; }
 .you p:empty + .att { margin-top: 0; }
 :is(.you, .figs) .att li { min-width: 0; max-width: 100%; }
-.you .file, .line .figs .file { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .3rem .4rem; min-height: 2.25rem; max-width: 100%; color: var(--ink); font-size: .95rem; text-decoration: none; }
+.you .file { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .3rem .4rem; min-height: 2.25rem; max-width: 100%; color: var(--ink); font-size: .95rem; text-decoration: none; }
 :is(.you, .figs) .file .i-clip { width: 1rem; height: 1rem; color: var(--ink-2); }
 :is(.you, .figs) .file .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.you a.file .nm, .line .figs a.file .nm { text-decoration: underline var(--line-2) 1px; text-underline-offset: 3px; }
-.you a.file:hover .nm, .line .figs a.file:hover .nm { text-decoration-color: var(--c); }
+.you a.file .nm { text-decoration: underline var(--line-2) 1px; text-underline-offset: 3px; }
+.you a.file:hover .nm { text-decoration-color: var(--c); }
 .you .thumb { grid-column: 1 / -1; display: block; max-width: min(10rem, 100%); max-height: 5.5rem; margin-top: .2rem; object-fit: cover; border: 1px solid var(--line-2); border-radius: 4px; background: var(--surface-2); }
-@media (max-width: 760px) { .you .thumb { max-height: 3.5rem; } .you .file, .line .figs .file { min-height: 2.75rem; } }
-/* What Vega shows with its words (tell_user, notify_user, post_note: files), under the last page once it has typed in. A picture
-   is there to be judged, not glanced at: as wide as the words' column (never stretched past its own size), on Hall Ground behind
-   a hairline. A wide sheet shows whole; a tall one keeps its width and scrolls inside a frame that leaves the plate's tools and
-   input in view (on a phone the reply itself scrolls, so the picture just runs the box's width). A click opens it full size in a
-   new tab; the name and size sit under it in mono. Other files are the clip and the name, as the user's attachments are. */
-.line .figs { display: grid; gap: 1rem; margin-top: 1rem; }
-.line .figs figure { margin: 0; min-width: 0; }
-.line .fig { display: block; width: fit-content; max-width: 100%; max-height: min(56svh, 36rem); background: var(--ground); border: 1px solid var(--line-2); border-radius: 4px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; cursor: zoom-in; transition: border-color .2s var(--ease); }
-.line .fig:hover { border-color: var(--c); }
-.line .fig.below { mask-image: linear-gradient(#000 calc(100% - 3rem), rgb(0 0 0 / .25)); }
-.line .fig:focus-visible { outline: 2px solid var(--c); outline-offset: 3px; }
-.line .fig img { display: block; max-width: 100%; height: auto; }
-.line .figs figcaption { display: flex; gap: .75rem; align-items: baseline; margin-top: .4rem; font: .8rem/1.3 var(--mono); color: var(--ink-2); }
-.line .figs figcaption .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.line .figs figcaption .sz { flex: none; }
-.line .figs .att { display: flex; flex-wrap: wrap; gap: .15rem 1rem; }
-.say.page:has(.line .figs) { height: auto; } /* the pictures' page grows the box instead of paging them away */
-.reading .line .figs { display: none; } /* the Log open: it shows them as prints, and the box gives the Log back its room */
-@media (max-width: 760px) {
-  .line .figs { gap: .8rem; margin-top: .8rem; }
-  .line .fig { max-height: none; overflow: hidden; }
-}
+@media (max-width: 760px) { .you .thumb { max-height: 3.5rem; } .you .file { min-height: 2.75rem; } }
 .more { display: inline-flex; align-items: center; min-height: 2.25rem; margin-top: .15rem; padding: 0; background: none; border: 0; color: var(--ink-2); font-size: .9rem; cursor: pointer; text-decoration: underline var(--c) 2px; text-underline-offset: 3px; }
 .more:hover { color: var(--ink); }
 .more[hidden] { display: none; }
@@ -2250,20 +2228,22 @@ body.space { background: #0b0908; }
 .convo.below { mask-image: linear-gradient(#000 calc(100% - 2rem), transparent); }
 .convo.above { mask-image: linear-gradient(transparent, #000 1.6rem); }
 .convo.above.below { mask-image: linear-gradient(transparent, #000 1.6rem, #000 calc(100% - 2rem), transparent); }
-.convo .entries { display: grid; }
-.convo .said { padding: .85rem 0; border-bottom: 1px solid var(--line); }
+.convo .entries { display: grid; gap: .25rem; }
+.convo .said { padding: .7rem 0; border-bottom: 0; }
 .convo .said:first-child { padding-top: .2rem; }
-.convo .said:last-child { border-bottom: 0; }
 .convo .said > b { flex-wrap: wrap; row-gap: .1rem; }
 .convo .said.by > b span { color: var(--c); }
 .convo .said > b .state { font: 400 .85rem var(--font); text-transform: none; color: var(--ink-2); }
 .convo .said > b .state::before { content: "· "; }
-/* Vega's words at the box's speaking size; yours set in from the left under a rule, a size down, as written */
+/* Vega's words at the box's speaking size, on the plate itself */
 .convo .said.by .body { font-size: var(--say); line-height: 1.45; --mark: var(--c); }
 .convo .said.by .body :is(p, li) { font-size: inherit; line-height: inherit; max-width: 68ch; }
-.convo .said:not(.by) { padding-left: .9rem; border-left: 3px solid var(--line-2); }
-.convo .said:not(.by) + .said:not(.by) { margin-top: -1px; }
-.convo .said:not(.by) .body p { font-size: 1.05rem; }
+/* yours: the Player's Plate in small, right-aligned on the plate, its rule and name in Ink where Vega's are in the accent */
+.convo .said:not(.by) { justify-self: end; box-sizing: border-box; width: fit-content; min-width: min(12rem, 100%); max-width: min(40rem, 88%); margin: .35rem 0; padding: .55rem .95rem .65rem; background: var(--surface-2); border: 1px solid var(--line-2); border-top: 3px solid var(--ink); border-radius: 0 0 4px 4px; }
+.convo .said:not(.by) > b { justify-content: flex-end; }
+.convo .said:not(.by) > b span { order: 2; }
+.convo .said:not(.by) .body p { font-size: 1rem; line-height: 1.45; }
+.convo .said:not(.by) .body p.re { font-size: .92rem; }
 .convo .said .body p.chose { color: var(--ink-2); font-size: .95rem; }
 .convo .said table { display: block; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
 .convo .said.pending { opacity: .7; }
@@ -2305,3 +2285,20 @@ body.space { background: #0b0908; }
   .live { padding: .5rem 1rem .6rem; }
   .oops { padding: 0 1rem .5rem; }
 }
+
+/* What Vega shows with its words (tell_user, notify_user, post_note: files), in its entry under the words. A picture is there to
+   be judged, not glanced at: as wide as the words' column (never stretched past its own size), on Hall Ground behind a hairline,
+   no tilt; the list scrolls past a tall one. A click opens it full size in a new tab; the name and size sit under it in mono.
+   Other files are the clip and the name. (The Bulletin keeps its small tilted prints: .item .figs.) */
+.convo .said .figs { display: grid; gap: 1rem; margin-top: .9rem; }
+.convo .said .figs figure { width: auto; max-width: 100%; margin: 0; padding: 0; min-width: 0; background: none; box-shadow: none; rotate: 0deg; }
+.convo .said .fig { display: block; width: fit-content; max-width: 100%; background: var(--ground); border: 1px solid var(--line-2); border-radius: 4px; overflow: hidden; cursor: zoom-in; transition: border-color .2s var(--ease); }
+.convo .said .fig:hover { border-color: var(--c); }
+.convo .said .fig:focus-visible { outline: 2px solid var(--c); outline-offset: 3px; }
+.convo .said .figs img { display: block; max-width: 100%; max-height: none; height: auto; }
+.convo .said .figs figcaption { gap: .75rem; align-items: baseline; margin-top: .4rem; font: .8rem/1.3 var(--mono); color: var(--ink-2); }
+.convo .said .figs .file { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .4rem; color: var(--ink); font-size: .95rem; }
+.convo .said .figs .file .i-clip { width: 1rem; height: 1rem; color: var(--ink-2); }
+.convo .said .figs a.file .nm { text-decoration: underline var(--line-2) 1px; text-underline-offset: 3px; }
+.convo .said .figs a.file:hover .nm { text-decoration-color: var(--c); }
+@media (max-width: 760px) { .convo .said .figs { gap: .8rem; margin-top: .8rem; } .convo .said .figs .file { min-height: 2.75rem; } }

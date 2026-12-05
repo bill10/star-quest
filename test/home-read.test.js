@@ -1,4 +1,4 @@
-// Home's Read tool: Vega's new lines read aloud, by Kokoro on the server and nothing else. Headless Chrome
+// Home's Read tool: Vega's new messages read aloud, by Kokoro on the server and nothing else. Headless Chrome
 // (test/chrome.js), the real server and the scripted Vega, with Kokoro faked in the page (test/kokoro-page.js) to record
 // what it is asked to say. No model, no Claude usage, no sound.
 // protects: Read on → a new line of Vega's spoken in pieces, its question's choices last; a reload not reading it
@@ -18,7 +18,7 @@ import { CHROME, chrome } from './chrome.js';
 import { KOKORO_PAGE } from './kokoro-page.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const LINE = 'document.querySelector(".line").textContent';
+const LINE = 'document.querySelector(".convo").textContent'; // the conversation, all of it
 const SAID = 'window.__said.join(" | ")';
 const PRESSED = 'document.querySelector(".tool[aria-pressed]").getAttribute("aria-pressed")';
 const LABEL = 'document.querySelector(".tool[aria-pressed] span").textContent';
@@ -40,7 +40,7 @@ test('Read reads Billion\'s new lines aloud once, in pieces; a reload doesn\'t r
     assert.equal(await page.evaluate(PRESSED), 'false', 'off by default');
     assert.equal(await page.evaluate('document.querySelector(".tool[aria-pressed]").title'), 'Read Vega\'s new messages aloud (R)');
     await sleep(500);
-    assert.equal(await page.evaluate(SAID), '', 'the greeting on screen when the page opened is not read');
+    assert.equal(await page.evaluate(SAID), '', 'what was said before the page opened is not read');
 
     // On: pressed, remembered, and it says so
     await page.evaluate('document.querySelector(".tool[aria-pressed]").click()');
@@ -63,9 +63,12 @@ test('Read reads Billion\'s new lines aloud once, in pieces; a reload doesn\'t r
     assert.match(pieces.join(' '), /PR number 58/, 'read as said, not as written');
     assert.ok(!said.some(t => /On it|step|Reading the login code/.test(t)), `no status is read: ${JSON.stringify(said)}`);
 
-    // A reload: still on, and the line already read is not read again. Wait for the line to finish typing in first: Home keeps
-    // the page you reached only once it is typed, so a reload mid-typing types it in again (and its choices come after that)
-    await page.until('!document.body.classList.contains("typing") && [...document.querySelectorAll(".choices .choice")].some(b => b.offsetParent)', 20000);
+    // The turn's reply came after the question: read after it, not over it
+    await page.until(`${SAID}.includes("Done. One thing needs you before it ships.")`, 10000);
+    const all = await page.evaluate('window.__said.slice()');
+    assert.ok(all.findIndex(t => t.includes('Done. One thing needs you')) > all.findIndex(t => t.startsWith('Choices:')), 'the question first, then the reply, one after the other');
+    // A reload: still on, and the messages already read are not read again
+    await page.until('[...document.querySelectorAll(".convo .picks.keyed .pick")].some(b => b.offsetParent)', 20000);
     await page.open(home, { cookie: app.cookie });
     await page.until(`${LINE}.includes("Merge it?")`);
     assert.equal(await page.evaluate(PRESSED), 'true', 'remembered across a reload');
@@ -74,9 +77,9 @@ test('Read reads Billion\'s new lines aloud once, in pieces; a reload doesn\'t r
 
     // A new line before any tap on the page: it waits, and Read says Resume. The first key on the page reads it
     await page.evaluate('window.__ttsMs = 4000; document.activeElement?.blur()');
-    await page.until('[...document.querySelectorAll(".choices .choice")].filter(b => b.offsetParent).length === 2', 5000);
+    await page.until('[...document.querySelectorAll(".convo .picks.keyed .pick")].filter(b => b.offsetParent).length === 2', 5000);
     await sleep(500); // a control that just appeared ignores a press for a moment
-    await page.evaluate('[...document.querySelectorAll(".choices .choice")].find(b => b.textContent.includes("Merge it")).click()');
+    await page.evaluate('[...document.querySelectorAll(".convo .picks.keyed .pick")].find(b => b.textContent.includes("Merge it")).click()');
     await page.until(`${LINE}.includes("Merge it: done")`, 20000);
     await page.until(`${LABEL} === "Resume"`, 5000);
     assert.equal(await page.evaluate(SAID), '', 'the browser may not speak before a tap');
@@ -104,7 +107,7 @@ test('Read reads Billion\'s new lines aloud once, in pieces; a reload doesn\'t r
     await page.evaluate('window.__said.length = 0; document.querySelector("#say").value = ""');
     await page.type('hello there');
     await page.key('Enter');
-    await page.until(`${LINE}.includes("hello there")`, 20000);
+    await page.until(`${LINE}.includes("About “hello there")`, 20000);
     await sleep(500);
     assert.equal(await page.evaluate(SAID), '', 'off: nothing is read');
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
@@ -130,7 +133,7 @@ test('without Kokoro on the server there is no Read: no tool, R does nothing, a 
     await page.evaluate('document.querySelector("#say").focus()');
     await page.type('hello there');
     await page.key('Enter');
-    await page.until(`${LINE}.includes("hello there")`, 20000);
+    await page.until(`${LINE}.includes("About “hello there")`, 20000);
     await sleep(500);
     assert.deepEqual(await page.evaluate('window.__synth'), [], 'never the browser\'s voice');
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }

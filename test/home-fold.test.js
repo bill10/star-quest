@@ -27,7 +27,7 @@ const LAYOUT = `(() => {
     for (const li of sheet.querySelectorAll('li')) if (shown(li)) { const r = li.getBoundingClientRect(); if (r.top < s.top - 1 || r.bottom > s.bottom + 1) clipped.push(li.textContent.trim()); }
   }
   const bottom = Math.max(...sheets.map(s => s.getBoundingClientRect().bottom));
-  const floor = Math.min(...[...document.querySelectorAll('.dlg, .yours .you, .plate .tag')].filter(shown).map(e => e.getBoundingClientRect().top));
+  const floor = Math.min(...[...document.querySelectorAll('.dlg, .plate .tag')].filter(shown).map(e => e.getBoundingClientRect().top));
   const q = document.querySelector('.lineup'), more = q.querySelector('.more-q');
   return {
     clipped, clear: bottom <= floor, gap: floor - bottom,
@@ -50,20 +50,20 @@ test('a short window shows whole rows only: "+n more" on the Queue, "+n earlier 
   const page = await chrome();
   const size = async (width, height, mobile = false) => { await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile }); await sleep(300); };
   try {
-    await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1280, height: 720 });
-    await page.until('document.querySelector(".line").textContent.length > 0 && !document.body.classList.contains("typing")', 20000);
+    await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1280, height: 800 });
+    await page.until('!!document.querySelector(".convo .entries > li")', 20000);
     await page.evaluate('document.querySelector("#say").focus()');
     for (let i = 0; i <= 8; i++) { await page.type(i ? `Waiting message number ${i}` : 'First: fix the login bug'); await page.key('Enter'); await sleep(150); }
     await page.until('document.querySelectorAll(".lineup li").length === 8 && document.querySelectorAll(".ledger li").length >= 7', 30000);
 
-    // 1280×720: some waiting rows and "+n more" for the rest; the newest finished steps and "+n earlier steps" (the current one is in Vega's box)
+    // 1280×800 (Vega's box holds a scrolling conversation now: at 720 the ledger gives way, its last rule): some waiting rows and "+n more" for the rest; the newest finished steps and "+n earlier steps" (the current one is on the live line)
     let l = await page.evaluate(LAYOUT);
     assert.deepEqual(l.clipped, [], 'no row cut in half');
     assert.ok(l.clear, `the column ends above your box (${l.gap}px)`);
     assert.equal(l.waiting, '8 waiting', 'the count stays truthful');
     assert.ok(l.rows < 8, `not all 8 waiting fit (${l.rows})`);
     assert.equal(l.more, `+${8 - l.rows} more`);
-    assert.ok(l.ledger && l.steps >= 1 && !l.now, 'What I\'m doing keeps its newest finished step; the current one is said in Vega\'s box, not again here');
+    assert.ok(l.ledger && l.steps >= 1 && !l.now, 'What I\'m doing keeps its newest finished step; the current one is said on the live line, not again here');
     assert.equal(l.earlier, `+${l.stepsAll - l.steps} earlier steps`);
 
     // "+n more" opens the rest in place (the list scrolls inside the paper), and Fewer folds them again

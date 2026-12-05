@@ -29,7 +29,7 @@ const server = connect();
 let v = view(server.state);
 
 // ----- the conversation: the Log's entries (logRows), one renderer. Each entry: who said it and when, the words (markdown for
-// Vega, plain text for you), what an answer answers (reQ), an email draft's recipient, the answer a question got, the files.
+// either side, md.js's safe subset), what an answer answers (reQ), an email draft's recipient, the answer a question got, the files.
 // An open question adds its choices, an open email draft its Send · Edit · Not now (controls). Rebuilt only where an entry changed
 const hhmm = at => { const d = new Date(at); return Number.isNaN(+d) ? '' : (d.toDateString() === new Date().toDateString() ? '' : `${d.toLocaleDateString([], { weekday: 'short' })} `) + d.toTimeString().slice(0, 5); };
 const who = m => (m.from === 'billion' ? 'Vega' : m.re ? `You, to Q${m.re}` : m.reNote ? `You, re note${m.reNote.num ? ` ${m.reNote.num}` : ''}` : 'You');
@@ -43,8 +43,7 @@ function entry(m) {
   if (m.queued) li.querySelector('b').append(Object.assign(document.createElement('small'), { className: 'state', textContent: 'Waiting for Vega' })); // on the Queue paper too, where it can be withdrawn
   const body = li.querySelector('.body');
   if (m.reQ) body.append(Object.assign(document.createElement('p'), { className: 're', textContent: m.reQ.about })); // the header names Qn
-  if (m.from === 'billion') body.append(md(m.edited && m.text === 'Send' ? 'Send, with your edits' : m.text));
-  else if (m.text) body.append(Object.assign(document.createElement('p'), { textContent: m.edited && m.text === 'Send' ? 'Send, with your edits' : m.text })); // your words: plain text, never parsed
+  if (m.text) body.append(md(m.edited && m.text === 'Send' ? 'Send, with your edits' : m.text)); // the safe markdown subset (md.js), as the Log always had it
   if (m.q?.email) body.append(Object.assign(document.createElement('p'), { textContent: `Email to ${m.q.email.draft.to}: ${m.q.email.draft.subject}` }));
   if (m.q?.answer) body.append(Object.assign(document.createElement('p'), { className: 'chose', textContent: !m.q.choices || m.q.choices.includes(m.q.answer) ? `You chose ${m.q.answer}${m.q.edit ? ', with your changes' : ''}.` : `Q${m.q.n}: you answered in your own words.` }));
   if (m.files?.length) body.append(figures(m.files, { onLoad: stick })); // in the Backpack: a picture as a print, else the clip and name; each opens it
@@ -217,7 +216,7 @@ voiceSetup.then(aloud.useServer);
 // echo: deaf while Read aloud speaks, so Vega's own voice from the speakers isn't typed into the box; pressing the mic
 // over it stops the voice (as a send does) and listens at once
 const mic = dictation({ button: form.querySelector('.mic'), input, pill: form.querySelector('.heard'), status: $('#voice-status'), setup: voiceSetup,
-  echo: { speaking: aloud.speaking, onChange: aloud.onReadChange, interrupt: () => aloud.stop() },
+  echo: { speaking: aloud.speaking, onChange: aloud.onReadChange, interrupt: () => hush() },
   refocus: () => { if (matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true }); } }); // a phone's keyboard stays down while you talk
 
 // ----- attachments: the clip picks files, a paste or a drop adds them; each shows as a chip over the input until sent, × takes it off.
@@ -311,7 +310,7 @@ form.addEventListener('submit', async e => {
   const answers = replyTo, nonce = unsent?.key === key ? unsent.nonce : Math.random().toString(36).slice(2, 12);
   setUnsent(null);
   oops('');
-  aloud.stop(); // a send stops the voice
+  hush(); // a send stops the voice, and what waited to be read is not read
   if (answers) unreply();
   clearInput();
   const along = draftAlong(), mailAnswer = answers && answers === along.draft;
@@ -802,21 +801,32 @@ function render() {
 
 // ----- Read aloud (readaloud.js, Agent 007's; Kokoro on the computer running Star Quest, server/tts.js, and only there:
 // without it the Read tool isn't shown and R does nothing): the Read tool, key R (never while typing), switches it on and off for this
-// browser. While on, Vega's newest message is spoken when it comes, once: messages said before the page opened, statuses and
-// notices never are. A newer message cuts off the one being read; a send stops it. Pressing Read while it speaks stops it, and
-// turns it off. After a reload the browser lets the page speak only after a tap: a message that comes before one waits, the tool
-// says Resume, and the first tap or key on the page speaks it
+// browser. While on, each new message of Vega's is spoken when it comes, once, one after another in the order they came (a turn
+// that asks a question and then replies: the question, then the reply): messages in the thread when the page opened, statuses and
+// notices never are. A send stops it and drops what waited. Pressing Read while it speaks stops it, and turns it off. After a reload
+// the browser lets the page speak only after a tap: a message that comes before one waits, the tool says Resume, and the first tap
+// or key on the page speaks it
 const preload = new Set(); // Vega's messages already in the thread when the page loaded
-let preloaded = false, voiced = null;
+let preloaded = false, toSay = [], saying = false;
+const queued = new Set(); // every message ever put on toSay: each is read once
 function readNewest() {
   if (!v.loaded) return;
-  const newest = lastVega();
-  if (!preloaded) { preloaded = true; server.state.messages.forEach(m => preload.add(m.id)); voiced = newest?.id ?? null; return; }
-  if (!newest || newest.id === voiced) return;
-  voiced = newest.id;
-  if (preload.has(newest.id) || aloud.heard(newest.id) || !aloud.readOn()) return;
-  aloud.say(aloud.speakableText(newest), newest.id); // marked heard once spoken, not when it merely waits for a tap
+  const vega = server.state.messages.filter(m => m.from === 'billion' && !m.cancelled && !m.screen);
+  if (!preloaded) { preloaded = true; vega.forEach(m => preload.add(m.id)); return; }
+  for (const m of vega) {
+    if (preload.has(m.id) || queued.has(m.id)) continue;
+    queued.add(m.id);
+    if (aloud.readOn() && !aloud.heard(m.id)) toSay.push(m);
+  }
+  sayNext();
 }
+function sayNext() {
+  if (saying || !toSay.length) return;
+  const m = toSay.shift();
+  saying = true;
+  aloud.say(aloud.speakableText(m), m.id).then(() => { saying = false; sayNext(); }); // marked heard once spoken, not when it merely waits for a tap
+}
+function hush() { toSay = []; aloud.stop(); }
 function renderRead() {
   const on = aloud.readOn(), resume = aloud.needsResume(), why = aloud.trouble();
   readTool.hidden = !aloud.readAloudSupported();
@@ -830,7 +840,7 @@ function renderRead() {
 }
 readTool.addEventListener('click', () => { // mock.js flips aria-pressed first; renderRead sets it from what is stored
   if (aloud.needsResume()) aloud.unlock();
-  else aloud.setReadOn(!aloud.readOn());
+  else { if (aloud.readOn()) toSay = []; aloud.setReadOn(!aloud.readOn()); }
   renderRead();
 });
 aloud.onReadChange(renderRead);

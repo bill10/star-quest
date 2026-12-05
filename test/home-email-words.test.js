@@ -14,7 +14,7 @@ import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const CHOICES = '[...document.querySelectorAll(".choices .choice strong")].map(s => s.firstChild.textContent.trim()).join("|")';
+const CHOICES = '[...document.querySelectorAll(".convo .picks.keyed .pick strong")].map(s => s.textContent.trim()).join("|")';
 const DRAFT = {
   draft_id: 'r-7', text: 'I drafted an email to Ms. Alder.',
   draft: { to: 'Ms. Alder', subject: 'The river trip', body: 'Hello Ms. Alder,\n\nThe form comes Monday.' },
@@ -32,7 +32,7 @@ test('an edited email draft: a typed message carries the edits, and the draft st
   try {
     const url = `http://127.0.0.1:${app.port}/`;
     await page.open(url, { cookie: app.cookie, width: 1280, height: 860 });
-    await page.until('document.querySelector(".line")?.textContent.length > 0');
+    await page.until('document.querySelector(".convo .entries > li")');
     const typed = [], send = app.billion.send.bind(app.billion);
     app.billion.send = (text, o) => { typed.push(text); return send(text, o); };
     await mcp('show_email_draft', DRAFT);
@@ -44,7 +44,7 @@ test('an edited email draft: a typed message carries the edits, and the draft st
     await page.key('Escape');
     await sleep(500);
     // Reply in your own words, then type into Home's box
-    await page.evaluate('document.querySelector(".also button").click()');
+    await page.evaluate('document.querySelector(".convo .picks.keyed .own").click()');
     await page.until('!document.querySelector(".reply").hidden && document.activeElement?.id === "say"');
     await page.type('how is my edits?');
     await page.key('Enter');
@@ -56,10 +56,10 @@ test('an edited email draft: a typed message carries the edits, and the draft st
     assert.equal(await page.evaluate('document.querySelector("#draft").innerText.includes("Monday. Thanks!")'), true, 'the editor keeps the edits');
     assert.equal(await page.evaluate('document.querySelector("#draft").isContentEditable'), true, 'still editable');
     assert.equal(await page.evaluate('document.querySelector(".letter.draft .ptag").textContent'), 'My draft, not sent');
-    // Vega answers the words (tell_user): its reply is in the box, and the draft's letters stay up beside it, still open,
+    // Vega answers the words (tell_user): its reply is in the conversation, and the draft's letters stay up beside it, still open,
     // with the user's text and the choices (the 11/20 bug: the letters went)
     await mcp('tell_user', { text: 'I updated the draft with your changes. Send it when you like.' });
-    await page.until('document.querySelector(".line")?.textContent.includes("I updated the draft")', 10000);
+    await page.until('[...document.querySelectorAll(".convo .said.by")].at(-1)?.textContent.includes("I updated the draft")', 10000);
     await page.until(`!document.querySelector(".letters").hidden && /^Send\\|(Edit\\|)?Not now$/.test(${CHOICES})`, 10000);
     assert.equal(await page.evaluate('document.querySelector("#draft").innerText.includes("Monday. Thanks!")'), true, 'the edits still in it after Vega\'s reply');
     assert.equal(await page.evaluate('document.querySelector(".letter.draft .ptag").textContent'), 'My draft, not sent');
