@@ -212,7 +212,7 @@ test('set_status wins over the derived line until the next tool call', () => {
   } finally { t.done(); }
 });
 
-// Value: protects=a question the user's own turn asked stays the newest line (its choices, your answer to it); fails_when=the reply lands after it; seam=createChat+createTurns
+// Value: protects=a question the user's own turn asked stays the newest line (its choices, your answer to it), and Home's box shows the reply first, the question on Next (test/home-turn-reply-first.test.js); fails_when=the reply lands after it; seam=createChat+createTurns
 test('a reply goes in just ahead of a question its own turn asked', () => {
   const t = setup();
   try {

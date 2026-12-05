@@ -34,6 +34,10 @@ test('a message Billion typed on Home is shown whole after going to another tab 
     await page.evaluate('document.querySelector("#say").focus()');
     await page.type('ask me something');
     await page.key('Enter');
+    // The turn's reply comes first, with Next; the question it asked follows (unread(): a reply ends its group)
+    await page.until(`${LINE}.includes("One thing needs you") && !document.querySelector(".next").hidden && !document.body.classList.contains("typing")`, 20000);
+    await sleep(500); // a control that just appeared ignores a press for a moment
+    await page.key('Enter');
     // Vega's question types in, then its choices show
     await page.until(`${LINE}.includes("Merge it?") && ${TYPED}`, 20000);
     await page.until(`!${TYPING} && ${CHOICES} === 2`, 20000);

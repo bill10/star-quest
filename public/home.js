@@ -377,9 +377,10 @@ const billionLines = () => server.state.messages.filter(m => m.from === 'billion
 // within one, the newest stands, as the box always had it (a reply and the question after it). An open question ends its
 // group: a line after it (a note, an email digest) waits its turn behind it, so the question's words stay with its choices (11/19).
 // A reply ends its group too: it is the closing text of the turn you started (server/turns.js), so what comes after it is from
-// a later turn (a cycle's note or question) and waits behind it with Next, never replacing it (11/22). The one exception is a
-// question that turn asked itself: the server puts the reply a millisecond ahead of it (chat.js turnReply), and the
-// question stands, with its choices, as when the reply came first.
+// a later turn (a cycle's note or question) and waits behind it with Next, never replacing it (11/22). That holds for a
+// question the same turn asked too: the server puts the reply a millisecond ahead of it (chat.js turnReply), so the box shows
+// the reply first and each question that turn asked follows on its own page with Next, with its choices, in the order asked
+// (12/04: the reply, often the longer answer, was hidden behind the question and only in the Log).
 // An older draft is no such question: a newer draft replaces it in the letters.
 // A line from a turn the user didn't start (background, server/chat.js: a cycle's or a review's tell_user, notify_user, post_note,
 // an email draft) is a group of its own, never replacing one or replaced: several wait in the order they came (11/26). And they
@@ -393,9 +394,8 @@ function unread() {
   const out = [];
   for (const m of after) {
     const g = out.at(-1);
-    const ownQ = g?.ends && m.q && Date.parse(m.at) - Date.parse(g.line.at) <= 1;
     const redraft = !!(g?.line.q?.email && m.q?.email); // a newer draft replaces an older one still unread, background or not
-    if (g && !g.asks && (redraft || (!m.background && (!g.ends || ownQ) && !(m.replyTo && g.re && m.replyTo !== g.re)))) { g.line = m; g.re ||= m.replyTo || null; g.ids.push(m.id); } else out.push({ line: m, re: m.replyTo || null, ids: [m.id] });
+    if (g && !g.asks && (redraft || (!m.background && !g.ends && !(m.replyTo && g.re && m.replyTo !== g.re)))) { g.line = m; g.re ||= m.replyTo || null; g.ids.push(m.id); } else out.push({ line: m, re: m.replyTo || null, ids: [m.id] });
     out.at(-1).asks = m.q?.status === 'open' && (!m.q.email || m.id === v.email?.m.id); // of the drafts, only the latest is shown (billion.js letters)
     out.at(-1).ends = !!m.replyTo || !!m.background;
   }

@@ -52,6 +52,10 @@ test('Read reads Billion\'s new lines aloud once, in pieces; a reload doesn\'t r
     await page.evaluate('window.__said.length = 0; document.querySelector("#say").focus()');
     await page.type('ask me something');
     await page.key('Enter');
+    // The turn's reply comes first, with Next; the question it asked follows (unread(): a reply ends its group)
+    await page.until(`${LINE}.includes("One thing needs you") && !document.querySelector(".next").hidden && !document.body.classList.contains("typing")`, 20000);
+    await sleep(500); // a control that just appeared ignores a press for a moment
+    await page.key('Enter');
     await page.until(`${LINE}.includes("Merge it?")`, 20000);
     await page.until(`${SAID}.includes("Choices: Merge it, Show me first; recommended: Merge it.")`, 10000);
     const said = await page.evaluate('window.__said.slice()');

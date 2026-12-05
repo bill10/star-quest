@@ -475,7 +475,8 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
     // with these very words becomes the reply instead of a second copy, where it stands. files: paths inside the
     // allowed folders. since: when the turn began. A question the turn asked that is still open stays after the reply
     // (the reply goes in just ahead of it, its at a millisecond before), so the question stays the newest line, with its
-    // choices and your answer to it, as when tell_user came first (Home's unread() keeps the two in one group by that).
+    // choices and your answer to it, as when tell_user came first. Home's unread() relies on that order: the reply ends
+    // its group, so the box shows the reply first and the turn's questions follow it with Next, in the order asked.
     turnReply(text, { took = [], told = [], since = 0, files = [] } = {}) {
       let body = String(text).trim();
       if (body.length > MAX_REPLY_CHARS) body = `${body.slice(0, MAX_REPLY_CHARS).trimEnd()}…`;

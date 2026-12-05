@@ -17,6 +17,7 @@ import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const LINE = 'document.querySelector(".line").textContent';
 const BOXES = 'JSON.stringify([...document.querySelectorAll(".yours .you:not(.leaving)")].map(el => [el.querySelector("small")?.textContent ?? "", el.querySelector("p").textContent]))';
 const LEAD = 'Your answer to Q1 · Done, and it was the expired session check.'; // the question, as the Log quotes it (qAbout)
 
@@ -32,6 +33,10 @@ test("a question answered in your own words stays on Home as your answer to Qn, 
     await page.until('document.querySelector(".line")?.textContent.length > 0');
     await page.evaluate('document.querySelector("#say").focus()');
     await page.type('ask me something');
+    await page.key('Enter');
+    // The turn's reply comes first, with Next; the question it asked follows (unread(): a reply ends its group)
+    await page.until(`${LINE}.includes("One thing needs you") && !document.querySelector(".next").hidden && !document.body.classList.contains("typing")`, 20000);
+    await sleep(500); // a control that just appeared ignores a press for a moment
     await page.key('Enter');
     const own = '[...document.querySelectorAll(".also .btn")].find(b => b.textContent.includes("own words") && b.offsetParent)';
     await page.until(`!!${own}`, 20000);
