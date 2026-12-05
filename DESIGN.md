@@ -368,7 +368,7 @@ Your words are in the conversation as the Player's Plate in small: right-aligned
 
 ### Dialog Options
 
-Numbered key cap, option name, one line saying what it does. The recommended option has a citron border, a Recommended mark and the ▶; hovering another option moves the ▶ to it. On Home they sit in the question's entry in the conversation: each choice a bordered button with its name in Label, the recommended one first with an accent border and the Recommended mark; Reply in your own words (pressed while your words will answer it, the input saying Your answer to Q3) and Dismiss beside them as plain buttons. Number keys (shown as key caps) pick the newest open question's choices, never while typing. An email draft's entry has Send · Edit · Not now and Reply in your own words.
+Numbered key cap, option name, one line saying what it does. The recommended option has a citron border, a Recommended mark and the ▶; hovering another option moves the ▶ to it. On Home they sit in the question's entry in the conversation: each choice a bordered button with its name in Label, the recommended one first with an accent border and the Recommended mark; Reply in your own words (pressed while your words will answer it, the input saying Your answer to Q3) and Dismiss beside them as plain buttons. Number keys (shown as key caps) pick the newest open question's choices, never while typing: when a new question comes and the input is empty, the keys go to its choices (Enter or / goes back to the input). An email draft's entry has Send · Edit · Not now and Reply in your own words.
 
 ### Ledger and Action Line
 

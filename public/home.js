@@ -166,9 +166,17 @@ function controls(m) {
 }
 // The newest open question's controls have the number keys
 const currentPicks = () => [...entries.querySelectorAll('.picks[role=group]')].at(-1) ?? null;
+let keyedFor = null; // the entry whose controls last took the keys
 function markKeys() {
   const cur = currentPicks();
   entries.querySelectorAll('.picks[role=group]').forEach(p => p.classList.toggle('keyed', p === cur));
+  // A new question while the input is empty: the keys go to its choices (focus leaves the input, as when the choices took the
+  // input's place), so 1, 2… answer it at once; Enter or / goes back to the input (mock.js), and typing there is never taken
+  const id = cur?.closest('li[data-id]')?.dataset.id ?? null;
+  if (id !== keyedFor) {
+    keyedFor = id;
+    if (cur && document.activeElement === input && !input.value.trim()) { cur.tabIndex = -1; cur.focus({ preventScroll: true }); }
+  }
 }
 addEventListener('keydown', e => {
   if (!/^[1-9]$/.test(e.key) || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open) return;
@@ -777,7 +785,7 @@ function render() {
     // your words). Its step number is on the paper, which has the steps before it
     if (own) status(stepText(own), own.at, 'then yours');
     else status(last ? stepText(last) : 'On it…', last?.at || (v.working ? v.since : expecting?.at ?? v.queue[0]?.deliveredAt ?? v.queue[0]?.at));
-  } else stopTicking();
+  } else { stopTicking(); lineEl.className = 'line'; lineEl.textContent = subEl.textContent = ''; } // nothing to say: the line is empty (and hidden)
   if (stuckOn === null && downSince === null) { list.hidden = also.hidden = true; }
   // The step paper: the steps of your message Vega is on, or of its own turn; the current one is on the live line when it shows it
   const hold = holdText(v.held);

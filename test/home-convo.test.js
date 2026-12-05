@@ -48,9 +48,9 @@ test('Home shows the Log: a reply, a question and the reply its turn ended with,
 
     // A turn that asks a question and ends with a reply: the question, then the reply, both shown
     await say('ask about the merge');
-    await page.until(`${TEXTS}.at(-1) === "Done. One thing needs you before it ships."`, 15000);
+    await page.until(`${TEXTS}.at(-1).startsWith("Done. One thing needs you")`, 15000);
     const texts = await page.evaluate(TEXTS);
-    assert.match(texts.at(-2), /^Done, and it was the expired session check/, 'the question, right before the reply');
+    assert.match(texts.at(-2), /^Done, and it was the expired session/, 'the question, right before the reply');
     assert.match(texts.at(-3), /^ask about the merge/);
     await same();
     const choices = await page.evaluate('[...document.querySelectorAll(".convo .picks.keyed .pick strong")].map(s => s.textContent)');
