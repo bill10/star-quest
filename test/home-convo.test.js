@@ -47,6 +47,7 @@ test('Home shows the Log: a reply, a question and the reply its turn ended with,
     await same();
 
     // A turn that asks a question and ends with a reply: the question, then the reply, both shown
+    await page.evaluate('document.querySelector("#say").focus()'); // the cursor in the empty input when the question comes
     await say('ask about the merge');
     await page.until(`${TEXTS}.at(-1).startsWith("Done. One thing needs you")`, 15000);
     const texts = await page.evaluate(TEXTS);
@@ -57,6 +58,20 @@ test('Home shows the Log: a reply, a question and the reply its turn ended with,
     assert.deepEqual(choices, ['Merge it', 'Show me first'], 'the choices, in the question\'s entry, the recommended one first');
     assert.equal(await page.evaluate('document.querySelector(".convo .picks.keyed .pick.rec strong").textContent'), 'Merge it');
     assert.equal(await page.evaluate('document.querySelector(".convo .entries > li:last-child .picks")'), null, 'no choices on the reply');
+    // The question took the keys from the empty input; a letter goes back to the input, typed there, and never to the menu's keys
+    await page.until('document.activeElement?.matches(".picks.keyed")', 5000);
+    await page.key('p');
+    assert.equal(await page.evaluate('document.activeElement.id + "|" + document.querySelector("#say").value + "|" + location.pathname'), 'say|p|/', 'P typed into the input, not the Party page');
+    await page.evaluate('(i => { i.value = ""; i.dispatchEvent(new Event("input")); })(document.querySelector("#say"))');
+    // Reply in your own words changes the entry's controls only: the entry itself (its words) is not built again
+    await sleep(500); // a control that just appeared ignores a press for a moment
+    await page.evaluate('window.__q = document.querySelector(".convo .picks.keyed").closest("li"); document.querySelector(".convo .picks.keyed .own").click()');
+    await page.until('document.querySelector(".convo .picks.keyed .own")?.getAttribute("aria-pressed") === "true"', 5000);
+    assert.equal(await page.evaluate('document.querySelector(".convo .picks.keyed").closest("li") === window.__q'), true, 'the same entry, its controls swapped');
+    await sleep(500);
+    await page.evaluate('document.querySelector(".convo .picks.keyed .own").click()');
+    await page.until('document.querySelector(".convo .picks.keyed .own")?.getAttribute("aria-pressed") === "false"', 5000);
+    await page.evaluate('document.activeElement?.blur()');
     await sleep(500); // a control that just appeared ignores a press for a moment
     await page.key('1');
     await page.until(`${TEXTS}.at(-1).startsWith("Merge it: done")`, 15000);

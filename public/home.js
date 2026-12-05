@@ -55,7 +55,7 @@ function entry(m) {
 const openQ = m => (m.q?.status === 'open' && !m.cancelled && (!m.q.email || v.email?.m.id === m.id) ? m.q : null);
 // What an entry's controls depend on, so an entry is rebuilt when they change
 const ctlKey = m => { const q = openQ(m); return q ? `${q.id}${q.email ? `:${v.email.state}:${editing}` : ''}:${replyTo === q.id}` : m.noReply && m.id === lastVega()?.id ? 'term' : ''; };
-const keyOf = m => [m.id, m.text, m.q?.status, m.q?.answer, m.q?.answeredAt, m.q?.edit ? 'e' : '', m.queued ? 'w' : '', m.reQ?.about, (m.files || []).map(f => f.id).join('.'), ctlKey(m)].join('|');
+const keyOf = m => [m.id, m.text, m.q?.status, m.q?.answer, m.q?.answeredAt, m.q?.edit ? 'e' : '', m.queued ? 'w' : '', m.reQ?.about, (m.files || []).map(f => f.id).join('.')].join('|');
 const lastVega = () => server.state.messages.findLast(m => m.from === 'billion' && !m.cancelled && !m.screen);
 
 // ----- scrolling: the list keeps to its newest message while you are at the bottom: a new message scrolls it down. Scrolled up
@@ -82,23 +82,27 @@ function renderConvo() {
   const keys = new Map(), added = [];
   let prev = null;
   for (const m of rowsNow) {
-    const key = keyOf(m);
+    const key = keyOf(m), ctl = ctlKey(m), had = shownKeys.get(m.id);
     let li = was.get(m.id);
-    if (!li || shownKeys.get(m.id) !== key) {
+    if (!li || had?.key !== key) {
       const fresh = entry(m);
       if (li) li.replaceWith(fresh); else added.push(m);
       li = fresh;
+    } else if (had.ctl !== ctl) { // only its controls changed: swap them, not the words (a screen reader would read the entry again)
+      li.querySelector(':scope > .picks')?.remove();
+      const c = controls(m);
+      if (c) li.append(c);
     }
     was.delete(m.id);
-    keys.set(m.id, key);
+    keys.set(m.id, { key, ctl });
     if (prev ? prev.nextElementSibling !== li : entries.firstElementChild !== li) (prev ? prev.after(li) : entries.prepend(li));
     prev = li;
   }
   was.forEach(li => li.remove()); // withdrawn, or dropped from the thread
   shownKeys = keys;
   // Sent from here and not in the thread yet: under the rest, until the server has it
-  const pending = entries.querySelector('.pending');
-  if (pending) { if (expecting && pending.dataset.nonce === expecting.nonce && !rowsNow.some(m => m.utterance === `chat-${expecting.nonce}`)) entries.append(pending); else pending.remove(); }
+  let pending = entries.querySelector('.pending');
+  if (pending) { if (expecting && pending.dataset.nonce === expecting.nonce && !rowsNow.some(m => m.utterance === `chat-${expecting.nonce}`)) entries.append(pending); else { pending.remove(); pending = null; } }
   // Before the thread has arrived (or when it holds nothing), Vega's hello stands alone
   let hello = entries.querySelector('.hello');
   if (!rowsNow.length && !pending) {
@@ -164,8 +168,18 @@ function controls(m) {
   }
   return box;
 }
-// The newest open question's controls have the number keys
-const currentPicks = () => [...entries.querySelectorAll('.picks[role=group]')].at(-1) ?? null;
+// The newest open question's controls have the number keys, while it is the last thing asked of you: once you have said something
+// else after it (anything but your own words answering it), the keys leave it, though its buttons stay
+function currentPicks() {
+  const g = [...entries.querySelectorAll('.picks[role=group]')].at(-1), li = g?.closest('li');
+  if (!li) return null;
+  const n = server.state.messages.find(m => m.id === li.dataset.id)?.q?.n;
+  for (let x = li.nextElementSibling; x; x = x.nextElementSibling) {
+    if (!x.matches('.said:not(.by)')) continue;
+    if (server.state.messages.find(m => m.id === x.dataset.id)?.re !== n) return null;
+  }
+  return g;
+}
 let keyedFor = null; // the entry whose controls last took the keys
 function markKeys() {
   const cur = currentPicks();
@@ -175,9 +189,17 @@ function markKeys() {
   const id = cur?.closest('li[data-id]')?.dataset.id ?? null;
   if (id !== keyedFor) {
     keyedFor = id;
-    if (cur && document.activeElement === input && !input.value.trim()) { cur.tabIndex = -1; cur.focus({ preventScroll: true }); }
+    if (cur && keyboard && document.activeElement === input && !input.value.trim()) { cur.tabIndex = -1; cur.focus({ preventScroll: true }); }
   }
 }
+const keyboard = matchMedia('(hover: hover)').matches; // on a touch screen focus stays put: moving it would close the keyboard
+// Choices holding the keys: a number picks (below), Esc goes to the menu (mock.js); Enter, / or any other letter goes back to the
+// input, the letter typed into it, and never reaches the menu's keys
+entries.addEventListener('keydown', e => {
+  if (!e.target.matches('.picks') || e.metaKey || e.ctrlKey || e.altKey || /^[1-9]$/.test(e.key)) return;
+  if (e.key === 'Enter' || e.key === '/') { e.preventDefault(); e.stopPropagation(); input.focus(); }
+  else if (e.key.length === 1) { e.stopPropagation(); input.focus(); } // the letter lands in the input
+});
 addEventListener('keydown', e => {
   if (!/^[1-9]$/.test(e.key) || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open) return;
   if (e.target.closest('input, textarea, [contenteditable]') || !list.hidden) return; // a dialog's options (mock.js) have the keys then
