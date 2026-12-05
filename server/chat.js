@@ -492,13 +492,16 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       for (const m of targets) { m.awaitsReply = false; put(m); }
       const bound = to ? { replyTo: to.id, ...(to.workDetails?.length ? { workDetails: to.workDetails } : {}) } : {};
       const same = told.map(id => messages.find(m => m.id === id)).find(m => m && m.text.trim() === body);
+      // The turn's own first open question (a background line or an email draft that came meanwhile is another turn's)
+      const qi = messages.findIndex(x => x.from === 'billion' && !x.screen && !x.background && x.q?.status === 'open' && !x.q.email && Date.parse(x.at) >= since);
+      const ahead = qi >= 0 ? new Date(Date.parse(messages[qi].at) - 1).toISOString() : null;
       let m;
-      if (same) m = put({ ...same, ...bound, ...((same.files || kept.files.length) ? { files: [...(same.files || []), ...kept.files] } : {}) });
-      else {
-        const qi = messages.findIndex(x => x.from === 'billion' && !x.screen && x.q?.status === 'open' && Date.parse(x.at) >= since);
-        const at = qi >= 0 ? new Date(Date.parse(messages[qi].at) - 1).toISOString() : new Date().toISOString();
-        m = put({ id: randomUUID(), at, from: 'billion', text: body, ...withFiles(kept.files), ...bound }, qi);
-      }
+      if (same) {
+        const fields = { ...same, ...bound, ...((same.files || kept.files.length) ? { files: [...(same.files || []), ...kept.files] } : {}) };
+        const si = messages.indexOf(same);
+        // A tell_user line said after the question moves ahead of it too, as a new reply would go
+        if (ahead && si > qi) { messages.splice(si, 1); m = put({ ...fields, at: ahead }, qi); } else m = put(fields);
+      } else m = put({ id: randomUUID(), at: ahead ?? new Date().toISOString(), from: 'billion', text: body, ...withFiles(kept.files), ...bound }, qi);
       publish();
       return { ok: true, id: m.id };
     },

@@ -47,6 +47,10 @@ test('a piece Kokoro can\'t give is skipped and the rest is read; two in a row, 
   await page.until(`!${READ}.hidden`, 5000);
   await page.evaluate('window.__said.length = 0; window.__ended.length = 0; window.__fail = () => window.__said.length === 1'); // the line's first piece
   await page.evaluate(SEND('ask me something'));
+  // The turn's reply comes first, with Next; the question it asked follows (unread(): a reply ends its group)
+  await page.until('document.querySelector(".line").textContent.includes("One thing needs you") && !document.querySelector(".next").hidden && !document.body.classList.contains("typing")', 20000);
+  await new Promise(r => setTimeout(r, 500)); // a control that just appeared ignores a press for a moment
+  await page.evaluate('document.querySelector(".next").click()');
   await page.until(`${LINE}.includes("Merge it?")`, 20000);
   await page.until('window.__said.some(t => t.startsWith("Choices:") || t.includes("Choices: Merge it"))', 15000);
   await page.until('window.__ended.length === window.__said.length - 1', 10000); // all played but the failed one

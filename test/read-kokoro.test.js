@@ -110,6 +110,10 @@ test('Home\'s Read with Kokoro: a new line of Billion\'s is said by the server i
     await page.evaluate('document.querySelector("#say").focus()');
     await page.type('ask me something');
     await page.key('Enter');
+    // The turn's reply comes first, with Next; the question it asked follows (unread(): a reply ends its group)
+    await page.until('document.querySelector(".line").textContent.includes("One thing needs you") && !document.querySelector(".next").hidden && !document.body.classList.contains("typing")', 20000);
+    await new Promise(r => setTimeout(r, 500)); // a control that just appeared ignores a press for a moment
+    await page.evaluate('document.querySelector(".next").click()');
     await page.until('document.querySelector(".line").textContent.includes("Merge it?")', 20000);
     const t0 = Date.now();
     while (!s.said().some(l => l.includes('Choices: Merge it'))) { if (Date.now() - t0 > 15000) throw new Error(`not read: ${s.said().join(' | ')}`); await new Promise(r => setTimeout(r, 50)); }

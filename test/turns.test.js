@@ -227,6 +227,22 @@ test('a reply goes in just ahead of a question its own turn asked', () => {
   } finally { t.done(); }
 });
 
+// Value: protects=a closing text said first with tell_user after the question still goes ahead of it, so Home shows it first; fails_when=the tell_user line stays after the question, hidden behind its choices; seam=createChat+createTurns
+test('a reply said with tell_user after its turn\'s question moves ahead of the question', () => {
+  const t = setup();
+  try {
+    t.say('Is it ready?');
+    t.prompt(`${PREFIX} Is it ready?`);
+    t.chat.notifyUser('Merge it?', { choices: ['Merge it', 'Show me first'] });
+    t.chat.tellUser('Done. One thing needs you before it ships.');
+    t.stop({ last_assistant_message: 'Done. One thing needs you before it ships.' });
+    const lines = t.vega();
+    assert.deepEqual(lines.map(m => m.text), ['Done. One thing needs you before it ships.', 'Merge it?'], 'once, ahead of the question');
+    assert.ok(lines[0].replyTo, 'and it is the reply');
+    assert.ok(Date.parse(lines[0].at) < Date.parse(lines[1].at));
+  } finally { t.done(); }
+});
+
 // Value: protects=the turn tracking is ready for a message arriving mid-turn (q311e9388); fails_when=it is left waiting with nothing to answer it; seam=createChat+createTurns
 test('a user message typed into Vega mid-turn joins that turn: the turn becomes theirs and its reply answers it', () => {
   const t = setup();

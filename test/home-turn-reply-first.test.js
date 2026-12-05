@@ -3,6 +3,8 @@
 // Headless Chrome (test/chrome.js), the real server and the scripted Vega ("ask": a question mid-turn, then the reply). No Claude usage.
 // protects: the reply, often the longer answer, being on Home at all (12/04: the box showed only the question, the reply
 //   was in the Log alone); the question still coming after it, once, with its choices, and still open for the Bulletin
+// Also: Home opened after the turn ended shows the reply first too; while the turn runs, its question waits (on the Bulletin
+// already) instead of showing and then being pushed back behind the reply, and a message sent meanwhile loses no reply.
 // fails_when: the box shows the question over the reply (unread() merging the turn's question into the reply's group),
 //   the question is lost or shown twice, or a reply-only turn grows a Next
 // seam=public/home.js unread(): a reply ends its group; server/chat.js turnReply puts the reply a millisecond ahead of the
@@ -23,10 +25,10 @@ const CHOICES = '[...document.querySelectorAll(".choices:not([hidden]) .choice s
 const TYPING = 'document.body.classList.contains("typing")';
 const REPLY = 'One thing needs you before it ships', QUESTION = 'Merge it?';
 
-async function withHome(view, fn) {
+async function withHome(view, fn, stepMs = 400) {
   const dir = mkdtempSync(join(tmpdir(), 'sq-replyfirst-'));
   const step = process.env.FAKE_STEP_MS;
-  process.env.FAKE_STEP_MS = '400';
+  process.env.FAKE_STEP_MS = String(stepMs);
   const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 } });
   if (step === undefined) delete process.env.FAKE_STEP_MS; else process.env.FAKE_STEP_MS = step;
   const page = await chrome();
@@ -71,3 +73,28 @@ test('a turn with a reply only: the reply, with no Next', { skip: !CHROME && 'no
   assert.equal(await page.evaluate(CHOICES), '');
 }));
 
+
+test('opened after the turn ended: the reply first, the question on Next', { skip: !CHROME && 'no Chrome to drive' }, () => withHome({ width: 1440, height: 900 }, async (page, app) => {
+  app.chat.userSays('ask about the login fix');
+  for (let i = 0; i < 300 && !(app.chat.messages().some(m => m.text.includes(REPLY)) && !app.chat.status().working); i++) await sleep(100);
+  await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1440, height: 900 });
+  await page.until(`${LINE}.includes(${JSON.stringify(REPLY)}) && ${NEXT}`, 15000);
+  await sleep(600);
+  await page.key('Enter');
+  await page.until(`${LINE}.includes(${JSON.stringify(QUESTION)})`, 10000);
+  await page.until(`${CHOICES} === "Merge it|Show me first"`, 10000);
+}));
+
+test('while the turn runs its question waits; a message sent meanwhile still gets the reply shown', { skip: !CHROME && 'no Chrome to drive' }, () => withHome({ width: 1440, height: 900 }, async (page, app) => {
+  await page.evaluate('document.querySelector("#say").focus()');
+  await page.type('ask about the login fix');
+  await page.key('Enter');
+  for (let i = 0; i < 200 && !app.chat.messages().some(m => m.q); i++) await sleep(50);
+  assert.ok(app.chat.messages().some(m => m.q), 'the question is in the thread');
+  await sleep(800);
+  assert.ok(!(await page.evaluate(`${LINE}.includes(${JSON.stringify(QUESTION)})`)), 'not in the box while the turn runs');
+  await page.evaluate('document.querySelector("#say").focus()');
+  await page.type('also check the tests');
+  await page.key('Enter');
+  await page.until(`${LINE}.includes(${JSON.stringify(REPLY)})`, 20000);
+}, 4000));

@@ -83,7 +83,8 @@ export function connect({ open = () => new WebSocket(socketURL()), retryMs = 200
 
   function upsert(m) {
     const i = state.messages.findIndex(x => x.id === m.id);
-    if (i >= 0) { state.messages[i] = m; return; }
+    if (i >= 0 && state.messages[i].at === m.at) { state.messages[i] = m; return; }
+    if (i >= 0) state.messages.splice(i, 1); // moved (a turn's tell_user line put ahead of its question): placed again by its time
     // In time order: a turn's reply comes in just ahead of a question its own turn asked (server/chat.js turnReply)
     const t = Date.parse(m.at), j = Number.isNaN(t) ? -1 : state.messages.findIndex(x => Date.parse(x.at) > t);
     if (j < 0) state.messages.push(m); else state.messages.splice(j, 0, m);

@@ -1243,7 +1243,18 @@ function render() {
   if (v.loaded && !ackSet) { // what was said before the page opened is read (and never read aloud), up to an email draft still open: its letters and choices come first, and what Vega said after it waits behind it
     ackSet = true;
     ackTo(v.said);
-    if (v.email?.state === 'open') acked = { id: null, at: Date.parse(v.email.m.at) - 1 };
+    // A turn's reply ahead of the open question(s) it asked, the newest lines, with nothing of yours sent since: the box starts
+    // on the reply, or on the question this tab last showed of them (seen), so a reload or a visit to Party keeps your place
+    const ls = billionLines();
+    let k = ls.length - 1;
+    while (k > 0 && !ls[k].background && ls[k].q?.status === 'open' && !ls[k].q.email) k--;
+    const since = at => server.state.messages.some(m => m.from === 'owner' && !m.cancelled && Date.parse(m.at) > at);
+    if (k < ls.length - 1 && ls[k].replyTo && Date.parse(ls[k + 1].at) - Date.parse(ls[k].at) <= 1 && !since(Date.parse(ls[k].at))) {
+      let s = ls.length - 1;
+      while (s > k && seen(ls[s].id) < 0) s--;
+      acked = s > 0 ? { id: ls[s - 1].id, at: Date.parse(ls[s - 1].at) } : { id: null, at: Date.parse(ls[s].at) - 1 };
+    }
+    if (v.email?.state === 'open') acked = { id: null, at: Math.min(acked?.at ?? Infinity, Date.parse(v.email.m.at) - 1) };
     billionLines().forEach(m => preload.add(m.id));
   }
   const toRead = v.loaded ? unread() : [];
@@ -1254,7 +1265,10 @@ function render() {
   const base = why ? 'notice' : v.down ? 'down' : v.dialog ? 'dialog' : yoursWaits ? 'status' : 'said';
   // Holding: a line you haven't moved on from keeps the box, with Next, while more wait behind it; while a message of yours waits,
   // only a line of yours does (a reply, a line of the turn you started), never a background one: that waits behind your reply
-  const holding = (base === 'said' && toRead.length > 1) || (base === 'status' && !expecting && !queuedSend && toRead.length > 0 && !toRead[0].background);
+  // A question the turn Vega is on asks waits for that turn to end, so its reply comes first (turnReply puts the reply just
+  // ahead of it): shown mid-turn, the reply would take the box from it, and your answer half typed with it
+  const ownAsk = m => !!openQ(m) && v.working && Date.parse(m.at) >= new Date(v.since).getTime();
+  const holding = (base === 'said' && toRead.length > 1) || (base === 'status' && !expecting && !queuedSend && toRead.length > 0 && !toRead[0].background && !ownAsk(toRead[0]));
   const line = holding ? toRead[0] : base === 'said' ? inTurn(toRead[0] ?? v.said) : v.said;
   // The messages waiting (the one Vega is on is in your box, or, while your reply holds the box, on What I'm doing)
   renderQueue(v.queue);
