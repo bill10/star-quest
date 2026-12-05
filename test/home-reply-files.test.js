@@ -1,9 +1,9 @@
 // Pictures in Vega's replies, on Home in a real page: headless Chrome (test/chrome.js), the real server, the scripted Vega
 // and tell_user / notify_user over /mcp with files. window.Read aloud's Kokoro faked in the page (test/kokoro-page.js). No Claude usage.
-// protects: a picture under Vega's words in the box, as wide as the words' column (a contact sheet judged there, not in the
-//   Backpack), opening full size in a new tab; a non-image as the clip and name; the Log and the Bulletin showing them as
+// protects: a picture under Vega's words in its entry in the conversation, as wide as the words' column (a contact sheet judged
+//   there, not in the Backpack), opening full size in a new tab; a non-image as the clip and name; the Bulletin showing them as
 //   prints; a reload bringing them back; no horizontal overflow on a phone; Read aloud speaking the words only
-// fails_when: the box drops the files, shows a thumbnail, the link isn't the Backpack's, the Log or the Bulletin lose them, the
+// fails_when: the conversation drops the files, shows a thumbnail, the link isn't the Backpack's, the Bulletin loses them, the
 //   page scrolls sideways on a phone, or a file name is read aloud
 // seam=window.__said from the speech stub; the scripted Vega never calls tell_user here, the test does
 import { test } from 'node:test';
@@ -19,13 +19,13 @@ import { KOKORO_PAGE } from './kokoro-page.js';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const STUB = `${KOKORO_PAGE}
 window.__ttsMs = 10;`;
-const BOX = `(() => { const l = document.querySelector('.line'), f = l.querySelector('.figs'); return f && JSON.stringify({
-  lineW: l.clientWidth, overflow: document.documentElement.scrollWidth - innerWidth,
+const BOX = `(() => { const e = [...document.querySelectorAll('.convo .said.by')].findLast(x => x.querySelector('.figs')), l = e?.querySelector('.body'), f = l?.querySelector('.figs'); return f && JSON.stringify({
+  lineW: f.clientWidth, overflow: document.documentElement.scrollWidth - innerWidth,
   figs: [...f.querySelectorAll('figure')].map(x => { const a = x.querySelector('a.fig'), i = a.querySelector('img'); return { href: a.getAttribute('href'), target: a.target, w: Math.round(a.getBoundingClientRect().width), loaded: i.complete && i.naturalWidth > 0, cap: x.querySelector('figcaption .nm').textContent }; }),
   files: [...f.querySelectorAll('a.file')].map(a => ({ href: a.getAttribute('href'), name: a.querySelector('.nm').textContent })),
 }); })()`;
 
-test('Vega\'s reply shows its pictures large in the box, in the Log and on the Bulletin; Read speaks the words only', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+test('Vega\'s reply shows its pictures large in the conversation and on the Bulletin; Read speaks the words only', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sq-rfig-')), out = realpathSync(mkdtempSync(join(tmpdir(), 'sq-rfig-out-')));
   writeFileSync(join(out, 'contact-sheet.png'), png(1600, 500, (x, y) => [x % 200 < 190 ? 200 : 40, 120, y % 100 < 90 ? 90 : 30]));
   writeFileSync(join(out, 'notes.pdf'), '%PDF-1.4');
@@ -36,7 +36,7 @@ test('Vega\'s reply shows its pictures large in the box, in the Log and on the B
   try {
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: STUB });
     await page.open(home, { cookie: app.cookie });
-    await page.until('document.querySelector(".line")?.textContent.length > 0');
+    await page.until('!!document.querySelector(".convo .entries > li")');
     await page.evaluate('document.querySelector(".tool[aria-pressed]").click()'); // Read on
     await page.until('window.__said.join(" ").includes("aloud")');
     const r = await mcp('tell_user', { text: 'Here is the contact sheet.', files: [join(out, 'contact-sheet.png'), join(out, 'notes.pdf')] });
@@ -57,14 +57,7 @@ test('Vega\'s reply shows its pictures large in the box, in the Log and on the B
     assert.match(said, /Here is the contact sheet/, 'the words are read');
     assert.doesNotMatch(said, /contact-sheet\.png|notes\.pdf|KB/, 'the files are not');
 
-    // The Log: the same files, the picture a print that opens it
-    await page.evaluate('document.querySelector(".tool[aria-controls=log]").click()');
-    await page.until('!!document.querySelector("#log .said.by .figs figure img")');
-    assert.equal(await page.evaluate('document.querySelector("#log .said.by .figs a.fig").getAttribute("href")'), `/backpack/${sheet.id}/contact-sheet.png`);
-    await page.until('(i => i.complete && i.naturalWidth > 0)(document.querySelector("#log .said.by .figs figure img"))');
-    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".line .figs")).display'), 'none', 'the box gives the Log its room');
-
-    // A phone, after a reload: the picture is back, as wide as the box, and nothing scrolls sideways
+    // A phone, after a reload: the picture is back, as wide as the column, and nothing scrolls sideways
     for (const [width, height] of [[390, 844], [402, 874]]) {
       await page.open(home, { cookie: app.cookie, width, height, mobile: true });
       await page.until(`(${BOX}) && JSON.parse(${BOX}).figs[0]?.loaded`, 10000);

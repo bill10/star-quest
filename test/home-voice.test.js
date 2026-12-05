@@ -62,7 +62,7 @@ async function home(script, { whisper = false, path = '/' } = {}) {
   const page = await chrome();
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: script });
   await page.open(`http://127.0.0.1:${app.port}${path}`, { cookie: app.cookie, height: 1100 });
-  if (path === '/') await page.until('document.querySelector(".line")?.textContent.length > 0');
+  if (path === '/') await page.until('!!document.querySelector(".convo .entries > li")');
   return { app, page, done: async () => { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); } };
 }
 

@@ -163,10 +163,9 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       renameSync(`${file}.tmp`, file);
     } catch (err) { console.error('Could not save the thread:', err.message); }
   }
-  // before: a new message goes in ahead of this index (a turn's reply ahead of the question its own turn asked)
-  function put(m, before = -1) {
+  function put(m) {
     const i = messages.findIndex(x => x.id === m.id);
-    if (i >= 0) messages[i] = m; else if (before >= 0) messages.splice(before, 0, m); else messages.push(m);
+    if (i >= 0) messages[i] = m; else messages.push(m);
     save();
     broadcast({ type: 'chat-message', message: m });
     if (m.q) onQuestion(m.q);
@@ -473,9 +472,8 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
     // A turn the user started ended with this text: the reply, saved as tell_user's is, answering every message the
     // turn took in (the first is its replyTo, with that message's step log). told: the turn's tell_user lines; one
     // with these very words becomes the reply instead of a second copy, where it stands. files: paths inside the
-    // allowed folders. since: when the turn began. A question the turn asked that is still open stays after the reply
-    // (the reply goes in just ahead of it, its at a millisecond before), so the question stays the newest line, with its
-    // choices and your answer to it, as when tell_user came first (Home's unread() keeps the two in one group by that).
+    // allowed folders. since: when the turn began. The reply goes in at its own time, after anything the turn said
+    // before it (a question it asked comes first), so the thread's order is the true order: Home and the Log show it as it is.
     turnReply(text, { took = [], told = [], since = 0, files = [] } = {}) {
       let body = String(text).trim();
       if (body.length > MAX_REPLY_CHARS) body = `${body.slice(0, MAX_REPLY_CHARS).trimEnd()}…`;
@@ -493,11 +491,7 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       const same = told.map(id => messages.find(m => m.id === id)).find(m => m && m.text.trim() === body);
       let m;
       if (same) m = put({ ...same, ...bound, ...((same.files || kept.files.length) ? { files: [...(same.files || []), ...kept.files] } : {}) });
-      else {
-        const qi = messages.findIndex(x => x.from === 'billion' && !x.screen && x.q?.status === 'open' && Date.parse(x.at) >= since);
-        const at = qi >= 0 ? new Date(Date.parse(messages[qi].at) - 1).toISOString() : new Date().toISOString();
-        m = put({ id: randomUUID(), at, from: 'billion', text: body, ...withFiles(kept.files), ...bound }, qi);
-      }
+      else m = add({ from: 'billion', text: body, ...withFiles(kept.files), ...bound });
       publish();
       return { ok: true, id: m.id };
     },

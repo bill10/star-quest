@@ -17,7 +17,7 @@ import { CHROME, chrome } from './chrome.js';
 import { KOKORO_PAGE } from './kokoro-page.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const LINE = 'document.querySelector(".line").textContent';
+const LINE = 'document.querySelector(".convo").textContent'; // the conversation
 const LABEL = 'document.querySelector(".tool[aria-pressed] span").textContent';
 const READ = 'document.querySelector(".tool[aria-pressed]")';
 const STUB = `localStorage.setItem('sq.read', '1');
@@ -49,7 +49,7 @@ test('a piece Kokoro can\'t give is skipped and the rest is read; two in a row, 
   await page.evaluate(SEND('ask me something'));
   await page.until(`${LINE}.includes("Merge it?")`, 20000);
   await page.until('window.__said.some(t => t.startsWith("Choices:") || t.includes("Choices: Merge it"))', 15000);
-  await page.until('window.__ended.length === window.__said.length - 1', 10000); // all played but the failed one
+  await page.until('window.__said.some(t => t.includes("One thing needs you")) && window.__ended.length === window.__said.length - 1', 10000); // all played but the failed one, the turn's reply after the question
   const said = await page.evaluate('window.__said.slice()'), ended = await page.evaluate('window.__ended.slice()');
   assert.ok(said.length >= 2, JSON.stringify(said));
   assert.ok(!ended.includes(said[0]), 'the failed piece is skipped');
@@ -70,14 +70,14 @@ test('a piece Kokoro can\'t give is skipped and the rest is read; two in a row, 
 
 test('before any tap a reply waits (Resume), the newest is kept, and it is spoken on the first tap', { skip: !CHROME && 'no Chrome to drive' }, () => withPage(async (page, app) => {
   await page.evaluate(SEND('first hello'));
-  await page.until(`${LINE}.includes("first hello")`, 20000);
+  await page.until(`${LINE}.includes("About “first hello")`, 20000);
   await page.until(`${LABEL} === "Resume"`, 5000);
   assert.equal(await page.evaluate('window.__said.length'), 0, 'nothing spoken before a tap');
   assert.equal(await page.evaluate('localStorage.getItem("sq.read.heard")'), null, 'not heard while it waits');
   // Sent once Vega's turn is over, as a send at rest: one sent while it winds down queues (test/home-reply-tail.test.js)
   for (const end = Date.now() + 5000; app.billion.working && Date.now() < end;) await sleep(50);
   await page.evaluate(SEND('second hello'));
-  await page.until(`${LINE}.includes("second hello")`, 20000);
+  await page.until(`${LINE}.includes("About “second hello")`, 20000);
   await sleep(300);
   assert.equal(await page.evaluate(LABEL), 'Resume', 'still Resume with a newer line waiting');
   await page.key('ArrowLeft');

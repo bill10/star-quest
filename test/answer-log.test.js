@@ -14,7 +14,7 @@ import { join } from 'path';
 import { createChat, PREFIX } from '../server/chat.js';
 import { createBulletin } from '../server/bulletin.js';
 import { handleMcpMessage } from '../server/mcp.js';
-import { logRows, qAbout, view } from '../public/billion.js';
+import { logRows, qAbout } from '../public/billion.js';
 
 const stubBillion = () => {
   const q = [];
@@ -54,7 +54,6 @@ test('chat.answer: a tapped choice, a typed answer, Done and an email draft each
     assert.deepEqual({ from: m.from, text: m.text, re: m.re, reQ: m.reQ, picked: m.picked, awaitsReply: m.awaitsReply, queued: m.queued },
       { from: 'owner', text: 'Signed, still running', re: 1, reQ: { id: qOf(s.chat, 1).id, n: 1, about }, picked: true, awaitsReply: undefined, queued: undefined });
     assert.equal(s.chat.given().length, 0, 'it is no message a turn waits to answer');
-    assert.equal(view({ messages: s.chat.messages(), status: s.chat.status() }).answer, null, 'Home doesn\'t hold a tap up as your answer');
 
     // Typed (chat-send with answers): the same entry, not picked, with its nonce
     sent = s.b.q.length;
@@ -84,19 +83,6 @@ test('chat.answer: a tapped choice, a typed answer, Done and an email draft each
     assert.match(s.chat.answer(qOf(s.chat, 1).id, 'Not signed').error, /answered already/);
     assert.equal(s.chat.messages().length, count);
   } finally { s.cleanup(); }
-});
-
-test('view: your own words on an open draft stay up as your answer to it when you tap a choice on another question', () => {
-  const at = n => new Date(Date.UTC(2026, 10, 25, 9, n)).toISOString();
-  const thread = [
-    { id: 'd7', at: at(0), from: 'billion', text: 'I drafted an answer.', q: { id: 'q7', n: 7, status: 'open', choices: ['Send', 'Not now'], email: { draftId: 'r-9', draft: { to: 'Ann', subject: 'Hi', body: 'Hello' } } } },
-    { id: 'o7', at: at(1), from: 'owner', text: 'make it shorter', re: 7 },
-  ];
-  const status = { currentRequest: null, pending: [] };
-  assert.equal(view({ messages: thread, status }).answer?.id, 'o7');
-  const tapped = [...thread, { id: 'o2', at: at(2), from: 'owner', text: 'Tuesday', re: 2, picked: true }];
-  assert.equal(view({ messages: tapped, status }).answer?.id, 'o7', 'a tap on Q2 (the Bulletin\'s) doesn\'t take it down');
-  assert.equal(view({ messages: [...thread, { id: 'o9', at: at(2), from: 'owner', text: 'Send', re: 7, picked: true }], status }).answer, null, 'a tap on the draft itself isn\'t held up');
 });
 
 test('logRows: an answer is led by its question; a thread from before (a tap with no entry, a typed answer with re alone) still reads', () => {

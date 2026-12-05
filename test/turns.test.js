@@ -212,18 +212,18 @@ test('set_status wins over the derived line until the next tool call', () => {
   } finally { t.done(); }
 });
 
-// Value: protects=a question the user's own turn asked stays the newest line (its choices, your answer to it); fails_when=the reply lands after it; seam=createChat+createTurns
-test('a reply goes in just ahead of a question its own turn asked', () => {
+// Value: protects=the thread keeps the true order: a question the turn asked, then the turn's reply after it (Home and the Log show both); fails_when=the reply is placed ahead of the question; seam=createChat+createTurns
+test('a reply goes in at its own time, after a question its own turn asked', () => {
   const t = setup();
   try {
     t.say('Is it ready?');
     t.prompt(`${PREFIX} Is it ready?`);
     t.chat.notifyUser('Merge it?', { choices: ['Merge it', 'Show me first'] });
     t.stop({ last_assistant_message: 'Done. One thing needs you before it ships.' });
-    const [reply, q] = t.vega();
+    const [q, reply] = t.vega();
     assert.equal(reply.text, 'Done. One thing needs you before it ships.');
     assert.ok(q.q);
-    assert.ok(Date.parse(reply.at) < Date.parse(q.at));
+    assert.ok(Date.parse(reply.at) >= Date.parse(q.at));
   } finally { t.done(); }
 });
 

@@ -94,7 +94,7 @@ test('Home\'s Read with Kokoro: a new line of Billion\'s is said by the server i
   try {
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `${STUB}\nlocalStorage.setItem('sq.read.kokoro', 'bf_emma');` });
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
-    await page.until('document.querySelector(".line").textContent.length > 0');
+    await page.until('!!document.querySelector(".convo .entries > li")');
     await page.evaluate('document.activeElement?.blur()');
     await page.key('r'); // out of the box, R is the switch; a real key is a gesture, so the page may play sound
     await page.until('document.querySelector(".tool[aria-pressed]").getAttribute("aria-pressed") === "true"');
@@ -110,7 +110,7 @@ test('Home\'s Read with Kokoro: a new line of Billion\'s is said by the server i
     await page.evaluate('document.querySelector("#say").focus()');
     await page.type('ask me something');
     await page.key('Enter');
-    await page.until('document.querySelector(".line").textContent.includes("Merge it?")', 20000);
+    await page.until('document.querySelector(".convo").textContent.includes("Merge it?")', 20000);
     const t0 = Date.now();
     while (!s.said().some(l => l.includes('Choices: Merge it'))) { if (Date.now() - t0 > 15000) throw new Error(`not read: ${s.said().join(' | ')}`); await new Promise(r => setTimeout(r, 50)); }
     const pieces = s.said().slice(1);

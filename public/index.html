@@ -71,28 +71,24 @@
         <p class="note" hidden></p>
       </article>
     </section>
-    <article class="letter logbook" id="log" aria-labelledby="logh" tabindex="-1">
-      <header>
-        <span class="ptag">Log</span>
-        <p><span>Everything said, <b>newest at the bottom</b></span> <button class="shut" type="button">Close <kbd>Esc</kbd></button></p>
-        <h2 id="logh">You and Vega</h2>
-      </header>
-      <ol class="entries"></ol>
-    </article>
   </div>
   <section class="dlg" aria-labelledby="who">
-    <div class="yours" aria-live="polite"></div>
   <div class="plate">
     <h1 class="tag" id="who">Vega</h1>
     <div class="tools">
-      <button class="tool" type="button" aria-expanded="false" aria-controls="log"><i class="i i-log"></i><span>Log</span><span class="vh">Conversation log</span></button>
       <button class="tool" type="button" aria-haspopup="dialog" aria-label="Vega's terminal" aria-keyshortcuts="T" title="Vega's terminal (T)"><i class="i i-term"></i><span>Terminal</span></button>
       <button class="tool" type="button" aria-pressed="false" aria-keyshortcuts="R" title="Read Vega's new messages aloud (R)" hidden><i class="i i-speak"></i><span>Read</span><span class="vh"> new messages aloud</span></button>
     </div>
-    <div class="say page" role="log" aria-live="polite">
-      <div class="line"></div>
-      <p class="sub"></p>
-      <button class="next" type="button" hidden><span class="pg"></span><kbd>Enter</kbd><span class="vh">Show more</span></button>
+    <!-- The conversation: every message, as the Log has it, newest at the bottom (home.js). The live line under it: what Vega is doing -->
+    <div class="say talk">
+      <div class="window">
+        <div class="convo" role="log" aria-live="polite" aria-label="You and Vega, newest at the bottom" tabindex="0">
+          <ol class="entries"></ol>
+        </div>
+        <button class="jump" type="button" hidden><span></span><i class="i i-down" aria-hidden="true"></i></button>
+      </div>
+      <div class="live" role="status" hidden><div class="line status"></div><p class="sub"></p></div>
+      <p class="oops" role="alert" hidden></p>
     </div>
     <ol class="choices" aria-label="Your answer" tabindex="-1" hidden></ol>
     <div class="also" hidden></div>

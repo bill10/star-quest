@@ -16,7 +16,7 @@ import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 import { proxy } from './dead-link.js';
 
-const LINE = 'document.querySelector(".line").textContent';
+const LINE = 'document.querySelector(".convo").textContent'; // the conversation
 const CHIPS = 'JSON.stringify([...document.querySelectorAll(".picked .text")].map(e => e.textContent))';
 const PICK = (name, body) => `(() => {
   const dt = new DataTransfer();
@@ -78,7 +78,7 @@ test('a send the connection dropped goes again by itself once it is back, and is
     await page.key('Enter');
     // No chat-sent within the send timeout (public/billion.js SEND_MS): dropped, the words back on the input, then
     // the reconnect sends it once more by itself and the input clears
-    await page.until('document.querySelector(".sub").textContent.includes("goes again")', 30_000);
+    await page.until('document.querySelector(".oops").textContent.includes("goes again")', 30_000);
     assert.equal(await page.evaluate('document.querySelector("#say").value'), 'Said into a dead link');
     await page.until('document.querySelector("#say").value === ""', 10_000);
     assert.ok(p.links.length >= 2, 'a new socket');

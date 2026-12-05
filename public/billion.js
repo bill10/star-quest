@@ -228,9 +228,9 @@ export function connect({ open = () => new WebSocket(socketURL()), retryMs = 200
 
 // What Home shows, from the thread and Vega's status.
 //   said      Vega's latest line in the thread (its tell_user replies and questions)
-//   question  said, when it is an open question: { id, n, choices, recommended }
+//   question  the newest open question in the thread, not an email draft (the letters have those): { id, n, choices, recommended }
 //   pinned    the user's message Vega is working on now
-//   working   Vega has the pinned message and has not answered since: the box shows status
+//   working   Vega has the pinned message and has not answered since: the live line shows status
 //   steps     the step log under it, oldest first: [{ text, at }]
 //   activity  Vega working on its own (a cycle, a review), no message of the user's pinned: { text, at }, its latest
 //             set_status of this turn ('' until there is one) and when it was set; else null
@@ -239,32 +239,17 @@ export function connect({ open = () => new WebSocket(socketURL()), retryMs = 200
 //             paper only: Vega's box never shows it, unless a message of the user's waits behind it. Else null
 //   busy      Vega is in a turn, whoever's: what is sent now waits in the queue until it finishes
 //   queue     the user's messages not yet given to Vega, oldest first: these can be withdrawn
-//   answer    the user's own words answering a question (Qn: said's or an older one, typed here or on the Bulletin), while it is
-//             the latest the user said (taps aside) and Vega has said nothing of its own since (background lines aside)
 //   dialog    the Claude Code dialog Vega is stopped on: { id, question, options, footer, since }, or null
 //   held      why nothing is prompted now (server/agent-watch.js): { signedOut: true, line } or { until (ms), line }, or null
-//   email     the email draft whose letters Home shows (show_email_draft): { m, q, state, replies }: open (waiting for Send or Not now;
-//             replies, Vega's lines answering the user's own words on it, which the letters stay up beside),
+//   email     the email draft whose letters Home shows (show_email_draft): { m, q, state }: open (waiting for Send or Not now),
 //             sending (Send, and Vega has said nothing since) or sent (Vega's latest line confirms it, sent_draft). Else null
 //   down      Vega's Claude Code exited and the server restarts it: { since, restartAt, attempt } (ms), or null
-// An open draft's replies: the ids of Vega's lines (not a question, a note or a notice) that answer the user's own words on
-// it (Q4: <words> (draft r-1), typed as its answer or said with its edits), with nothing else of the user's since. Home keeps
-// the letters up beside them: only Send or Not now decide a draft (11/20)
-function replies(live, m) {
-  const ids = [];
-  let on = false;
-  for (const x of live.slice(live.indexOf(m) + 1)) {
-    if (x.from === 'owner') on = x.re === m.q.n || x.draftEdit?.n === m.q.n;
-    else if (on && x.from === 'billion' && !x.screen && !x.notice && !x.q && !x.note) ids.push(x.id);
-  }
-  return ids;
-}
 // view's email: only the latest draft. Sending lasts until Vega says anything else; Sent, while its confirmation is the latest line
 function letters(live, said) {
   const m = live.findLast(x => x.from === 'billion' && x.q?.email);
   const q = m?.q, id = q?.email.draftId;
   if (!q) return null;
-  if (q.status === 'open') return { m, q, state: 'open', replies: replies(live, m) };
+  if (q.status === 'open') return { m, q, state: 'open' };
   if (q.status !== 'answered' || q.answer !== 'Send') return null;
   if (q.sent) return said?.sentDraft === id ? { m, q, state: 'sent' } : null;
   const since = Date.parse(q.answeredAt) || 0;
@@ -283,15 +268,6 @@ export function qAbout(m) {
   const ends = [...flat.matchAll(/[.?!](?=\s)/g)].map(x => x.index).filter(i => i >= 20 && i < 100);
   if (ends.length) return flat.slice(0, ends.at(-1) + 1);
   return `${flat.slice(0, 80).replace(/\s+\S*$/, '')}…`;
-}
-// The line over your box on Home when it answers something: the question or note, named as the Log names it (reQ.about,
-// reNote.about), so an answer to a question asked hours ago (on the Bulletin) still reads against it. '' for a plain message
-// An answer saved before reQ (re alone) is named from its question in messages, the thread, as logRows does
-export function leadOf(m, messages = []) {
-  const what = m?.re ? `Your answer to Q${m.re}` : m?.reNote ? `Your reply to note${m.reNote.num ? ` ${m.reNote.num}` : ''}` : '';
-  const q = m?.re && !m.reQ ? messages.slice(0, Math.max(0, messages.indexOf(m))).findLast(x => x.q?.n === m.re) : null;
-  const about = (m?.re ? m.reQ?.about ?? (q ? qAbout(q) : '') : m?.reNote?.about) || '';
-  return what && about ? `${what} · ${about}` : what;
 }
 // The Log's entries, oldest first: the thread's messages, with each of your answers led by what it answers (reQ). An
 // answer saved before reQ (a typed one: re alone) gets it from its question; a question answered by a tap before the
@@ -319,30 +295,9 @@ export function logRows(messages) {
   }
   return rows;
 }
-// How long an answer typed in stays up once Vega is at rest again with no line about it (view's answer)
-export const ANSWER_GRACE_MS = 15e3;
 export function view(state) {
   const live = state.messages.filter(m => !m.cancelled);
   const said = live.findLast(m => m.from === 'billion' && !m.screen) ?? null;
-  // Your own words on a question, typed here or on the Bulletin, whichever question it was (not only said's: an answer on the
-  // Bulletin is often to an older one): the latest thing you said, not a tap (a tap on any question is no word on it). It stays
-  // up while Vega works on it, until Vega says a line of its own after it; its reply answers it (replyTo) and keeps it (home.js headFor).
-  // A tapped choice (picked) isn't held up as your answer: Home shows the tap for a moment and moves on, as it always has.
-  // A background line (a cycle's note) after it doesn't take it down; nor does a queued message of yours, not yet said
-  // Given while Vega is busy, it waits in the terminal's queue (undelivered): the lines of the turn under way (a reply to another
-  // message) say nothing about it, and only lines from when it was typed in count. Its turn over with no line of Vega's (words on
-  // a draft Vega only edited), it goes a moment later, rather than staying up for good
-  const own = live.findLast(m => m.from === 'owner' && !m.picked && !m.queued);
-  const after = own ? live.slice(live.indexOf(own) + 1) : [];
-  const waits = !!own?.undelivered && !!state.status.working; // idle, nothing holds it back: an undelivered one is stale
-  const typedAt = Date.parse(own?.deliveredAt);
-  const saysOn = m => m.from === 'billion' && !m.screen && !m.notice && !m.background && (m.replyTo === own.id || (!waits && !(Date.parse(m.at) < typedAt)));
-  const over = !waits && !state.status.working && (state.now ?? Date.now()) - typedAt > ANSWER_GRACE_MS;
-  // A tap on that very question since (Send on a draft your words were on) decides it: those words are no longer the answer.
-  // Nor are words on a question still open that isn't a draft (only a draft stays open under your words)
-  const asked = own?.re && live.findLast(m => (own.reQ ? m.q?.id === own.reQ.id : m.q?.n === own.re) && live.indexOf(m) < live.indexOf(own));
-  const answer = own?.re && !over && !after.some(m => saysOn(m) || (m.picked && m.re === own.re))
-    && !(asked?.q.status === 'open' && !asked.q.email) ? own : null;
   // currentRequest is the oldest unanswered message however old; pending drops ones Vega never answered within the hour
   const current = state.status.currentRequest, pending = state.status.pending;
   const pinned = (!Array.isArray(pending) || pending.includes(current)) && live.find(m => m.id === current && m.from === 'owner' && !m.queued) || null;
@@ -356,8 +311,7 @@ export function view(state) {
   return {
     said,
     email: letters(live, said),
-    question: said?.q?.status === 'open' ? said.q : null,
-    answer,
+    question: live.findLast(m => m.from === 'billion' && !m.screen && m.q?.status === 'open' && !m.q.email)?.q ?? null,
     pinned,
     working,
     steps,

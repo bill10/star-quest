@@ -162,7 +162,7 @@ addEventListener('click', e => {
 }, true);
 // Working beats play by themselves: on the sheet each [data-at] lands that many seconds in, the ledger keeps the steps and the clock, and after data-hold seconds Vega moves to data-then. Time, not motion, so reduced motion keeps all of it.
 const live = document.querySelector('.live');
-if (live) {
+if (live && document.querySelector('.queue')) { // the Working mock's sheet (the app's Home has a .live line of its own, and no .queue)
   const room = live.closest('.scene'), form = document.querySelector('.reply'), say = form.elements.say, yours = document.querySelector('.yours');
   const queue = document.querySelector('.queue'), notes = queue.querySelector('ol'), note = document.getElementById('note');
   const rows = [...document.querySelectorAll('.ledger li')], open = say.placeholder;

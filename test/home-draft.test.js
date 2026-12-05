@@ -12,7 +12,7 @@ import { startServer } from '../server/index.js';
 import { fakeBillion, NO_SKILLS } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
-const LINE = 'document.querySelector(".line").textContent';
+const LINE = 'document.querySelector(".convo").textContent'; // the conversation
 const VALUE = 'document.querySelector("#say").value';
 
 test('unsent text in Home\'s input is still there after another tab and back; sent text is not', { skip: !CHROME && 'no Chrome to drive' }, async () => {
