@@ -31,6 +31,9 @@ export const LAYOUTS = {
   aside: { height: '--t-aside-h', y: '--t-aside-y' },
   phone: { height: '--t-phone-h', x: '--t-phone-x', y: '--t-phone-y' },
   voice: { height: '--t-voice-h', y: '--t-voice-y' },
+  // Home on a desktop: the small avatar beside the box, head and shoulders. How tall the whole character is drawn there, and
+  // where its top stands against the avatar's frame (above it, negative, to leave the headroom out)
+  avatar: { height: '--t-av-h', y: '--t-av-y' },
 };
 const IMAGE = { '.svg': 'image/svg+xml', '.png': 'image/png', '.apng': 'image/apng', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif' };
 const VIDEO = { '.webm': 'video/webm', '.mp4': 'video/mp4' };
@@ -75,6 +78,13 @@ export function readTheme(dir, id, builtin = false) {
     if (bg.menuVeil != null && !(typeof bg.menuVeil === 'number' && bg.menuVeil >= 0 && bg.menuVeil <= 1)) throw new Error('background.menuVeil: a number from 0 to 1');
     if (m.accent != null && !accentValue(m.accent)) throw new Error(`accent: a colour as a hex, like "#4fc3ff", or one of ${Object.keys(PRESETS).join(', ')}`);
     const thumb = m.thumbnail == null ? null : fileIn(dir, m.thumbnail, 'thumbnail', IMAGE);
+    // Home's scene on a desktop, where Vega is a small avatar beside the box: art of its own, and where in it a ship lifts off
+    // on each send (pad: [x, y], percent of the art's width and height). With none, Home shows the background
+    const sc = m.scene == null ? null : typeof m.scene === 'string' ? { file: m.scene } : m.scene;
+    if (sc != null && (typeof sc !== 'object' || Array.isArray(sc))) throw new Error('scene: a file name, or { "file", "pad" }');
+    // with a pad, a raster: the ship is placed by the art's own size, which an SVG drawn from a viewBox doesn't have
+    const sceneFile = sc && fileIn(dir, sc.file, 'scene', sc.pad == null ? IMAGE : Object.fromEntries(Object.entries(IMAGE).filter(([e]) => e !== '.svg')));
+    if (sc?.pad != null && !(Array.isArray(sc.pad) && sc.pad.length === 2 && sc.pad.every(n => typeof n === 'number' && n >= 0 && n <= 100))) throw new Error('scene.pad: [x, y], each a percent from 0 to 100 of the art\'s width and height');
     const ch = m.character;
     if (!ch || typeof ch !== 'object' || !ch.poses || typeof ch.poses !== 'object') throw new Error('character.poses: at least the idle pose is needed');
     if (ch.alt != null && !str(ch.alt, 400)) throw new Error('character.alt: a sentence describing the character (up to 400 characters)');
@@ -106,6 +116,7 @@ export function readTheme(dir, id, builtin = false) {
     const theme = {
       id, builtin, name: m.name.trim(), description: m.description?.trim() ?? '',
       background: url(bgFile), veil: veilOf(bg.veil ?? '#14110e'), menuVeil: bg.menuVeil ?? 0,
+      scene: sceneFile ? { src: url(sceneFile), pad: sc.pad ?? null } : null,
       accent: accentValue(m.accent) ?? DEFAULT_ACCENT, thumbnail: thumb && url(thumb),
       alt: ch.alt?.trim() || 'Vega', poses, vars, motion: ch.motion ?? 'none',
     };

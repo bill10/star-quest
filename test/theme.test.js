@@ -50,11 +50,18 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   assert.match(library.background, /^\/themes\/library\/hall\.svg\?v=\d+$/);
   assert.equal(space.veil, '7 8 18'); assert.equal(space.menuVeil, 0.38);
   assert.equal(library.veil, '20 17 14'); assert.equal(library.menuVeil, 0);
+  // Home's scene on a desktop: Space's colony, its ship lifting off the pad in the middle of it; Library keeps its hall
+  assert.match(space.scene.src, /^\/themes\/space\/planet\.webp\?v=\d+$/);
+  assert.deepEqual(space.scene.pad, [50.1, 48.4]);
+  assert.equal(library.scene, null);
+  // the small avatar beside the box on a desktop: each drawn so its head and shoulders fill the frame
+  assert.deepEqual([space, library].map(t => [t.vars['--t-av-h'], t.vars['--t-av-y']]), [['18rem', '-2.2rem'], ['18rem', '-1rem']]);
   for (const [t, file] of [[space, 'vega.svg'], [library, 'billion.svg']]) {
     assert.deepEqual(Object.entries(t.poses).map(([k, p]) => [k, p.src.replace(/\?.*/, ''), p.frag, p.svg, p.video]),
       [['idle', `/themes/${t.id}/${file}`, '', true, false], ['talk', `/themes/${t.id}/${file}`, '#talk', true, false], ['work', `/themes/${t.id}/${file}`, '#work', true, false], ['listen', `/themes/${t.id}/${file}`, '#listen', true, false]]);
     // where Vega stands: the values mock.css had before themes were data
-    assert.deepEqual(t.vars, { '--t-desk-h': '112svh', '--t-desk-x': '50%', '--t-desk-y': '7svh', '--t-aside-h': '92svh', '--t-aside-y': '11svh', '--t-phone-h': '80svh', '--t-phone-x': '50%', '--t-phone-y': '2.5rem', '--t-voice-h': '118svh', '--t-voice-y': '3svh' });
+    const { '--t-av-h': _h, '--t-av-y': _y, ...vars } = t.vars;
+    assert.deepEqual(vars, { '--t-desk-h': '112svh', '--t-desk-x': '50%', '--t-desk-y': '7svh', '--t-aside-h': '92svh', '--t-aside-y': '11svh', '--t-phone-h': '80svh', '--t-phone-x': '50%', '--t-phone-y': '2.5rem', '--t-voice-h': '118svh', '--t-voice-y': '3svh' });
     assert.equal(t.accent, '#c4ccd6', 'Space grey, the default every install had');
   }
   assert.match(space.alt, /hologram/);
@@ -79,11 +86,13 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
     assert.equal(dunes.alt, 'Vega');
     assert.equal(dunes.accent, 'grey');
     assert.deepEqual(dunes.vars, {}, 'no placement: mock.css\'s own');
+    assert.equal(dunes.scene, null, 'no scene: Home shows the background');
     assert.equal(dunes.veil, '20 17 14');
     assert.equal(dunes.motion, 'none', 'still unless the theme asks');
     // a talk pose of its own, a video for work, a thumbnail, a placement and an accent
     userTheme(dir, 'full', { name: 'Full', background: { file: 'art/bg.webp', veil: '#000010', menuVeil: 0.5 }, accent: '#123', thumbnail: 'bg.png',
-      character: { alt: 'A fox', poses: { idle: 'me.png', talk: 'talk.apng', work: 'work.webm' }, motion: 'portrait', placement: { desktop: { height: '90svh', x: '40%' }, phone: { y: '-1rem' } } } },
+      character: { alt: 'A fox', poses: { idle: 'me.png', talk: 'talk.apng', work: 'work.webm' }, motion: 'portrait', placement: { desktop: { height: '90svh', x: '40%' }, phone: { y: '-1rem' }, avatar: { height: '14rem', y: '4px' } } },
+      scene: { file: 'art/bg.webp', pad: [40, 60.5] } },
     { 'art/bg.webp': PNG, 'bg.png': PNG, 'me.png': PNG, 'talk.apng': PNG, 'work.webm': PNG });
     const full = listThemes(dir).themes.find(t => t.id === 'full');
     assert.match(full.background, /^\/themes\/full\/art\/bg\.webp\?v=/);
@@ -92,7 +101,9 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
     assert.equal(full.motion, 'portrait');
     assert.match(full.thumbnail, /^\/themes\/full\/bg\.png/);
     assert.deepEqual(Object.values(full.poses).map(p => [p.src.replace(/\?.*/, ''), p.video]), [['/themes/full/me.png', false], ['/themes/full/talk.apng', false], ['/themes/full/work.webm', true], ['/themes/full/me.png', false]]);
-    assert.deepEqual(full.vars, { '--t-desk-h': '90svh', '--t-desk-x': '40%', '--t-phone-y': '-1rem' });
+    assert.deepEqual(full.vars, { '--t-desk-h': '90svh', '--t-desk-x': '40%', '--t-phone-y': '-1rem', '--t-av-h': '14rem', '--t-av-y': '4px' });
+    assert.match(full.scene.src, /^\/themes\/full\/art\/bg\.webp\?v=/);
+    assert.deepEqual(full.scene.pad, [40, 60.5]);
 
     // each broken folder is skipped, with the reason in words; the good ones stay
     const bad = {
@@ -111,6 +122,10 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
       'aside-x': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { aside: { x: '10%' } } } }, /x is not set here/],
       'bad-veil': [{ ...MINIMAL, background: { file: 'bg.png', veil: 'navy' } }, /veil: a colour as a hex/],
       'bad-accent': [{ ...MINIMAL, accent: 'teal' }, /accent: a colour as a hex/],
+      'gone-scene': [{ ...MINIMAL, scene: 'colony.png' }, /scene: colony\.png is not in the folder/],
+      'svg-pad': [{ ...MINIMAL, scene: { file: 'art.svg', pad: [50, 50] } }, /scene: art\.svg is a \.svg/],
+      'bad-pad': [{ ...MINIMAL, scene: { file: 'bg.png', pad: [50, 140] } }, /scene\.pad: \[x, y\]/],
+      'bad-avatar': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { x: '10%' } } } }, /x is not set here/],
       'bad-motion': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, motion: 'dance' } }, /character\.motion: "dance" is not a motion; it is portrait or none/],
       'Upper': [MINIMAL, /lower-case letters/],
       'space': [MINIMAL, /a built-in theme is already called space/],
@@ -306,7 +321,7 @@ test('Settings → Theme: Space with no config; picking Library changes Home ope
   const dir = tmp();
   const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: false });
   const home = await chrome(), settings = await chrome();
-  const art = '(getComputedStyle(document.querySelector(".room .set")).backgroundImage.match(/(\\w+)\\.svg/) || [])[1]';
+  const art = '(getComputedStyle(document.querySelector(".room .set")).backgroundImage.match(/(\\w+)\\.(?:svg|webp)/) || [])[1]';
   // Vega's poses on Home (one <img> each, the pose in the fragment) and the look each shows, and the Settings thumbnails'
   const poses = '[...document.querySelectorAll(".portrait")].map(i => new URL(i.src).pathname + new URL(i.src).hash).join(" ")';
   const loaded = '[...document.querySelectorAll(".portrait")].every(i => i.complete && i.naturalWidth > 0)';
@@ -314,7 +329,8 @@ test('Settings → Theme: Space with no config; picking Library changes Home ope
   try {
     await home.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie });
     assert.equal(await home.evaluate('document.documentElement.dataset.themeArt'), 'space');
-    assert.equal(await home.evaluate(art), 'ship');
+    assert.equal(await home.evaluate(art), 'planet', 'Home on a desktop: Space\'s scene, the colony');
+    assert.equal(await home.evaluate('document.documentElement.dataset.scene'), 'pad');
     // Space: the hologram in every pose, swapped in as the parser adds each <img>
     assert.equal(await home.evaluate(poses), '/themes/space/vega.svg /themes/space/vega.svg#talk /themes/space/vega.svg#work /themes/space/vega.svg#listen');
     assert.equal(await home.evaluate('[...document.querySelectorAll(".portrait")].map(i => i.dataset.pose).join(" ")'), 'idle talk work listen');
@@ -322,7 +338,7 @@ test('Settings → Theme: Space with no config; picking Library changes Home ope
     assert.match(await home.evaluate('document.querySelector(".portrait").alt'), /hologram/);
     assert.equal(await home.evaluate('document.querySelector(".portrait.talk").alt'), '', 'the stacked poses stay silent');
     // with no theme on <html> at all (a page before /theme.js answers), the bare stylesheet is Space too
-    assert.equal(await home.evaluate(`(() => { const s = document.documentElement.style, v = s.getPropertyValue('--set'); s.removeProperty('--set'); const a = ${art}; s.setProperty('--set', v); return a; })()`), 'ship');
+    assert.equal(await home.evaluate(`(() => { const s = document.documentElement.style, v = s.getPropertyValue('--set'); s.removeProperty('--set'); delete document.documentElement.dataset.scene; const a = ${art}; s.setProperty('--set', v); document.documentElement.dataset.scene = 'pad'; return a; })()`), 'ship');
 
     await settings.open(`http://127.0.0.1:${app.port}/settings.html`, { cookie: app.cookie, width: 375, height: 812, mobile: true });
     await settings.until('document.querySelector(".themes input[value=space]")?.checked');
@@ -332,7 +348,8 @@ test('Settings → Theme: Space with no config; picking Library changes Home ope
     await settings.until(`${art} === "hall"`);
     assert.equal(await settings.evaluate(thumbs), '/themes/space/vega.svg /themes/library/billion.svg', 'still, in the Library');
 
-    await home.until(`${art} === "hall"`);
+    await home.until(`${art} === "hall"`); // Library has no scene: its hall stays behind Home
+    assert.equal(await home.evaluate('document.documentElement.dataset.scene'), undefined);
     assert.equal(await home.evaluate('document.documentElement.dataset.themeArt'), 'library');
     assert.equal(cfgOf(dir).theme, 'library');
     // Library: the steward in every pose, at once, in the page's accent
@@ -417,7 +434,7 @@ test('Settings → Accent: a preset changes --c on Home open beside it and Vega\
 
 test('a user theme end to end: a PNG background and a PNG Vega from the themes folder, on Home, the Bulletin, Party and in Settings', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const dir = tmp();
-  userTheme(dir, 'dunes', { ...MINIMAL, accent: '#7fe0c4', background: { file: 'bg.png', veil: '#140c08', menuVeil: 0.3 }, character: { alt: 'Vega as a lantern keeper', poses: { idle: 'me.png' }, placement: { desktop: { height: '90svh', y: '12svh' } } } });
+  userTheme(dir, 'dunes', { ...MINIMAL, accent: '#7fe0c4', background: { file: 'bg.png', veil: '#140c08', menuVeil: 0.3 }, character: { alt: 'Vega as a lantern keeper', poses: { idle: 'me.png' }, placement: { desktop: { height: '90svh', y: '12svh' }, avatar: { height: '15rem', y: '6px' } } } });
   writeFileSync(join(dir, 'config.json'), JSON.stringify({ theme: 'dunes' }));
   const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: false });
   const page = await chrome();
@@ -428,8 +445,10 @@ test('a user theme end to end: a PNG background and a PNG Vega from the themes f
     assert.equal(await page.evaluate('document.querySelector(".portrait").alt'), 'Vega as a lantern keeper');
     await page.until('[...document.querySelectorAll(".portrait")].every(i => i.complete && i.naturalWidth === 1)');
     assert.ok(await page.evaluate('!document.querySelector(".portrait").src.includes("accent=")'), 'a raster has no rim light to draw');
-    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".portrait")).height'), '720px', 'its own placement: 90svh');
-    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".portrait")).top'), '96px');
+    // Home on a desktop: the small avatar beside the box, drawn at the theme's own avatar placement; no scene, so its own art behind
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".portrait")).height'), '240px', 'its own avatar placement: 15rem');
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".portrait")).top'), '6px');
+    assert.equal(await page.evaluate('document.documentElement.dataset.scene'), undefined);
     assert.equal(await page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--c").trim()'), '#7fe0c4', 'the theme\'s own accent');
     // a pose that is a video is a muted looping <video> in the <img>'s place, with its classes; a theme without one swaps it back
     userTheme(dir, 'reel', { ...MINIMAL, name: 'Reel', character: { poses: { idle: 'me.png', work: 'work.webm' } } }, { 'bg.png': PNG, 'me.png': PNG, 'work.webm': PNG });

@@ -445,6 +445,30 @@ const setUnsent = u => { unsent = u; try { if (u) sessionStorage.setItem(UNSENT,
 let encoding = false; // the files are being read: a second Enter must not send them twice
 let lastSaid = null; // the words of your last send, for the step paper until the thread has them
 let expecting = null; // { nonce, at }: you said it here and it hasn't settled yet (the server has it and Vega is on it, it waits, or Vega answered)
+// A send gets an answer in the world: on a desktop, a ship lifts off the landing pad of the theme's scene and flies up out of view
+// (mock.css .ship). The pad is a point of the art (theme.json scene.pad), found where the art is drawn now: covering the room, at
+// its background-position. Decoration only; never on a phone, never with reduced motion, and none if the scene names no pad
+const set = room.querySelector('.set'), ship = set?.querySelector('.ship');
+let art = null; // { src, img }: the scene, loaded for its size
+const sceneArt = () => {
+  const src = window.starQuestTheme?.theme?.scene?.src;
+  if (src && art?.src !== src) { art = { src, img: new Image() }; art.img.src = src; }
+  return src ? art.img : null;
+};
+if (matchMedia('(min-width: 761px)').matches) sceneArt(); // its size ready for the first send; a phone never shows it
+function launch() {
+  const pad = window.starQuestTheme?.theme?.scene?.pad, img = sceneArt();
+  if (!ship || !pad || !img || matchMedia('(max-width: 760px), (prefers-reduced-motion: reduce)').matches) return;
+  if (!img.naturalWidth) return; // not loaded yet: this send goes without
+  const nw = img.naturalWidth, nh = img.naturalHeight, w = set.clientWidth, h = set.clientHeight, k = Math.max(w / nw, h / nh);
+  const py = parseFloat(getComputedStyle(set).backgroundPositionY) / 100 || 0;
+  const x = (w - nw * k) / 2 + pad[0] / 100 * nw * k, y = (h - nh * k) * py + pad[1] / 100 * nh * k, size = Math.max(16, nw * k * .028);
+  ship.style.cssText = `--x: ${x}px; --y: ${y}px; --s: ${size}px; --rise: ${y + size * 3}px`;
+  ship.classList.remove('go');
+  void ship.offsetWidth; // a send mid-flight starts it again from the pad
+  ship.classList.add('go');
+}
+ship?.addEventListener('animationend', e => { if (e.animationName === 'liftoff') ship.classList.remove('go'); });
 form.addEventListener('submit', async e => {
   e.preventDefault();
   const text = input.value.trim(), sending = [...picked];
@@ -473,7 +497,7 @@ form.addEventListener('submit', async e => {
   const undo = onSend({ text, note: q ? `Your answer to Q${q.n}` : '', files: sending, nonce });
   render();
   const r = await sent;
-  if (!r.error) { keepPicked(picked); return; } // gone through: only what was picked since is kept
+  if (!r.error) { launch(); keepPicked(picked); return; } // gone through (the ship flies): only what was picked since is kept
   // The connection died under it: it may have arrived, so it goes once more, with its nonce, when the socket is back
   const again = !!r.dropped && !answers;
   setUnsent({ key, nonce, again });
@@ -1034,5 +1058,13 @@ if (matchMedia('(hover: hover)').matches) input.focus();
 // The paper column ends above the plate, however tall it grows. --box: how far the plate's top edge stands above the room's
 // floor (offsets, so a transform doesn't move it); on a phone Vega always reaches below it, so the box hides where the art ends (mock.css, phones)
 const boxAbove = () => { let y = 0; for (let el = plate; el && el !== room; el = el.offsetParent) y += el.offsetTop; return room.clientHeight - y; };
-const fit = () => { room.style.setProperty('--plate', `${dlg.offsetHeight}px`); room.style.setProperty('--box', `${boxAbove()}px`); fold(); };
-new ResizeObserver(fit).observe(dlg);
+// cramped: on a desktop, a box so tall that Vega's small avatar on its edge would reach up under the menu (mock.css hides it)
+const avatar = $('.avatar'), bar = $('.bar');
+const fit = () => {
+  const box = boxAbove();
+  room.style.setProperty('--plate', `${dlg.offsetHeight}px`); room.style.setProperty('--box', `${box}px`);
+  room.classList.toggle('cramped', !!avatar?.offsetHeight && room.clientHeight - box - avatar.offsetHeight < bar.offsetHeight);
+  fold();
+};
+const fitting = new ResizeObserver(fit);
+fitting.observe(dlg); fitting.observe(room); // the box, and the window's height under it (cramped)

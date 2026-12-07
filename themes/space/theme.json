@@ -2,6 +2,7 @@
   "name": "Space",
   "description": "A ship's bridge, nearly all window onto the stars",
   "background": { "file": "ship.svg", "veil": "#070812", "menuVeil": 0.38 },
+  "scene": { "file": "planet.webp", "pad": [50.1, 48.4] },
   "accent": "#c4ccd6",
   "character": {
     "alt": "Vega, the ship’s AI, as a hologram: a domed cylindrical head drawn in grid lines of light, hovering with no neck, with a big visor and a glowing strip across it for eyes, and a waveform for a mouth",
@@ -10,7 +11,8 @@
       "desktop": { "height": "112svh", "x": "50%", "y": "7svh" },
       "aside": { "height": "92svh", "y": "11svh" },
       "phone": { "height": "80svh", "x": "50%", "y": "2.5rem" },
-      "voice": { "height": "118svh", "y": "3svh" }
+      "voice": { "height": "118svh", "y": "3svh" },
+      "avatar": { "height": "18rem", "y": "-2.2rem" }
     }
   }
 }

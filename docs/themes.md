@@ -96,6 +96,7 @@ reload; the page reads it on every load.
   "name": "Dunes",
   "description": "Dusk over the dunes, and a lantern keeper",
   "background": { "file": "dunes.png", "veil": "#140c08", "menuVeil": 0.3 },
+  "scene": { "file": "oasis.webp", "pad": [50, 48] },
   "accent": "#7fe0c4",
   "thumbnail": "thumb.png",
   "character": {
@@ -106,7 +107,8 @@ reload; the page reads it on every load.
       "desktop": { "height": "112svh", "x": "50%", "y": "7svh" },
       "aside": { "height": "92svh", "y": "11svh" },
       "phone": { "height": "80svh", "x": "50%", "y": "2.5rem" },
-      "voice": { "height": "118svh", "y": "3svh" }
+      "voice": { "height": "118svh", "y": "3svh" },
+      "avatar": { "height": "18rem", "y": "-2.2rem" }
     }
   }
 }
@@ -119,12 +121,14 @@ reload; the page reads it on every load.
 | `background` | yes | The room's art: a file name, or `{ "file", "veil", "menuVeil" }`. svg, png, jpg, webp, avif or gif. Drawn to cover the window, anchored at the bottom centre; the built-ins are drawn on a 1600×1000 frame. Keep the bottom third (where the dialog box sits) and the area behind the character's head dark enough for the plates in front. |
 | `background.veil` | no | The vignette's tint over the art, a hex. Default `#14110e` (the hall's charcoal); Space uses `#070812`. |
 | `background.menuVeil` | no | An even layer of the veil, 0 to 1, that the menu screens (Bulletin, Quests…) add over a busy art, since their headings sit straight on it. Default 0; Space uses 0.38. |
+| `scene` | no | Home's art on a wide screen, where Vega is a small avatar beside the dialog box and the room above the chat is the theme's world: a file name, or `{ "file", "pad" }`. Drawn to cover the room, a third of the way down (keep what matters in the upper middle: the box covers the bottom third, which is faded toward it). Without one, Home shows `background`. Phones always show `background`. Space's is its colony (`planet.webp`). |
+| `scene.pad` | no | Where in the scene a ship lifts off each time you send a message from Home: `[x, y]`, each a percent (0 to 100) of the art's width and height. Without one, no ship. With one, the scene is a raster (png, jpg, webp…), not an SVG: the pad is found from the art's own size. It never flies for anyone whose system asks for reduced motion. |
 | `accent` | no | The theme's own accent: a hex (`"#7fe0c4"`) or a preset's name (`citron`, `blue`, `grey`, `orange`, `violet`, `rose`). Shown when Settings → Accent is on *Theme's own* (the default). Default Space grey. |
 | `thumbnail` | no | The picture on the Settings pick. Without one, the pick shows the background with the idle pose standing in it. |
 | `character.alt` | no | What the character looks like, for screen readers. Default `Vega`. |
 | `character.poses` | yes | One file per pose: `idle` (needed), `talk` (while a line types or Voice speaks), `work` (while Vega works), `listen` (Voice, listening). A pose left out is the idle one. Each is a still image (svg, png, webp…), an animated one (apng, animated webp or gif) or a looping video (webm, mp4: played muted, on a loop). An SVG may carry its poses as fragments of one file, `"billion.svg#talk"`, as the built-ins do. |
 | `character.motion` | no | `"portrait"`: a still raster pose (png, jpg, webp…, not an SVG or a video) breathes: a slow rise from its feet at idle and listening, a small bob while a line types, a soft pulse of light while Vega works. Still for anyone whose system asks for reduced motion. `"none"`, the default, keeps it still. |
-| `character.placement` | no | Where the character stands, per layout, as CSS lengths (`svh`, `vh`, `vw`, `rem`, `px`, `%`). Leave a value out to keep the built-in one, shown above. `desktop`: Home on a wide screen; `aside`: when paper takes the right of the room (Working, the Bulletin, evidence), where the layout sets `x`; `phone`: a narrow screen (a phone's Voice is 1.2× its height); `voice`: Voice on a wide screen. `height` is the image's height, `y` its top, `x` its centre. |
+| `character.placement` | no | Where the character stands, per layout, as CSS lengths (`svh`, `vh`, `vw`, `rem`, `px`, `%`). Leave a value out to keep the built-in one, shown above. `avatar`: Home on a wide screen, where the character is head and shoulders in a frame 8rem tall beside the dialog box's name tag: `height` is how tall the whole character is drawn there and `y` its top against the frame's (negative to leave headroom out; without it an SVG is drawn 18rem tall from −2.2rem, a picture 16rem from 0.35rem); `phone`: a narrow screen (a phone's Voice is 1.2× its height); `desktop`, `aside` and `voice`: the big figure of the mocks (`docs/mocks`) on a wide screen, alone, beside paper, and in Voice. `height` is the image's height, `y` its top, `x` its centre. |
 
 All files are named relative to the theme's folder (subfolders are fine; `..` and paths outside the folder are not), and
 only the files `theme.json` names are served.
