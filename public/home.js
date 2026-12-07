@@ -445,6 +445,30 @@ const setUnsent = u => { unsent = u; try { if (u) sessionStorage.setItem(UNSENT,
 let encoding = false; // the files are being read: a second Enter must not send them twice
 let lastSaid = null; // the words of your last send, for the step paper until the thread has them
 let expecting = null; // { nonce, at }: you said it here and it hasn't settled yet (the server has it and Vega is on it, it waits, or Vega answered)
+// A send gets an answer in the world: on a desktop, a ship lifts off the landing pad of the theme's scene and flies up out of view
+// (mock.css .ship). The pad is a point of the art (theme.json scene.pad), found where the art is drawn now: covering the room, at
+// its background-position. Decoration only; never on a phone, never with reduced motion, and none if the scene names no pad
+const set = room.querySelector('.set'), ship = set?.querySelector('.ship');
+let art = null; // { src, img }: the scene, loaded for its size
+const sceneArt = () => {
+  const src = window.starQuestTheme?.theme?.scene?.src;
+  if (src && art?.src !== src) { art = { src, img: new Image() }; art.img.src = src; }
+  return src ? art.img : null;
+};
+sceneArt();
+function launch() {
+  const pad = window.starQuestTheme?.theme?.scene?.pad, img = sceneArt();
+  if (!ship || !pad || !img || matchMedia('(max-width: 760px), (prefers-reduced-motion: reduce)').matches) return;
+  if (!img.naturalWidth) return; // not loaded yet: this send goes without
+  const nw = img.naturalWidth, nh = img.naturalHeight, w = set.clientWidth, h = set.clientHeight, k = Math.max(w / nw, h / nh);
+  const py = parseFloat(getComputedStyle(set).backgroundPositionY) / 100 || 0;
+  const x = (w - nw * k) / 2 + pad[0] / 100 * nw * k, y = (h - nh * k) * py + pad[1] / 100 * nh * k, size = Math.max(16, nw * k * .028);
+  ship.style.cssText = `--x: ${x}px; --y: ${y}px; --s: ${size}px; --rise: ${y + size * 3}px`;
+  ship.classList.remove('go');
+  void ship.offsetWidth; // a send mid-flight starts it again from the pad
+  ship.classList.add('go');
+}
+ship?.addEventListener('animationend', e => { if (e.animationName === 'liftoff') ship.classList.remove('go'); });
 form.addEventListener('submit', async e => {
   e.preventDefault();
   const text = input.value.trim(), sending = [...picked];
@@ -466,6 +490,7 @@ form.addEventListener('submit', async e => {
   clearInput();
   const along = draftAlong(), mailAnswer = answers && answers === along.draft;
   const sent = server.say(text, { answers, nonce, files, ...(answers && !mailAnswer ? {} : along) });
+  launch();
   expecting = { nonce, at: new Date().toISOString() };
   // A send moves the box on (rules 3, 5)
   const q = answers && server.state.messages.find(m => m.q?.id === answers)?.q;
