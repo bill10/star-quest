@@ -123,6 +123,7 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
       'bad-veil': [{ ...MINIMAL, background: { file: 'bg.png', veil: 'navy' } }, /veil: a colour as a hex/],
       'bad-accent': [{ ...MINIMAL, accent: 'teal' }, /accent: a colour as a hex/],
       'gone-scene': [{ ...MINIMAL, scene: 'colony.png' }, /scene: colony\.png is not in the folder/],
+      'svg-pad': [{ ...MINIMAL, scene: { file: 'art.svg', pad: [50, 50] } }, /scene: art\.svg is a \.svg/],
       'bad-pad': [{ ...MINIMAL, scene: { file: 'bg.png', pad: [50, 140] } }, /scene\.pad: \[x, y\]/],
       'bad-avatar': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { x: '10%' } } } }, /x is not set here/],
       'bad-motion': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, motion: 'dance' } }, /character\.motion: "dance" is not a motion; it is portrait or none/],

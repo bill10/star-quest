@@ -2,8 +2,7 @@
 // is this file and then starQuestTheme.start(theme, accent), in every page's <head>, so <html> has them before the first
 // paint. public/billion.js calls the same functions when Settings changes either on any device (theme-state, accent-state).
 //
-// The theme: --set (the room's art), --scene (Home's on a desktop, if it has one: data-scene, and --pad-x/--pad-y where its ship
-// lifts off), --veil (the vignette's tint), --menu-veil (the even layer menu screens add over it)
+// The theme: --set (the room's art), --scene (Home's on a desktop, if it has one: data-scene "pad" when a ship lifts off it), --veil (the vignette's tint), --menu-veil (the even layer menu screens add over it)
 // and the character's placement (--t-desk-h …, mock.css) as style on <html>, and its id on data-theme-art.
 // The character: every <img> of Vega the HTML names billion.svg (billion.svg#talk …: the fragment is the pose) becomes the
 // theme's pose as the parser adds it, marked data-pose so a later change finds it. A pose that is a video (webm, mp4)
@@ -73,13 +72,12 @@
     s.setProperty('--set', `url("${t.background}")`);
     s.setProperty('--veil', t.veil);
     s.setProperty('--menu-veil', String(t.menuVeil));
-    // Home's scene on a desktop (mock.css: data-scene), and the pad its ship lifts off from on a send (pad: one is named)
-    for (const v of ['--scene', '--pad-x', '--pad-y']) s.removeProperty(v);
+    // Home's scene on a desktop (mock.css: data-scene; "pad" when a ship lifts off it on a send, home.js launch())
+    s.removeProperty('--scene');
     delete html.dataset.scene;
     if (t.scene) {
       s.setProperty('--scene', `url("${t.scene.src}")`);
       html.dataset.scene = t.scene.pad ? 'pad' : 'art';
-      if (t.scene.pad) { s.setProperty('--pad-x', String(t.scene.pad[0])); s.setProperty('--pad-y', String(t.scene.pad[1])); }
     }
     for (const v of [...s]) if (v.startsWith('--t-')) s.removeProperty(v);
     for (const [k, v] of Object.entries(t.vars || {})) s.setProperty(k, v);

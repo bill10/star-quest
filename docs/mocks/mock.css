@@ -540,7 +540,7 @@ body:not(.speaking) .asking .portrait:not(.listen) { opacity: 0; }
 /* Bulletin in the flows is the evidence stage: the plate is a row of the scene, the notice is the stage's panel */
 .flow.scene .stack { display: contents; }
 .flow.scene .board { align-self: start; max-height: 100%; } /* a short bulletin ends with its items; a long one scrolls inside its slot */
-/* the column's top is level with the top of Vega's hair: .088 of the portrait down (billion.svg's hair, at its working pose, the one
+/* the column's top is level with the top of Vega's hair (the mocks' big figure; live Home on a desktop starts it under the menu, below): .088 of the portrait down (billion.svg's hair, at its working pose, the one
    it has while What I'm doing fills), so it follows --py/--ph at any window height, and never rides up under the nav */
 .papers { --top: max(4.75rem, calc(var(--py, var(--py-home)) + .088 * var(--ph, var(--ph-home)))); position: absolute; z-index: 2; top: var(--top); right: max(1rem, calc(50% - 33rem)); width: min(30rem, 42%); max-height: calc(100svh - var(--top) - var(--plate, 20rem) - 1.75rem); display: flex; flex-direction: column; gap: .6rem; }
 .papers > * { flex: none; }
@@ -2293,11 +2293,13 @@ body.space { background: #0b0908; }
     background: radial-gradient(ellipse 60% 70% at 50% 75%, rgb(var(--veil) / .55), transparent 72%); mask-image: linear-gradient(transparent, #000 1.1rem); }
   [data-view="home"] .avatar .portrait { left: 50%; top: var(--t-av-y, -2.2rem); height: var(--t-av-h, 18rem); view-transition-name: none; }
   [data-figure="picture"] [data-view="home"] .avatar .portrait { top: var(--t-av-y, .35rem); height: var(--t-av-h, 16rem); }
-  /* the name stands beside Vega, on the box's edge as before */
-  [data-view="home"] .plate > .tag { left: calc(var(--av-w) + .9rem); }
+  /* the name stands beside Vega, on the box's edge as before (the live page's frame; the mocks keep the big figure) */
+  [data-view="home"]:has(> .avatar) .plate > .tag { left: calc(var(--av-w) + .9rem); }
+  /* a box so tall the avatar would reach the menu (home.js fit(): cramped): Vega steps out until it shrinks */
+  [data-view="home"].cramped .avatar { visibility: hidden; }
   .flow:not(.scene).reading .avatar { visibility: hidden; } /* the open Log is the whole upper area, as before */
   /* the papers no longer line up with a tall Vega's hair: they start under the menu */
-  [data-view="home"] .papers { --top: 4.75rem; }
+  [data-view="home"]:has(> .avatar) .papers { --top: 4.75rem; }
   /* the scene covers the room, its colony band (the art's upper middle) above the box at any desktop window; the veil deepens
      from a little over the box's top edge down, so nothing on Home reads against the art's busy ground */
   [data-scene] [data-view="home"] .set { background-image: var(--scene); background-position: 50% 34%; container-type: size; }
@@ -2318,7 +2320,8 @@ body.space { background: #0b0908; }
     0% { opacity: 0; transform: translateY(0) scale(.85); }
     10% { opacity: 1; transform: translateY(0) scale(.85); animation-timing-function: cubic-bezier(.3, 0, .6, 1); }
     45% { transform: translateY(calc(var(--s) * -1.6)) scale(.9); animation-timing-function: cubic-bezier(.5, 0, .9, .7); }
-    100% { opacity: 1; transform: translateY(calc(-1 * var(--rise))) scale(1.1); }
+    85% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(calc(-1 * var(--rise))) scale(1.1); }
   }
   @keyframes exhaust { 0%, 10% { height: 0; } 45% { height: 140%; } 100% { height: 300%; } }
 }

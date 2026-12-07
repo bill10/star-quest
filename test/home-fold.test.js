@@ -76,7 +76,7 @@ test('a short window shows whole rows only: "+n more" on the Queue, "+n earlier 
     assert.ok(l.clear, 'open, the column still ends above your box');
     // the open list scrolls inside the paper when it is taller than its room (with Vega small on a desktop, 12/7, the column starts
     // under the menu and eight rows may fit whole)
-    assert.equal(await page.evaluate('(o => o.scrollHeight <= o.clientHeight + 1 || getComputedStyle(o).overflowY === "auto")(document.querySelector(".lineup ol"))'), true, 'the open list scrolls inside the paper, or fits');
+    assert.equal(await page.evaluate('(o => o.scrollHeight <= o.clientHeight + 1 ? o.getBoundingClientRect().bottom <= o.closest(".lineup").getBoundingClientRect().bottom + 1 : getComputedStyle(o).overflowY === "auto")(document.querySelector(".lineup ol"))'), true, 'the open list scrolls inside the paper, or fits');
     await page.evaluate('document.querySelector(".lineup .more-q").click()');
     await sleep(100);
     assert.match((await page.evaluate(LAYOUT)).more, /^\+\d more$/);

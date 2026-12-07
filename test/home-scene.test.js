@@ -37,6 +37,15 @@ test('desktop Home: a small Vega on the box\'s edge beside its tag, the colony b
       assert.deepEqual(at.covers, [], `${w}: it covers nothing of the box`);
       assert.match(at.art, /\/themes\/space\/planet\.webp/, `${w}: Space's colony behind Home`);
     }
+    // a box so tall the avatar would reach the menu: Vega steps out until it shrinks back
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 650, deviceScaleFactor: 1, mobile: false });
+    await page.evaluate('(d => { d.id = "tall"; d.style.height = "380px"; document.querySelector(".plate").append(d); })(document.createElement("div")), 1');
+    await page.until('document.querySelector(".room").classList.contains("cramped")', 3000);
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".avatar")).visibility'), 'hidden');
+    await page.evaluate('document.querySelector("#tall").remove(), 1');
+    await page.until('!document.querySelector(".room").classList.contains("cramped")', 3000);
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+
     // each pose shows in the frame, one at a time
     const shown = `[...document.querySelectorAll('.avatar .portrait')].filter(e => getComputedStyle(e).opacity === '1').map(e => e.dataset.pose).join()`;
     assert.equal(await page.evaluate(shown), 'idle');
@@ -48,16 +57,18 @@ test('desktop Home: a small Vega on the box\'s edge beside its tag, the colony b
     const ship = `(s => ({ go: s.classList.contains('go'), anim: getComputedStyle(s).animationName, x: parseFloat(s.style.getPropertyValue('--x')), y: parseFloat(s.style.getPropertyValue('--y')), hidden: s.closest('[aria-hidden="true"]') !== null }))(document.querySelector('.set .ship'))`;
     await page.until('document.querySelector(".set .ship") && (() => { const i = new Image(); i.src = starQuestTheme.theme.scene.src; return i.complete; })()');
     await page.evaluate('(i => { i.value = "Water the plants on Sunday"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
+    await page.until(`document.querySelector('.set .ship').classList.contains('go')`, 3000); // once the server has it
     const flying = await page.evaluate(ship);
     assert.equal(flying.go, true, 'it launches on the send');
     assert.equal(flying.anim, 'liftoff');
     assert.ok(flying.hidden, 'decoration only, out of the accessibility tree');
-    assert.ok(Math.abs(flying.x - 960) < 40 && flying.y > 300 && flying.y < 700, `from the pad (${flying.x}, ${flying.y})`);
+    assert.ok(Math.abs(flying.x - 720) < 30 && flying.y > 300 && flying.y < 600, `from the pad (${flying.x}, ${flying.y})`);
     await page.until(`!document.querySelector('.set .ship').classList.contains('go')`, 4000);
 
     // reduced motion: no ship
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await page.evaluate('(i => { i.value = "And the balcony ones"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
+    await new Promise(r => setTimeout(r, 500));
     assert.equal(await page.evaluate(`getComputedStyle(document.querySelector('.set .ship')).display`), 'none');
     assert.equal(await page.evaluate(`document.querySelector('.set .ship').classList.contains('go')`), false);
   } finally {
@@ -78,6 +89,7 @@ test('phone Home keeps the big Vega over the theme\'s own art, and no ship', { s
     assert.ok(await page.evaluate('document.querySelector(".portrait").getBoundingClientRect().height') > 500, 'Vega is the big figure');
     assert.match(await page.evaluate('getComputedStyle(document.querySelector(".room .set")).backgroundImage'), /\/themes\/space\/ship\.svg/, 'the ship\'s bridge, as before');
     await page.evaluate('(i => { i.value = "Water the plants on Sunday"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
+    await new Promise(r => setTimeout(r, 500));
     assert.equal(await page.evaluate(`document.querySelector('.set .ship').classList.contains('go')`), false);
   } finally {
     await page.close();

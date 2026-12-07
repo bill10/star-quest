@@ -82,7 +82,8 @@ export function readTheme(dir, id, builtin = false) {
     // on each send (pad: [x, y], percent of the art's width and height). With none, Home shows the background
     const sc = m.scene == null ? null : typeof m.scene === 'string' ? { file: m.scene } : m.scene;
     if (sc != null && (typeof sc !== 'object' || Array.isArray(sc))) throw new Error('scene: a file name, or { "file", "pad" }');
-    const sceneFile = sc && fileIn(dir, sc.file, 'scene', IMAGE);
+    // with a pad, a raster: the ship is placed by the art's own size, which an SVG drawn from a viewBox doesn't have
+    const sceneFile = sc && fileIn(dir, sc.file, 'scene', sc.pad == null ? IMAGE : Object.fromEntries(Object.entries(IMAGE).filter(([e]) => e !== '.svg')));
     if (sc?.pad != null && !(Array.isArray(sc.pad) && sc.pad.length === 2 && sc.pad.every(n => typeof n === 'number' && n >= 0 && n <= 100))) throw new Error('scene.pad: [x, y], each a percent from 0 to 100 of the art\'s width and height');
     const ch = m.character;
     if (!ch || typeof ch !== 'object' || !ch.poses || typeof ch.poses !== 'object') throw new Error('character.poses: at least the idle pose is needed');

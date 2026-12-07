@@ -455,7 +455,7 @@ const sceneArt = () => {
   if (src && art?.src !== src) { art = { src, img: new Image() }; art.img.src = src; }
   return src ? art.img : null;
 };
-sceneArt();
+if (matchMedia('(min-width: 761px)').matches) sceneArt(); // its size ready for the first send; a phone never shows it
 function launch() {
   const pad = window.starQuestTheme?.theme?.scene?.pad, img = sceneArt();
   if (!ship || !pad || !img || matchMedia('(max-width: 760px), (prefers-reduced-motion: reduce)').matches) return;
@@ -490,7 +490,6 @@ form.addEventListener('submit', async e => {
   clearInput();
   const along = draftAlong(), mailAnswer = answers && answers === along.draft;
   const sent = server.say(text, { answers, nonce, files, ...(answers && !mailAnswer ? {} : along) });
-  launch();
   expecting = { nonce, at: new Date().toISOString() };
   // A send moves the box on (rules 3, 5)
   const q = answers && server.state.messages.find(m => m.q?.id === answers)?.q;
@@ -498,7 +497,7 @@ form.addEventListener('submit', async e => {
   const undo = onSend({ text, note: q ? `Your answer to Q${q.n}` : '', files: sending, nonce });
   render();
   const r = await sent;
-  if (!r.error) { keepPicked(picked); return; } // gone through: only what was picked since is kept
+  if (!r.error) { launch(); keepPicked(picked); return; } // gone through (the ship flies): only what was picked since is kept
   // The connection died under it: it may have arrived, so it goes once more, with its nonce, when the socket is back
   const again = !!r.dropped && !answers;
   setUnsent({ key, nonce, again });
@@ -1059,5 +1058,13 @@ if (matchMedia('(hover: hover)').matches) input.focus();
 // The paper column ends above the plate, however tall it grows. --box: how far the plate's top edge stands above the room's
 // floor (offsets, so a transform doesn't move it); on a phone Vega always reaches below it, so the box hides where the art ends (mock.css, phones)
 const boxAbove = () => { let y = 0; for (let el = plate; el && el !== room; el = el.offsetParent) y += el.offsetTop; return room.clientHeight - y; };
-const fit = () => { room.style.setProperty('--plate', `${dlg.offsetHeight}px`); room.style.setProperty('--box', `${boxAbove()}px`); fold(); };
-new ResizeObserver(fit).observe(dlg);
+// cramped: on a desktop, a box so tall that Vega's small avatar on its edge would reach up under the menu (mock.css hides it)
+const avatar = $('.avatar'), bar = $('.bar');
+const fit = () => {
+  const box = boxAbove();
+  room.style.setProperty('--plate', `${dlg.offsetHeight}px`); room.style.setProperty('--box', `${box}px`);
+  room.classList.toggle('cramped', !!avatar?.offsetHeight && room.clientHeight - box - avatar.offsetHeight < bar.offsetHeight);
+  fold();
+};
+const fitting = new ResizeObserver(fit);
+fitting.observe(dlg); fitting.observe(room); // the box, and the window's height under it (cramped)
