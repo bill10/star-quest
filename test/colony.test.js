@@ -1,9 +1,9 @@
 // The colony's stages and readout (public/colony.js): pure functions, no page.
-// protects: "each project is a place on the planet that workers build up" (owner, 12/6-12/7)
-// fails_when: a stage's threshold moves without its docs, a project with tokens shows nothing, or the readout misreads a count
+// protects: "each project is a place on the planet that workers build up" (owner, 12/6-12/7); "why not just use the site already there?" (owner, 12/8)
+// fails_when: a stage's threshold moves without its docs, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CREW, crewHtml, exactTokens, headingView, rigSvg, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
+import { CREW, crewHtml, exactTokens, headingView, rasterSprite, rigSvg, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
 
 test('five stages by the log of the tokens: survey, scaffold, low building, tower, crowned', () => {
   assert.deepEqual(STAGES.map(s => [s.name, s.at]), [['survey', 1], ['scaffold', 100e3], ['low', 1e6], ['tower', 5e6], ['crowned', 20e6]]);
@@ -22,6 +22,21 @@ test('every site at work has a crane swinging: a stage drawn without one gets a 
   const working = STAGES.map((_, i) => spriteSvg(i) + rigSvg(i));
   assert.ok(working.every(s => s.includes('class="jib"') && s.includes('class="load"') && s.includes('class="cable"') && s.includes('class="beam"')));
   assert.deepEqual(STAGES.map((_, i) => rigSvg(i) !== ''), [true, false, false, false, true], 'only where the sprite has none');
+});
+
+test('a painted site: each stage its own frame of the building\'s sheet, its lit windows and beacon over it, and a work crane at every stage', () => {
+  const site = { sheet: '/themes/space/sites/dome.webp?v=1', w: 10, stages: STAGES.map((_, i) => ({ hot: [50, 50], top: 30, lights: [[20, 60], [70, 65]].slice(0, 1 + (i > 1)), beacon: i > 2 ? [50, 31] : null })) };
+  const frames = STAGES.map((_, i) => rasterSprite(site, i));
+  assert.deepEqual(frames.map(f => f.match(/background-position:(\d+)% 0/)[1]), ['0', '25', '50', '75', '100'], 'five frames side by side');
+  assert.ok(frames.every(f => f.startsWith('<i class="sprite raster"') && f.includes("url('/themes/space/sites/dome.webp?v=1')")));
+  assert.deepEqual(frames.map(f => f.match(/class="w"/g).length), [1, 1, 2, 2, 2]);
+  assert.deepEqual(frames.map(f => f.includes('class="beacon"')), [false, false, false, true, true]);
+  assert.match(rasterSprite(site, 2, true), /^<i class="sprite raster old" data-stage="low"/, 'the stage it rises from, to crossfade');
+  assert.ok(STAGES.every((_, i) => rigSvg(i, true).includes('class="jib"')), 'its painted crane can\'t swing: the work crane comes at every stage');
+  // its crew: the welder on the ground below its own work, never up where a drawn scaffold's was
+  const welder = i => crewHtml(i, site).match(/class="welder[^"]*" style="left:([\d.]+)%;top:([\d.]+)%/);
+  assert.ok(STAGES.every((_, i) => !welder(i)[0].includes('aloft') && welder(i)[2] === '91' && welder(i)[1] === '50.00'));
+  assert.match(crewHtml(1), /class="welder aloft"/, 'a drawn scaffold\'s welder still works up on it');
 });
 
 test('the readout: short in the corner, exact on hover', () => {

@@ -4,7 +4,11 @@
 // the planet that workers build up, and the user never decides any spending.
 //
 // - Each project takes a plot of the theme's scene (theme.json scene.plots), the one the server gave it (most tokens
-//   first, then kept), and is drawn at its stage: STAGES, by the log of its tokens.
+//   first, then kept), and is drawn at its stage: STAGES, by the log of its tokens. On Space the plots are the buildings
+//   painted in the planet art (owner 12/8: "the site you created looks much worse than the sites already on the planet, why
+//   not just use the site already there?"): the art shows their ground worked bare, and each stage is that building cut out
+//   of the art (crowned) or edited from it, frames of a raster sheet (scene.sites; rasterSprite). A theme with plots but no
+//   sites gets the colony's own SVG sprites (spriteSvg).
 // - The pour (owner 12/7: "It doesn't need to send a rocket for every message I send... if I send a message for project
 //   A, then A's site starts building with tokens 'pour' into it"; Vega 12/7: "must be obvious at a glance"): on a send, a
 //   bright stream (a ribbon of light, dozens of glowing tokens with short trails) arcs from the chat up into the district
@@ -150,11 +154,27 @@ const SPRITES = [
 ];
 // Where the work is, per stage, in the sprite's box: the pour lands there, steam rises and a worker's trickle falls to it
 const HOT = [[40, 86], [40, 64], [46, 70], [39, 34], [40, 25]];
+// A painted site's stage: its frame of the sheet (five side by side, each the 4:5 box with its ground at 50% 90%, as the SVG
+// sprites' 80×100), its lit windows (.w: each blinks on its own clock, and flickers while it works) and its beacon over it.
+// site: theme.json scene.sites[plot], as server/theme.js hands it on; old: the stage it rises from
+export function rasterSprite(site, stage, old = false) {
+  const st = site.stages[stage], at = ([x, y]) => `left:${x}%;top:${y}%`;
+  return `<i class="sprite raster${old ? ' old' : ''}" data-stage="${STAGES[stage].name}" style="background-image:url('${site.sheet}');background-position:${stage * 25}% 0">`
+    + st.lights.map(p => `<b class="w" style="${at(p)}"></b>`).join('')
+    + (st.beacon ? `<b class="beacon" style="${at(st.beacon)}"></b>` : '') + '</i>';
+}
+// Where a stage's work is, and its top, in percent of its box: a painted site's own, else the SVG sprite's
+const hotOf = (site, stage) => (site ? [site.stages[stage].hot[0] * .8, site.stages[stage].hot[1]] : HOT[stage]);
 export const spriteSvg = stage => `<svg viewBox="0 0 80 100" class="sprite" data-stage="${STAGES[stage].name}" focusable="false">${SPRITES[stage]()}</svg>`;
 // A stage drawn with no crane (a survey, a crowned tower) gets a work crane while tokens pour into it (mock.css .rig): every
 // site at work has its crane swinging
 const RIG = [() => crane(64, 54, 22, 14), null, null, null, () => crane(74, 24, 26, 26)];
-export const rigSvg = stage => (RIG[stage] ? `<svg viewBox="0 0 80 100" class="rig" focusable="false">${RIG[stage]()}</svg>` : '');
+// a painted site's crane can't swing, so every stage of one gets the work crane, at its side
+const RIG_SITE = () => crane(76, 34, 26, 20);
+export const rigSvg = (stage, painted = false) => {
+  const rig = painted ? RIG_SITE : RIG[stage];
+  return rig ? `<svg viewBox="0 0 80 100" class="rig" focusable="false">${rig()}</svg>` : '';
+};
 
 // --- Where a point of the art is on the room: the scene covers the set, at its background-position (mock.css). img: the
 // scene, loaded for its size. { x, y, k } in px, k the art's scale; null before it has loaded
@@ -217,8 +237,11 @@ export const CREW = [
   { weld: [45, 93.5, -1], carry: [[72, 94], [58, 96]], walk: [[14, 94.5], [40, 95.5]] }, // tower: at the lower module
   { weld: [25.5, 91.5, 1], carry: [[77, 94], [64, 96]], walk: [[30, 95.5], [54, 96]] }, // crowned: by the rig crane
 ];
-export function crewHtml(stage) {
-  const c = CREW[stage], u = n => (n / 80).toFixed(4); // a box unit in --s (the box is 80 units wide)
+// site: a painted building's (scene.sites), whose work is its own: the welder crouches on the ground below it, never up in the
+// air where a drawn scaffold's work was
+export function crewHtml(stage, site = null) {
+  const c = { ...CREW[stage] }, u = n => (n / 80).toFixed(4); // a box unit in --s (the box is 80 units wide)
+  if (site) { const x = site.stages[stage].hot[0] * .8; c.weld = [x, 91, x > 40 ? -1 : 1]; }
   // a pacer starts at the left end of its walk, facing right (mock.css crew-turn turns it round half way)
   const man = (role, a, b = a, face = 1) => { const [[x, y], [x1, y1]] = b[0] < a[0] ? [b, a] : [a, b]; return `<i class="${role}${y < 85 ? ' aloft' : ''}" style="left:${(x / .8).toFixed(2)}%;top:${y}%;--dx:${u(x1 - x)};--dy:${u(y1 - y)}"><b class="crew-face${face < 0 ? ' left' : ''}"><b class="crew-reel"></b></b></i>`; };
   return man('welder', c.weld, undefined, c.weld[2]) + man('carrier', ...c.carry) + man('walker', ...c.walk);
@@ -253,31 +276,52 @@ export function createColony({ set, art, total, source = () => null }) {
 
   const scene = () => window.starQuestTheme?.theme?.scene ?? null;
   const plots = () => scene()?.plots ?? null;
+  const siteOf = i => scene()?.sites?.[i] ?? null; // the painted building on plot i, if the theme has one
   const show = (el, text) => {
     tip.textContent = text;
     tip.hidden = false;
     // over the drawing's own top (the sprite's box has headroom for a crane or a tower it may not have)
     const r = el.getBoundingClientRect(), s = set.getBoundingClientRect();
+    const d = [...shown.values()].find(x => x.el === el), site = d && siteOf(d.plot);
     let top = 0;
-    try { top = el.querySelector('.sprite:not(.old)').getBBox().y / 100; } catch {}
+    if (site) top = site.stages[d.drawn].top / 100;
+    else try { top = el.querySelector('.sprite:not(.old)').getBBox().y / 100; } catch {}
     tip.style.left = `${r.left + r.width / 2 - s.left}px`;
     tip.style.top = `${r.top + top * r.height - s.top}px`;
   };
   const hide = () => { tip.hidden = true; };
 
+  // Back to front: a building further up the art is further off, so it is drawn under (and gives the hover to) one nearer that
+  // overlaps it. The districts sit in the layer in that order, before the rovers, and are only moved when out of order (moving
+  // one restarts its animations)
+  function depthOrder(at) {
+    const want = [...shown.entries()].sort(([a], [b]) => at[a][1] - at[b][1]).map(([, d]) => d.el);
+    const now = [...layer.children].filter(el => el.classList.contains('district'));
+    if (want.every((el, k) => now[k] === el)) return;
+    const ref = layer.querySelector('.rover');
+    for (const el of want) layer.insertBefore(el, ref);
+  }
   function place(d, at) {
     const img = art(), p = img && artPoint(img, set, at);
     if (!p) { img?.addEventListener('load', layout, { once: true }); return; } // placed once the scene has loaded
     d.el.style.left = `${p.x}px`;
     d.el.style.top = `${p.y}px`;
-    d.el.style.setProperty('--s', `${(p.nw * p.k * .095 * depthAt(at[1])).toFixed(1)}px`);
+    // a painted site at the art's own scale (its sheet's frame is w percent of the art wide); a drawn one smaller toward the horizon
+    const site = siteOf(d.plot);
+    d.el.style.setProperty('--s', `${(p.nw * p.k * (site ? site.w / 100 : .095 * depthAt(at[1]))).toFixed(1)}px`);
   }
   function draw(d, stage, from = null) {
     d.drawn = stage; // the stage its sprite shows (d.stage runs ahead of it while a rise waits for the pulse)
     d.el.dataset.stage = STAGES[stage].name;
-    d.el.querySelector('.sprites').innerHTML = `${from == null || from < 0 ? '' : spriteSvg(from).replace('class="sprite"', 'class="sprite old"')}${spriteSvg(stage)}${rigSvg(stage)}`;
-    d.el.querySelector('.crew').innerHTML = scene()?.sprites?.worker ? crewHtml(stage) : ''; // painted workers, if the theme has them
-    const [hx, hy] = HOT[stage];
+    const site = siteOf(d.plot), was = from != null && from >= 0;
+    d.el.classList.toggle('painted', !!site);
+    d.sheet = site?.sheet ?? null;
+    d.el.querySelector('.sprites').innerHTML = site
+      ? `${was ? rasterSprite(site, from, true) : ''}${rasterSprite(site, stage)}${rigSvg(stage, true)}`
+      : `${was ? spriteSvg(from).replace('class="sprite"', 'class="sprite old"') : ''}${spriteSvg(stage)}${rigSvg(stage)}`;
+    d.el.querySelector('.crew').innerHTML = scene()?.sprites?.worker ? crewHtml(stage, site) : ''; // painted workers, if the theme has them
+    const [hx, hy] = hotOf(site, stage);
+    if (site) d.el.style.setProperty('--top', `${site.stages[stage].top}%`); // its hover target starts at the building's top
     d.el.style.setProperty('--hx', `${hx / .8}%`);
     d.el.style.setProperty('--hy', `${hy}%`);
     // a few of its lit windows go dark now and then, each on its own slow clock (mock.css .w.blink)
@@ -297,7 +341,7 @@ export function createColony({ set, art, total, source = () => null }) {
     const sparks = Array.from({ length: 10 }, (_, k) => `<i style="--sx:${((Math.random() * 2 - 1) * .32).toFixed(2)};--sy:${(-.06 - Math.random() * .22).toFixed(2)};animation-delay:${(-k * .13 - Math.random() * .1).toFixed(2)}s"></i>`).join('');
     el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="band"></i><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="gain"></b><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="crew"></span><i class="hit"></i>`;
     el.style.setProperty('--k', Math.random().toFixed(2)); // its beacons' phase
-    const d = { el, name: p.name, stage: -1, tokens: 0 };
+    const d = { el, plot: i, name: p.name, stage: -1, tokens: 0 };
     const hit = el.querySelector('.hit');
     hit.addEventListener('pointerenter', () => show(el, d.name));
     hit.addEventListener('pointerleave', hide);
@@ -327,7 +371,7 @@ export function createColony({ set, art, total, source = () => null }) {
       const landed = seen && d.tokens && p.tokens > d.tokens && moving();
       if (landed) {
         // pinned to the work as drawn now, so a rise just after doesn't move the count or the flare mid-flight
-        const [gx, gy] = HOT[d.drawn ?? stage] ?? HOT[stage];
+        const [gx, gy] = hotOf(siteOf(i), d.drawn ?? stage);
         d.el.style.setProperty('--gx', `${gx / .8}%`);
         d.el.style.setProperty('--gy', `${gy}%`);
         d.el.querySelector('.gain').textContent = `+${shortTokens(p.tokens - d.tokens)}`;
@@ -342,10 +386,11 @@ export function createColony({ set, art, total, source = () => null }) {
         if (rise && landed) d.riseTimer = setTimeout(() => { draw(d, d.stage, from); replay(d.el, 'rise'); }, RISE_AFTER);
         else { draw(d, stage, rise ? from : null); if (rise) replay(d.el, 'rise'); }
         d.stage = stage;
-      }
-      if (!!d.el.querySelector('.crew').childElementCount !== !!sprites?.worker) d.el.querySelector('.crew').innerHTML = sprites?.worker ? crewHtml(d.drawn) : '';
+      } else if (d.sheet !== (siteOf(i)?.sheet ?? null)) draw(d, stage); // a theme changed live: drawn in its own buildings
+      if (!!d.el.querySelector('.crew').childElementCount !== !!sprites?.worker) d.el.querySelector('.crew').innerHTML = sprites?.worker ? crewHtml(d.drawn, siteOf(i)) : '';
       place(d, at[i]);
     }
+    if (at) depthOrder(at);
     seen = !!at; // only districts drawn on plots count as had: a theme switched to plots stands its districts, never raises them
     serverPour = Array.isArray(colony.pour?.plots) ? colony.pour.plots : null;
     const at0 = serverPour ? colony.pour.at : null;
@@ -432,7 +477,7 @@ export function createColony({ set, art, total, source = () => null }) {
     for (const st of streams.values()) {
       const d = shown.get(st.plot);
       if (!d || !from) { st.geo = null; continue; } // no chat to leave from (yet): none shows, rather than from a corner
-      const e = d.el.getBoundingClientRect(), [hx, hy] = HOT[d.drawn ?? d.stage];
+      const e = d.el.getBoundingClientRect(), [hx, hy] = hotOf(siteOf(st.plot), d.drawn ?? d.stage);
       const x0 = from.x - r.left, y0 = from.y - r.top, x1 = e.left + hx / 80 * e.width - r.left, y1 = e.top + hy / 100 * e.height - r.top;
       // a gentle arc: its middle bowed up off the straight line, as a thrown stream falls into place
       const len = Math.hypot(x1 - x0, y1 - y0) || 1;
