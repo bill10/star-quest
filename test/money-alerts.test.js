@@ -268,6 +268,72 @@ test('an ACH merchant renders as a short name, and an alias set since the count 
   } finally { t.cleanup(); }
 });
 
+// Value: protects=no account holder's name or bank IDs on the duplicate, new-subscription, price-change and budget notes; fails_when=INDN:/ID: text from an ACH line reaches one of them, an alias set since the count is ignored, or one payee's ACH lines are listed apart in a budget's "mostly"; why_new=only unusual charges were trimmed; seam=render, post's tx_now lookup and budgetTop; no_claim=every bank's ACH format
+const ACH = id => `ACME AUTOPAY DES:PAYMENT ID:${id} INDN:PAT EXAMPLE CO ID:ACMEAP WEB`;
+const noBankFields = text => assert.doesNotMatch(text, /INDN|DES:|ID:|PAT EXAMPLE/i);
+const ruleText = (kind, p, opts) => alerts.render({ tier: 'rule', kind, payload_json: JSON.stringify(p) }, opts).text;
+
+test('a duplicate charge note names the payee, not the ACH line', () => {
+  const text = ruleText('duplicate_charge', { merchant: ACH('111'), amount: 90, date_a: '2026-11-01', date_b: '2026-11-01' });
+  assert.match(text, /^ACME AUTOPAY, \$90\.00 on an account, twice/);
+  noBankFields(text);
+});
+
+test('a line whose holder name follows IND NAME alone is trimmed too', () => {
+  const text = ruleText('duplicate_charge', { merchant: 'ORIG CO NAME:ACME AUTOPAY CO ENTRY DESCR:PAYMENT IND NAME:PAT EXAMPLE', amount: 90 });
+  assert.match(text, /^ACME AUTOPAY, /);
+  assert.doesNotMatch(text, /IND NAME|DESCR|PAT EXAMPLE/);
+});
+
+test('a new subscription note names the payee, not the ACH line', () => {
+  const text = ruleText('new_recurring', { merchant: ACH('111'), amount: 90, frequency: 'MONTHLY', first_date: '2026-11-01' });
+  assert.match(text, /^ACME AUTOPAY, \$90\.00 monthly/);
+  noBankFields(text);
+});
+
+test('a price change note names the payee, not the ACH line', () => {
+  const text = ruleText('recurring_price', { merchant: ACH('111'), old_amount: 80, amount: 90, date: '2026-11-01' });
+  assert.match(text, /^ACME AUTOPAY went from \$80\.00 to \$90\.00/);
+  noBankFields(text);
+});
+
+test('a posted duplicate or price change takes the name its transaction has now', () => {
+  const t = setup();
+  try {
+    for (const key of ['dup:demo-00274:demo-00275', 'recprice:fx-streamly-2']) {
+      const a = alertBy(t.db, key);
+      t.db.prepare('UPDATE transactions SET name = ?, merchant_name = NULL WHERE transaction_id = ?').run(ACH('111'), a.transaction_id);
+      assert.equal(alerts.merchantNow(t.db, a), ACH('111'));
+    }
+    budgets.aliasSet(t.db, ACH('111'), 'Lantern Supply');
+    alerts.post(t.db, t.bulletin);
+    assert.match(itemFor(t, 'dup:demo-00274:demo-00275').text, /^Lantern Supply, /);
+    assert.match(itemFor(t, 'recprice:fx-streamly-2').text, /^Lantern Supply went from /);
+  } finally { t.cleanup(); }
+});
+
+test('a budget note adds up one payee\'s ACH lines and names it once', () => {
+  const t = setup();
+  try {
+    const a = t.db.prepare("SELECT * FROM alerts WHERE kind='budget_pace' ORDER BY id").all().find(x => alerts.budgetTop(t.db, x).length);
+    const [first] = alerts.budgetTop(t.db, a);
+    const ids = t.db.prepare('SELECT transaction_id FROM tx_now WHERE display = ?').all(first.merchant).map(r => r.transaction_id);
+    assert.ok(ids.length > 1, 'the fixture has several charges from the biggest merchant');
+    const set = t.db.prepare('UPDATE transactions SET name = ?, merchant_name = NULL WHERE transaction_id = ?');
+    ids.forEach((id, i) => set.run(ACH(i), id));
+    const top = alerts.budgetTop(t.db, a);
+    assert.deepEqual(top.filter(x => x.merchant === 'ACME AUTOPAY'), [{ merchant: 'ACME AUTOPAY', total: first.total }]);
+    const text = alerts.render(a, { top }).text;
+    assert.match(text, /ostly ACME AUTOPAY \(/);
+    noBankFields(text);
+    noBankFields(alerts.render(a, { top: [{ merchant: ACH('111'), total: 5 }] }).text);
+    // Lines with no payee before their fields stay apart
+    ids.forEach((id, i) => set.run(`DES:PAYMENT ID:${i}`, id));
+    const unnamed = alerts.budgetTop(t.db, a).filter(x => x.merchant === 'a merchant');
+    assert.ok(unnamed.every(x => x.total < first.total), 'not summed into one');
+  } finally { t.cleanup(); }
+});
+
 // --- the done-when on an imported database, through the real server ------------------------------------
 
 function dropped() {
