@@ -246,14 +246,15 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     const isBillion = auth.length === want.length && timingSafeEqual(auth, want);
     const worker = !isBillion && quests.workerOf(String(req.headers.authorization || '').replace(/^Bearer /, ''));
     if (req.headers.origin || (!isBillion && !worker)) return res.status(401).json({ error: 'Unauthorized' });
-    // A Star Quest call of Vega's in the user's turn that names a project: the turn's tokens pour into its district (server/pour.js)
+    const reply = await handleMcpMessage(req.body, chat, bulletin, { quests, backpack, wake, worker: worker || null, money: worker ? null : moneyTools, desk: join(configDir, 'billion') });
+    // A Star Quest call of Vega's in the user's turn that names a project: the turn's tokens pour into its district
+    // (server/pour.js). Asked after the call, so a repo post_job has just added is known; still mid-turn
     if (isBillion && req.body?.method === 'tools/call' && POUR_TOOLS.has(req.body.params?.name) && turns.inUserTurn()) {
       try {
         const named = [...quests.repos().map(r => ({ key: r, name: basename(r) })), ...colony.named()];
         colony.target(callTargets(req.body.params.name, req.body.params.arguments, { repos: quests.repos(), card: id => quests.read(id), named }));
       } catch (err) { console.warn(`The pour's project: ${err.message}`); }
     }
-    const reply = await handleMcpMessage(req.body, chat, bulletin, { quests, backpack, wake, worker: worker || null, money: worker ? null : moneyTools, desk: join(configDir, 'billion') });
     return reply ? res.json(reply) : res.status(202).end();
   });
   // The stream is Vega's alone, on the same check as its POST: a worker's token, or a GET with an Origin, gets no stream

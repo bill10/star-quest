@@ -24,12 +24,13 @@
 //   carries pour: { plots, names, at }: the districts of the projects the turn works on (target(keys), from the Star
 //   Quest calls it makes: server/pour.js), else Vega's home. A project with no district yet (no tokens) is none of the
 //   plots until it has one. homePlot: Vega's home's plot (a send's pour starts there). trickle: the plots of the repos a worker is on now (an in-progress card), a thin steady pour.
-// - A turn's own tokens: Vega's transcripts are one folder, so its tokens are counted to Vega's home as they come; when
-//   a turn that worked on projects ends, what Vega's home grew by since the turn began (base) moves to those projects,
-//   split evenly, at the first count a second after its Stop (the one nudge() makes), so a project Vega works on for the
-//   user grows with that work and rises as it crosses a stage. Honest within one count: a background turn's tokens
-//   that the last count before the send hadn't read yet, or the first lines of the next turn when one starts at once,
-//   may go with it. A turn that touched no project leaves its tokens at home.
+// - A turn's own tokens: Vega's transcripts are one folder, so while a user's turn runs (and until the first count a
+//   second after its Stop, the one nudge() makes, which reads its last lines) what Vega's sessions spend is held
+//   (colony.json's hold), not counted to any district yet. Then it lands: split evenly over the projects the turn worked
+//   on, or at Vega's home if it touched none, so a project Vega works on for the user grows with that work and rises as
+//   it crosses a stage, and no district ever loses tokens. Honest within one count: a background turn's tokens counted
+//   in that window go with it. The hold is kept in colony.json, so a restart lands it at the first count after.
+// - A turn that never tells its end (an interrupt fires no Stop, a crash) pours for POUR_MAX_MS at most.
 import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'fs';
 import { open } from 'fs/promises';
 import { homedir } from 'os';
@@ -41,7 +42,8 @@ export const INTERVAL_MS = 30_000;
 export const NUDGE_GAP_MS = 5_000;
 export const ACTIVE_MS = 10 * 60_000; // a worker's transcript that grew this recently: the district being worked on
 const CHUNK = 1 << 20;
-export const SETTLE_MS = 1000; // a turn's tokens move to its projects at the first count this long after its Stop
+export const SETTLE_MS = 1000; // a turn's tokens land on its projects at the first count this long after its Stop
+export const POUR_MAX_MS = 20 * 60_000; // a turn open longer (its Stop never came) pours no more
 const QUEST_ID = /^([A-Za-z0-9]{1,40})-[0-9a-f]{6}(?:-|$)/; // a worktree's folder: <quest id>-<6 hex> (quests.js), and a folder in it
 
 // Claude Code's folder name for a cwd (server/billion.js hasConversation)
@@ -134,7 +136,8 @@ export function assignPlots(totals, plots, max = MAX_PLOTS) {
 export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_DIR ? resolve(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), '.claude'), cards = () => [], now = Date.now, intervalMs = INTERVAL_MS, onChange = () => {} }) {
   const file = join(configDir, 'colony.json');
   // quests: each quest id's repo, remembered while its card is there, so a quest pruned from quests.json still counts
-  let data = { files: {}, totals: {}, plots: {}, grew: {}, quests: {} };
+  // hold: a user's turn's tokens not landed yet ({ n, keys: the projects it worked on, ended: when, null while it runs })
+  let data = { files: {}, totals: {}, plots: {}, grew: {}, quests: {}, hold: null };
   try { const d = JSON.parse(readFileSync(file, 'utf8')); if (d && typeof d === 'object') for (const k of Object.keys(data)) if (d[k] && typeof d[k] === 'object') data[k] = d[k]; } catch {}
   const projects = join(claudeDir, 'projects');
   const vegaDir = join(configDir, 'billion');
@@ -152,8 +155,9 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
   }
 
   const keyFor = k => (k === vegaDir ? VEGA : k); // a quest on Vega's own desk is its home
-  let turn = null; // the user's turn of Vega's now: { at, keys: [district keys it works on], base: Vega's home's tokens then }
-  const pending = []; // turns ended, their tokens still to move: { keys, base, ended }
+  let turn = null; // the user's turn of Vega's now: { at, cap: the timer that ends its pour at POUR_MAX_MS }; its projects are data.hold.keys
+  if (data.hold && data.hold.ended == null) data.hold.ended = 0; // open when the server stopped: it lands at the first count
+  let dirty = false; // the hold landed outside a count: colony.json is written at the next
 
   let last = '';
   function view() {
@@ -165,8 +169,8 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     const plotOf = k => (Number.isInteger(data.plots[k]) ? data.plots[k] : null);
     let pour = null;
     if (turn) {
-      const plots = [...new Set(turn.keys.map(plotOf).filter(p => p != null))];
-      pour = { plots: plots.length ? plots : plotOf(VEGA) != null ? [plotOf(VEGA)] : [], names: turn.keys.length ? turn.keys.map(nameOf) : ['Vega'], at: turn.at };
+      const keys = data.hold?.keys ?? [], plots = [...new Set(keys.map(plotOf).filter(p => p != null))];
+      pour = { plots: plots.length ? plots : plotOf(VEGA) != null ? [plotOf(VEGA)] : [], names: keys.length ? keys.map(nameOf) : ['Vega'], at: turn.at };
     }
     const trickle = [...new Set(cards().filter(c => c?.state === 'in-progress' && !c.gone && typeof c.repo === 'string').map(c => plotOf(keyFor(c.repo))).filter(p => p != null))].sort((a, b) => a - b);
     return { type: 'colony-state', total: byProject.reduce((s, p) => s + p.tokens, 0), byProject, active: activeKey && nameOf(activeKey), activePlot: activeKey ? data.plots[activeKey] ?? null : null, homePlot: plotOf(VEGA), pour, trickle };
@@ -178,23 +182,21 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     return v;
   }
 
-  // Move each settled turn's tokens from Vega's home to the projects it worked on. Returns whether anything moved
-  function settle() {
-    let moved = false;
-    for (let i = pending.length - 1; i >= 0; i--) {
-      const t = pending[i];
-      if (now() - t.ended < SETTLE_MS) continue;
-      pending.splice(i, 1);
-      const keys = t.keys.filter(k => k !== VEGA), home = data.totals[VEGA] || 0, n = Math.max(0, home - t.base);
-      if (!keys.length || !n) continue;
-      data.totals[VEGA] = home - n;
-      const share = Math.floor(n / keys.length);
-      keys.forEach((k, j) => { data.totals[k] = (data.totals[k] || 0) + share + (j === 0 ? n - share * keys.length : 0); });
-      moved = true;
-    }
-    if (moved && turn) turn.base = Math.min(turn.base, data.totals[VEGA] || 0); // what moved is no longer the open turn's to count from
-    return moved;
+  // Land the held tokens: split over the projects the turn worked on, else at Vega's home. Returns whether any landed
+  function land() {
+    const h = data.hold;
+    data.hold = null;
+    if (!h) return false;
+    dirty = true;
+    const keys = (h.keys ?? []).filter(k => k !== VEGA), n = Number.isFinite(h.n) && h.n > 0 ? h.n : 0;
+    if (!n) return false;
+    if (!keys.length) { data.totals[VEGA] = (data.totals[VEGA] || 0) + n; return true; }
+    const share = Math.floor(n / keys.length);
+    keys.forEach((k, j) => { data.totals[k] = (data.totals[k] || 0) + share + (j === 0 ? n - share * keys.length : 0); });
+    return true;
   }
+  // A turn ended a second ago or more: its tokens land (at the end of a count, which has read its last lines)
+  const settle = () => (data.hold && data.hold.ended != null && now() - data.hold.ended >= SETTLE_MS ? land() : false);
 
   async function scan() {
     let folders = [];
@@ -211,10 +213,12 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
         const rel = relative(projects, f), entry = data.files[rel] ??= { at: 0, id: null, n: 0 };
         const before = entry.at, added = await readNew(f, entry);
         if (entry.at !== before) changed = true;
-        if (added > 0) { data.totals[key] = (data.totals[key] || 0) + added; data.grew[key] = Math.max(data.grew[key] || 0, (() => { try { return statSync(f).mtimeMs; } catch { return now(); } })()); }
+        if (added > 0 && key === VEGA && data.hold) data.hold.n = (data.hold.n || 0) + added; // a user's turn's: held until it lands
+        else if (added > 0) { data.totals[key] = (data.totals[key] || 0) + added; data.grew[key] = Math.max(data.grew[key] || 0, (() => { try { return statSync(f).mtimeMs; } catch { return now(); } })()); }
       }
     }
-    if (settle()) changed = true;
+    if (settle() || dirty) changed = true;
+    dirty = false;
     const plots = JSON.stringify(data.plots);
     assignPlots(data.totals, data.plots);
     if (JSON.stringify(data.plots) !== plots) changed = true;
@@ -248,17 +252,23 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
 
   // A user's turn of Vega's began (at: when, as turns.js keeps it) or ended (null). Idempotent: called after every hook
   function setTurn(at) {
+    if (at != null && now() - at > POUR_MAX_MS) at = null; // its Stop never came (an interrupt, a crash): it pours no more
     if (at != null && turn?.at === at) return;
-    if (turn) { pending.push({ keys: turn.keys, base: turn.base, ended: now() }); turn = null; }
-    if (at != null) turn = { at, keys: [], base: data.totals[VEGA] || 0 };
+    if (turn) { clearTimeout(turn.cap); turn = null; if (data.hold && data.hold.ended == null) data.hold.ended = now(); }
+    if (at != null) {
+      land(); // an earlier turn's tokens not landed yet go where it worked, now
+      data.hold = { n: 0, keys: [], ended: null };
+      turn = { at, cap: setTimeout(() => setTurn(null), Math.max(0, at + POUR_MAX_MS - now()) + 50) };
+      turn.cap.unref?.();
+    }
     announce();
-    if (at == null && pending.length) nudge(SETTLE_MS + 500);
+    if (at == null && data.hold) nudge(SETTLE_MS + 500);
   }
   // The open turn works on these projects (server/pour.js's keys): the pour goes to their districts from now on
   function target(keys) {
-    if (!turn) return false;
+    if (!turn || !data.hold) return false;
     let added = false;
-    for (const k of keys.map(keyFor)) if (typeof k === 'string' && k && !turn.keys.includes(k)) { turn.keys.push(k); added = true; }
+    for (const k of keys.map(keyFor)) if (typeof k === 'string' && k && !data.hold.keys.includes(k)) { data.hold.keys.push(k); added = true; }
     if (added) announce();
     return added;
   }
@@ -269,5 +279,5 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
   const timer = intervalMs > 0 ? setInterval(refresh, intervalMs) : null;
   timer?.unref?.();
   if (existsSync(projects)) setImmediate(refresh); // the first count after the server is up, not in its way
-  return { view, refresh, nudge, announce, turn: setTurn, target, named, close() { closed = true; clearInterval(timer); clearTimeout(nudgeTimer); return running ?? Promise.resolve(); } };
+  return { view, refresh, nudge, announce, turn: setTurn, target, named, close() { closed = true; clearInterval(timer); clearTimeout(nudgeTimer); clearTimeout(turn?.cap); return running ?? Promise.resolve(); } };
 }

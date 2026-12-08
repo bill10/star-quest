@@ -292,8 +292,9 @@ function controls(m) {
       box.classList.add('sent');
       if (replyTo === q.id) unreply();
       undoAnswer = { id: q.id, undo: onSend({ text: c, note: `Your answer to Q${q.n}` }) }; // an answer is a send
-      if (q.email) { const text = draftText(); keepEdit(q, null); server.answer(q.id, c, text); editing = false; } else server.answer(q.id, c);
-      colony?.pourSoon(); // and pours as one: a choice, or an email draft's Send or Not now
+      let went;
+      if (q.email) { const text = draftText(); keepEdit(q, null); went = server.answer(q.id, c, text); editing = false; } else went = server.answer(q.id, c);
+      if (went) colony?.pourSoon(); // and pours as one, once it has gone: a choice, or an email draft's Send or Not now
     };
     box.append(b);
   });
@@ -467,7 +468,8 @@ const pourFrom = () => {
   return { x: a?.width ? a.left + a.width / 2 : plate.left + plate.width / 2, y: plate.top };
 };
 const colony = set && createColony({ set, art: () => (matchMedia('(min-width: 761px)').matches ? sceneArt() : null), total: room.querySelector('.colony-total'), source: pourFrom });
-if (colony) new ResizeObserver(() => colony.layout()).observe(set);
+// the art resized, or the box grew or shrank (the pour leaves from its top edge)
+if (colony) { const ro = new ResizeObserver(() => colony.layout()); ro.observe(set); const plate = room.querySelector('.plate'); if (plate) ro.observe(plate); }
 form.addEventListener('submit', async e => {
   e.preventDefault();
   const text = input.value.trim(), sending = [...picked];
@@ -979,7 +981,7 @@ function render() {
   if (err) {
     server.state.error = '';
     oops(err.text);
-    if (err.id && undoAnswer?.id === err.id) { undoAnswer.undo(); undoAnswer = null; } // the box goes back to the question
+    if (err.id && undoAnswer?.id === err.id) { undoAnswer.undo(); undoAnswer = null; colony?.pourOff(); } // the box goes back to the question, and no pour
     if (err.id) msgEl.querySelectorAll('.picks.sent').forEach(g => g.classList.remove('sent')); // its choices come back
   }
 }

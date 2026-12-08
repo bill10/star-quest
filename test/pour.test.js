@@ -10,10 +10,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { homedir, tmpdir } from 'os';
 import { join } from 'path';
 import { callTargets, POUR_TOOLS } from '../server/pour.js';
-import { createTokens, projectKey, SETTLE_MS, VEGA } from '../server/tokens.js';
+import { createTokens, POUR_MAX_MS, projectKey, SETTLE_MS, VEGA } from '../server/tokens.js';
 
 const REPOS = ['/Users/alex/code/garden-planner', '/Users/alex/code/recipe-box', '/Users/alex/work/recipe-box-api'];
 const CARDS = { qaaaa0001: { id: 'qaaaa0001', repo: REPOS[0] }, qaaaa0002: { id: 'qaaaa0002', repo: REPOS[1] } };
@@ -27,6 +27,8 @@ test('post_job aims at the repo it names (path or folder name), or the only repo
   assert.deepEqual(callTargets('post_job', {}, ctx), [], 'no repo named among several');
   assert.deepEqual(callTargets('post_job', {}, { ...ctx, repos: [REPOS[1]] }), [REPOS[1]], 'the only repo');
   assert.deepEqual(callTargets('mcp__star-quest__post_job', { repo: 'garden-planner' }, ctx), [REPOS[0]], 'Claude Code\'s full tool name');
+  const home = homedir();
+  assert.deepEqual(callTargets('post_job', { repo: '~/code/garden-planner' }, { ...ctx, repos: [`${home}/code/garden-planner`] }), [`${home}/code/garden-planner`], '~/ is home');
 });
 
 test('read_job, close_job and merge_quest aim at their quest\'s repo', () => {
@@ -90,14 +92,18 @@ test('a user\'s turn pours into Vega\'s home until it touches a project, then in
     tokens.turn(1_000_000); // the same turn's next hook: nothing new
     assert.equal(seen.at(-1).pour.at, 1_000_000);
 
-    // the turn's tokens: written to Vega's transcript while it ran, then it ends
-    appendFileSync(w.vega, line('msg_v1', 40_000) + line('msg_v2', 20_000));
+    // the turn's tokens: written to Vega's transcript while it ran (a count mid-turn holds them: no district grows or shrinks
+    // for them yet), then it ends
+    appendFileSync(w.vega, line('msg_v1', 40_000));
+    const mid = await tokens.refresh();
+    assert.equal(mid.byProject.find(p => p.name === 'Vega').tokens, 50_000, 'held, not counted to Vega\'s home');
+    appendFileSync(w.vega, line('msg_v2', 20_000));
     tokens.turn(null);
     assert.equal(seen.at(-1).pour, null, 'the turn over: the pour stops');
     w.clock.add(SETTLE_MS);
     const v1 = await tokens.refresh();
     const tok = name => v1.byProject.find(p => p.name === name)?.tokens;
-    assert.equal(tok('Vega'), 50_000, 'the turn\'s 60k left Vega\'s home');
+    assert.equal(tok('Vega'), 50_000, 'the turn\'s 60k never landed at Vega\'s home');
     assert.equal(tok('garden-planner'), 330_000, 'half to garden-planner');
     assert.equal(tok('recipe-box-api'), 30_000, 'half to recipe-box-api, which now has a district');
     assert.ok(Number.isInteger(v1.byProject.find(p => p.name === 'recipe-box-api').plot));
@@ -128,7 +134,7 @@ test('a turn that touches no project keeps its tokens at home; a background turn
   }
 });
 
-test('the move waits for the count after its Stop, and the next turn counts from what is left', async () => {
+test('the tokens land at the count after the Stop, or when the next turn begins, each turn its own', async () => {
   const w = world();
   const tokens = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, now: w.clock.now, intervalMs: 0 });
   try {
@@ -138,7 +144,8 @@ test('the move waits for the count after its Stop, and the next turn counts from
     appendFileSync(w.vega, line('msg_v1', 10_000));
     tokens.turn(null);
     let v = await tokens.refresh(); // at once: the transcript may not have its last line yet
-    assert.equal(v.byProject.find(p => p.name === 'Vega').tokens, 60_000, 'not moved before it settles');
+    assert.equal(v.byProject.find(p => p.name === 'Vega').tokens, 50_000, 'held until it lands');
+    assert.equal(v.byProject.find(p => p.name === 'recipe-box').tokens, 2_000);
     w.clock.add(500);
     tokens.turn(w.clock.now()); // the next send, before the move
     w.clock.add(SETTLE_MS);
@@ -150,6 +157,33 @@ test('the move waits for the count after its Stop, and the next turn counts from
     w.clock.add(SETTLE_MS);
     v = await tokens.refresh();
     assert.equal(v.byProject.find(p => p.name === 'garden-planner').tokens, 304_000, 'the second turn moves only its own');
+    assert.equal(v.byProject.find(p => p.name === 'Vega').tokens, 50_000);
+  } finally {
+    await tokens.close();
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
+
+test('a turn whose Stop never comes pours for POUR_MAX_MS at most; a hold left by a restart lands at the first count', async () => {
+  const w = world(), seen = [];
+  let tokens = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, now: w.clock.now, intervalMs: 0, onChange: v => seen.push(v) });
+  try {
+    await tokens.refresh();
+    const at = w.clock.now();
+    tokens.turn(at);
+    tokens.target([REPOS[1]]);
+    w.clock.add(POUR_MAX_MS + 1);
+    tokens.turn(at); // the next hook still names that turn (turns.js never saw its Stop)
+    assert.equal(seen.at(-1).pour, null, 'the pour stopped');
+    // a new turn, its tokens held, and the server stops before they land
+    tokens.turn(w.clock.now());
+    tokens.target([REPOS[0]]);
+    appendFileSync(w.vega, line('msg_v1', 9_000));
+    await tokens.refresh();
+    await tokens.close();
+    tokens = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, now: w.clock.now, intervalMs: 0 });
+    const v = await tokens.refresh();
+    assert.equal(v.byProject.find(p => p.name === 'garden-planner').tokens, 309_000, 'landed where it worked after the restart');
     assert.equal(v.byProject.find(p => p.name === 'Vega').tokens, 50_000);
   } finally {
     await tokens.close();

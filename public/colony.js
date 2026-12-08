@@ -337,7 +337,7 @@ export function createColony({ set, art, total, source = () => null }) {
     const from = source(), s = set.getBoundingClientRect();
     for (const [plot, el] of streams) {
       const d = shown.get(plot);
-      if (!d || !from) continue;
+      if (!d || !from) { el.style.visibility = 'hidden'; continue; } // no chat to leave from (yet): none shows, rather than from a corner
       const r = d.el.getBoundingClientRect(), [hx, hy] = HOT[d.stage];
       const x0 = from.x - s.left, y0 = from.y - s.top, x1 = r.left + hx / 80 * r.width - s.left, y1 = r.top + hy / 100 * r.height - s.top;
       el.style.cssText = `left:${x0.toFixed(1)}px;top:${y0.toFixed(1)}px;--dx:${(x1 - x0).toFixed(1)}px;--dy:${(y1 - y0).toFixed(1)}px`;
@@ -350,6 +350,8 @@ export function createColony({ set, art, total, source = () => null }) {
     syncPour();
     setTimeout(syncPour, 8100);
   }
+  // The send didn't go after all (an answer the server refused): its pour stops, unless a turn's is under way
+  function pourOff() { soon = null; syncPour(); }
 
   // a class that plays once: added again from the start, taken off when it has played (mock.css: rise 1.6 s, land 1.4 s). A
   // timer per class, so a pulse and a rise at once never end each other
@@ -449,13 +451,13 @@ export function createColony({ set, art, total, source = () => null }) {
     if (!at) return;
     for (const [i, d] of shown) if (at[i]) place(d, at[i]);
     ambient();
-    aim();
+    syncPour(); // a window widened to a desktop's mid-turn starts its stream; then each is aimed from where the chat is now
   }
   // the readout's exact number shows the same quiet way
   total?.addEventListener('pointerenter', () => { tip.textContent = total.dataset.exact; tip.hidden = false; const r = total.getBoundingClientRect(), s = set.getBoundingClientRect(); tip.style.left = `${r.left + r.width / 2 - s.left}px`; tip.style.top = `${r.bottom - s.top}px`; tip.classList.add('below'); });
   total?.addEventListener('pointerleave', () => { hide(); tip.classList.remove('below'); });
   const api = {
-    update, pourSoon, shuttle, layout,
+    update, pourSoon, pourOff, shuttle, layout,
     districts: () => [...shown.entries()].map(([plot, d]) => ({ plot, name: d.name, stage: STAGES[d.stage].name, pouring: d.el.classList.contains('pouring'), trickling: d.el.classList.contains('trickling') })),
     streams: () => [...streams.keys()],
   };

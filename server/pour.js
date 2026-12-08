@@ -2,13 +2,16 @@
 // message the user sends pours into the site of the project Vega's turn works on (owner 12/7: "if I send a message for
 // project A, then A's site starts building with tokens 'pour' into it").
 //
-// - post_job: the repo it names (a full path or a folder name among the added repos, as quests.js findRepo matches it,
-//   but without its side effect of adding a new path), or the only repo when it names none.
+// - post_job: the repo it names (a full path, ~/ allowed, links followed, or a folder name among the added repos, as
+//   quests.js findRepo matches it, but without its side effect of adding a new path), or the only repo when it names
+//   none. server/index.js asks after the call, so a repo the call itself added is among them.
 // - read_job, close_job, merge_quest: the repo of the quest it names.
 // - notify_user, post_note, show_email_draft: their project ("Life Admin"), matched to a repo or a district by name,
 //   ignoring case, spaces and punctuation ("life-admin"); "general" or a name nothing matches is no project.
 // - Anything else (tell_user, set_status, a money tool...) names none.
 // Returns the district keys (a repo's path; tokens.js maps Vega's own desk to its home): [] when none.
+import { existsSync, realpathSync } from 'fs';
+import { homedir } from 'os';
 import { basename, isAbsolute } from 'path';
 
 export const BY_REPO = new Set(['post_job']);
@@ -23,9 +26,10 @@ export function callTargets(name, args, { repos = [], card = () => null, named =
   const tool = String(name ?? '').replace(/^mcp__star-quest__/, '');
   const a = args && typeof args === 'object' ? args : {};
   if (BY_REPO.has(tool)) {
-    const ref = typeof a.repo === 'string' ? a.repo.trim().replace(/\/+$/, '') : '';
+    const ref = typeof a.repo === 'string' ? a.repo.trim().replace(/^~(?=\/|$)/, homedir()).replace(/\/+$/, '') : '';
     if (!ref) return repos.length === 1 ? [repos[0]] : [];
-    const hits = isAbsolute(ref) ? repos.filter(r => r === ref) : repos.filter(r => basename(r).toLowerCase() === ref.toLowerCase());
+    const real = (() => { try { return isAbsolute(ref) && existsSync(ref) ? realpathSync(ref) : ref; } catch { return ref; } })();
+    const hits = isAbsolute(ref) ? repos.filter(r => r === ref || r === real) : repos.filter(r => basename(r).toLowerCase() === ref.toLowerCase());
     return hits.length === 1 ? hits : [];
   }
   if (BY_QUEST.has(tool)) {
