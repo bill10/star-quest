@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.10.2] - 2026-12-08
+
+### Fixed
+
+- **Money: duplicate-charge, new-subscription, price-change and budget notes show a short merchant name.** A bank's ACH line shows as just the payee, without its ID fields or the account holder's name, and a budget's biggest merchants are added up by payee. Items already posted keep their old words.
+
 ## [0.10.1] - 2026-12-08
 
 ### Fixed
