@@ -47,7 +47,7 @@ export const DEFS = `<svg class="colony-defs" width="0" height="0" aria-hidden="
 </defs></svg>`;
 
 const OUT = '#23263d', WIN = '#ffbf63', WIN_HOT = '#ffe1a0', DARK_WIN = '#3e4260', CRANE = '#d69c38', CRANE_D = '#73531b';
-const ln = (w = .45) => `stroke="${OUT}" stroke-opacity=".75" stroke-width="${w}" stroke-linejoin="round"`;
+const ln = (w = .45) => `stroke="${OUT}" stroke-opacity=".55" stroke-width="${w}" stroke-linejoin="round"`;
 // worked ground under a district, wider than it, and its soft shadow
 const ground = (rx = 30) => `<ellipse cx="40" cy="89.5" rx="${rx}" ry="${rx * .3}" fill="url(#cq-ground)"/>`;
 const shadow = (w = 20) => `<ellipse cx="44" cy="90.2" rx="${w}" ry="${w * .2}" fill="#0b0d1d" opacity=".5" filter="url(#cq-soft)"/>`;
@@ -169,9 +169,12 @@ export function createColony({ set, art, total }) {
   const show = (el, text) => {
     tip.textContent = text;
     tip.hidden = false;
+    // over the drawing's own top (the sprite's box has headroom for a crane or a tower it may not have)
     const r = el.getBoundingClientRect(), s = set.getBoundingClientRect();
+    let top = 0;
+    try { top = el.querySelector('.sprite:not(.old)').getBBox().y / 100; } catch {}
     tip.style.left = `${r.left + r.width / 2 - s.left}px`;
-    tip.style.top = `${r.top - s.top}px`;
+    tip.style.top = `${r.top + top * r.height - s.top}px`;
   };
   const hide = () => { tip.hidden = true; };
 

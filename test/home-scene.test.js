@@ -154,7 +154,7 @@ test('desktop Home: a district per project on the plots, at its stage; a send sw
     // reduced motion: the districts stand, nothing moves on a send
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     assert.ok((await page.evaluate(DISTRICTS)).every(d => d.shown));
-    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .beacon")).animationName'), 'none');
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .district .jib")).animationName'), 'none');
     await page.evaluate('(i => { i.value = "And the balcony ones"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
     await new Promise(r => setTimeout(r, 500));
     assert.equal(await page.evaluate('document.querySelector(".colony .district.work, .colony .spark")'), null);

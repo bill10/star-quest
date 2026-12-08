@@ -2341,12 +2341,13 @@ body.space { background: #0b0908; }
   .colony .sprite { filter: blur(.3px) saturate(.92); }
   .colony .hit { position: absolute; left: 18%; right: 18%; top: 30%; bottom: 4%; pointer-events: auto; }
   .colony .district:has(.hit:hover) { filter: brightness(1.12); }
-  .colony-tip { position: absolute; z-index: 3; translate: -50% calc(-100% - .35rem); padding: .2rem .5rem; background: rgb(var(--veil) / .82); border: 1px solid var(--line-2); border-radius: 4px; color: var(--ink); font: 600 .8rem/1.3 var(--font); letter-spacing: .02em; white-space: nowrap; pointer-events: none; }
+  /* the info mark's pop (.tip-pop), small: a name, or the exact count */
+  .colony-tip { position: absolute; z-index: 3; translate: -50% calc(-100% - .35rem); padding: .3rem .55rem; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 4px; color: var(--ink); font: 400 .85rem/1.3 var(--font); white-space: nowrap; pointer-events: none; box-shadow: 0 6px 18px rgb(0 0 0 / .35); }
   .colony-tip.below { translate: -100% .4rem; }
   [data-scene] [data-view="home"] .colony-tip:not([hidden]) { display: block; }
   /* the total: a crystal and 2.4M, quiet, level with the menu at the room's right */
   [data-scene] [data-view="home"] .colony-total:not([hidden]) { display: flex; position: absolute; z-index: 2; top: 1.05rem; right: 1.25rem; align-items: center; gap: .4rem; padding: .3rem .2rem; color: var(--ink-2); font: 400 .85rem var(--mono); letter-spacing: .03em; opacity: .8; cursor: default; }
-  .colony-total svg { width: .62rem; height: .85rem; color: #8fe3ee; }
+  .colony-total svg { width: .62rem; height: .85rem; }
   .colony-total:hover { opacity: 1; color: var(--ink); }
 }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
@@ -2355,7 +2356,6 @@ body.space { background: #0b0908; }
   .colony .district.work .load { animation: load-sway 1.9s ease-in-out both; transform-box: fill-box; transform-origin: 50% 0; }
   .colony .district.work::after { content: ""; position: absolute; animation: work-end 1.9s both; } /* the class comes off at its end */
   .colony .spark { position: absolute; width: 2.5px; height: 2.5px; margin: -1.25px; border-radius: 50%; background: #ffd892; box-shadow: 0 0 3px 1px rgb(255 190 100 / .7); opacity: 0; animation: spark .75s cubic-bezier(.2, .6, .4, 1) both; }
-  .colony .beacon { animation: beacon 2.6s ease-in-out infinite; }
   /* a new stage: it rises from the ground behind a band of scaffold, the old one fading under it */
   .colony .district.rise .sprite:not(.old) { animation: rise-up 1.6s cubic-bezier(.4, 0, .2, 1) both; }
   .colony .district.rise .old { animation: rise-old 1.6s both; }
@@ -2364,7 +2364,6 @@ body.space { background: #0b0908; }
   @keyframes jib-swing { 0% { scale: 1 1; } 40% { scale: -.55 1; } 70% { scale: -.4 1; } 100% { scale: 1 1; } }
   @keyframes load-sway { 0%, 100% { rotate: 0deg; } 30% { rotate: 9deg; } 55% { rotate: -7deg; } 80% { rotate: 3deg; } }
   @keyframes spark { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--dx) * var(--s, 4rem)), calc(var(--dy) * var(--s, 4rem) + var(--s, 4rem) * .28)); } }
-  @keyframes beacon { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
   /* the band rides the reveal's edge: the sprite shows from 90% (its ground) up, and the band's foot is at 100% minus that */
   @keyframes rise-up { 0% { clip-path: inset(90% -30% -10% -30%); } 100% { clip-path: inset(-5% -30% -10% -30%); } }
   @keyframes rise-old { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
