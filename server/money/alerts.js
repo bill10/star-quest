@@ -88,7 +88,11 @@ export function routeOf(a) {
 // --- the words -------------------------------------------------------------------------------------
 
 // Bank text, as data: one line, with nothing public/md.js would read as formatting or a link (* ` [ ] and http://)
-const bank = (s, dflt = '') => (String(s ?? '').replace(/https?:\/\//gi, '').replace(/[*`[\]\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || dflt);
+const plain = s => String(s ?? '').replace(/https?:\/\//gi, '').replace(/[*`[\]\\]/g, '').replace(/\s+/g, ' ').trim();
+const bank = (s, dflt = '') => (plain(s).slice(0, 80) || dflt);
+// A bank's ACH line carries its bookkeeping after the payee ("ACME DES:PAYMENT ID:… INDN:<the account holder> CO ID:…"):
+// everything from the first of those fields on is dropped, so the name is short and holds no one's
+const payee = (s, dflt) => bank(String(s ?? '').replace(/(^|\s)(DES|ID|INDN|CO ID):[\s\S]*/, ''), dflt);
 export function money(x) {
   const v = Number(x);
   if (x == null || x === '' || !Number.isFinite(v)) return bank(x, 'an amount');
@@ -121,7 +125,12 @@ const BANK_PROBLEMS = { // notify.BANK_PROBLEMS, Finnamon's name swapped for Sta
 };
 const BACKPACK = "the Backpack's Financial accounts key";
 const CLOSES = 'This closes by itself once it counts again.';
-const reasonOf = a => (a.reason && a.reason !== 'triage_unavailable' ? ` ${bank(a.reason).replace(/[.\s]*$/, '.')}`.replace(/^ \.$/, '') : '');
+// Vega's triage reason: its own words, not bank text, so whole (up to triage's cap), as one more sentence
+function reasonOf(a) {
+  const t = a.reason && a.reason !== 'triage_unavailable' ? triage.clipReason(plain(a.reason)) : '';
+  if (/^[.\s]*$/.test(t)) return '';
+  return ` ${/[.!?…]["'”’)]*$/.test(t) ? t : `${t}.`}`;
+}
 
 // "Parcelhub ($268.00), Linen & Co. ($171.00) and Paperleaf Books ($112.00)": a budget's biggest merchants, as bank text
 function topLine(top) {
@@ -141,8 +150,14 @@ export function budgetTop(db, a) {
   } catch { return []; }
 }
 
+// An unusual charge's merchant as the transactions view names it now (an alias set since the count included), else null
+export function merchantNow(db, a) {
+  if (!a.transaction_id || !String(a.kind).startsWith('anomaly:')) return null;
+  return db.prepare('SELECT display FROM tx_now WHERE transaction_id = ?').get(a.transaction_id)?.display ?? null;
+}
+
 // { title, text, choices?, recommended? } for one alert (the family's best), in Vega's voice. notify.render's facts.
-export function render(a, { top = [] } = {}) {
+export function render(a, { top = [], merchant = null } = {}) {
   const p = payload(a), k = a.kind, route = routeOf(a);
   if (k === 'sync_health') {
     const name = bank(p.institution || p.item_id, 'A bank'), since = p.last_synced_at ? when(p.last_synced_at) : null;
@@ -211,11 +226,11 @@ export function render(a, { top = [] } = {}) {
   if (k === 'run_error') return { title: 'A count crashed', text: "The last money count crashed before it finished. The server's log says why. I'll try again on the next count." };
   if (k === 'triage_error') return { title: "Unusual charges I couldn't judge", text: `${Number(p.groups_given_up) || 'Some'} unusual charge${Number(p.groups_given_up) === 1 ? '' : 's'} waited through three counts without my verdict, so I set ${Number(p.groups_given_up) === 1 ? 'it' : 'them'} aside unjudged. Ask me to look at the unusual charges, and I'll go through them.` };
   if (k === 'anomaly:recurring_changed') {
-    return { title: 'A bill skipped', text: `${bank(p.merchant, 'A bill')} usually charges ${money(p.avg_amount)} ${bank(String(p.frequency ?? '').toLowerCase().replace(/_/g, ' '))} on ${account(p)}, last on ${day(p.last_date)}. It was due on ${day(p.predicted_next_date)} and hasn't come.${reasonOf(a)}` };
+    return { title: 'A bill skipped', text: `${payee(p.merchant, 'A bill')} usually charges ${money(p.avg_amount)} ${bank(String(p.frequency ?? '').toLowerCase().replace(/_/g, ' '))} on ${account(p)}, last on ${day(p.last_date)}. It was due on ${day(p.predicted_next_date)} and hasn't come.${reasonOf(a)}` };
   }
   if (k.startsWith('anomaly:')) {
     const amount = Number(p.amount ?? p.last_amount ?? p.avg_amount), out = !(amount < 0), xfer = k === 'anomaly:unmatched_transfer';
-    let head = `${money(Math.abs(amount))} ${out ? (xfer ? 'to' : 'at') : 'from'} ${bank(p.merchant || p.name, 'a charge with no name')}${p.account ? ` on ${account(p)}` : ''}${p.date ? `, ${day(p.date)}` : ''}`;
+    let head = `${money(Math.abs(amount))} ${out ? (xfer ? 'to' : 'at') : 'from'} ${payee(merchant || p.merchant || p.name, 'a charge with no name')}${p.account ? ` on ${account(p)}` : ''}${p.date ? `, ${day(p.date)}` : ''}`;
     if (k === 'anomaly:first_merchant' && p.merchant) head += ', the first time there';
     if (route === 'question') {
       return { title: xfer ? 'A transfer' : 'A big charge', choices: CHARGE_CHOICES,
@@ -237,7 +252,7 @@ export function post(db, bulletin) {
     let id, route;
     if (fam.told) ({ bulletin_id: id, route } = fam.told);
     else {
-      const a = best(fam.alerts), w = render(a, a.kind === 'budget_pace' ? { top: budgetTop(db, a) } : {});
+      const a = best(fam.alerts), w = render(a, a.kind === 'budget_pace' ? { top: budgetTop(db, a) } : { merchant: merchantNow(db, a) });
       route = routeOf(a);
       const r = route === 'question'
         ? bulletin.notify(w.text, { choices: w.choices, recommended: w.recommended, project: PROJECT, title: w.title, urgency: a.tier === 'anomaly' ? 'blocking' : 'normal' })
