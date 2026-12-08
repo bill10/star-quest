@@ -2,7 +2,7 @@
   "name": "Space",
   "description": "A ship's bridge, nearly all window onto the stars",
   "background": { "file": "ship.svg", "veil": "#070812", "menuVeil": 0.38 },
-  "scene": { "file": "planet.webp", "pad": [50.1, 48.4] },
+  "scene": { "file": "planet.webp", "pad": [50.1, 48.4], "plots": [[60.6, 44.5], [31.6, 47.5], [87.4, 49], [40.5, 63], [69.5, 59], [20.5, 60.5], [37.5, 31], [66.5, 30.5]] },
   "accent": "#c4ccd6",
   "character": {
     "alt": "Vega, the ship’s AI, as a hologram: a domed cylindrical head drawn in grid lines of light, hovering with no neck, with a big visor and a glowing strip across it for eyes, and a waveform for a mouth",

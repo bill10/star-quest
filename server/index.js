@@ -12,6 +12,7 @@ import { createBulletin, bulletinTimes } from './bulletin.js';
 import { createToolStreams, handleMcpMessage, TOOLS } from './mcp.js';
 import { HOOK_EVENTS, HOOK_SPOOL, saveToolNames, startBillion } from './billion.js';
 import { createTurns } from './turns.js';
+import { createTokens } from './tokens.js';
 import { VEGA_HOOKS, readSpool } from './vega-hook.js';
 import { createQuests, isVegaRoutine } from './quests.js';
 import { PAGE_LINES, PAGE_MAX } from './screen.js';
@@ -114,7 +115,7 @@ const same = (a, b) => { a = Buffer.from(String(a)); b = Buffer.from(b); return 
 // clock: () => ms, the Bulletin's and the quests' clock, for the tests.
 // dialogNoticeMs: how long Vega sits on a Claude Code dialog before the blocking notice (DIALOG_NOTICE_MS).
 // heartbeatMs: how often the sockets are pinged (HEARTBEAT_MS), shorter in the tests.
-export async function startServer({ configDir, port = 7077, host = '127.0.0.1', billion: billionOpts = {}, quests: questOpts = {}, keys: keyOpts = {}, skills: skillOpts = {}, voice: voiceOpts = {}, tts: ttsOpts = {}, update: updateOpts = {}, money: moneyOpts = {}, token: givenToken = null, updatedFrom = null, service = null, clock = Date.now, dialogNoticeMs = DIALOG_NOTICE_MS, heartbeatMs = HEARTBEAT_MS }) {
+export async function startServer({ configDir, port = 7077, host = '127.0.0.1', billion: billionOpts = {}, quests: questOpts = {}, keys: keyOpts = {}, skills: skillOpts = {}, voice: voiceOpts = {}, tts: ttsOpts = {}, update: updateOpts = {}, money: moneyOpts = {}, colony: colonyOpts = {}, token: givenToken = null, updatedFrom = null, service = null, clock = Date.now, dialogNoticeMs = DIALOG_NOTICE_MS, heartbeatMs = HEARTBEAT_MS }) {
   // Off this machine the socket's only gate is headers anyone can set: it drives Vega,
   // which runs without permission prompts, and carries the whole thread
   if (!LOOPBACK.has(host.includes(':') && !host.startsWith('[') ? `[${host}]` : host)) {
@@ -181,6 +182,8 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     const runs = quests.cards().filter(c => isVegaRoutine(c) && c.state !== 'done' && c.nextRunAt).map(c => c.nextRunAt).sort();
     return runs.length && Date.parse(runs[0]) > clock() ? runs[0] : null;
   };
+  // The colony's resource on Home (server/tokens.js): the tokens Claude Code spent per project, from its transcripts' usage numbers
+  const colony = createTokens({ configDir, claudeDir: colonyOpts.claudeDir ?? skillOpts.claudeDir, cards: () => quests.cards(), now: clock, onChange: broadcast, ...colonyOpts });
   bulletin = createBulletin({ configDir, chat, billion: () => billion, broadcast, times: bulletinTimes(readConfig(configDir).bulletinTimes), now: clock, routine });
   // Vega's heartbeat: an operating cycle every 30 minutes, every 3 while its quests move
   const wake = createWake({ configDir, billion: () => billion, busy: since => quests.busy(since), now: clock,
@@ -266,6 +269,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     // Its own turn starting or ending answers what it waited on. Never PreToolUse (it comes before the permission check
     // that may ask) nor PostToolUse (with tools run side by side, another tool's end is no answer to this one's ask)
     if ((p.hook_event_name === 'Stop' || p.hook_event_name === 'UserPromptSubmit') && !p.agent_id) billion.settle();
+    if (p.hook_event_name === 'Stop' && !p.agent_id) colony.nudge(); // its turn's tokens, on Home's districts
     if (HOOK_EVENTS[p.hook_event_name] && !p.agent_id) billion.hook(HOOK_EVENTS[p.hook_event_name]);
     return res.status(204).end();
   });
@@ -278,7 +282,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     if (!id) return res.status(401).end();
     const p = req.body && typeof req.body === 'object' ? req.body : {};
     if (p.hook_event_name === 'Notification') { quests.notify(id, p); return res.status(204).end(); }
-    if (p.hook_event_name === 'Stop') { if (!p.agent_id) quests.settle(id); return res.status(204).end(); }
+    if (p.hook_event_name === 'Stop') { if (!p.agent_id) { quests.settle(id); colony.nudge(); } return res.status(204).end(); }
     if (p.hook_event_name !== 'PermissionRequest') return res.status(404).end();
     // The hook gave up (its timeout, or Claude Code moved on and killed it): the ask goes from the card
     const gaveUp = new AbortController();
@@ -1005,6 +1009,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     send(quests.view());
     send(backpack.view());
     send(themeState()); // a page loaded before a change elsewhere catches up
+    send(colony.view());
     send(accentState());
     // Every page's menu: the gear's dot when origin/main has commits this server doesn't run (no fetch: the last one's)
     updater.info({ cached: true }).then(send, () => {});
@@ -1138,8 +1143,10 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     get billion() { return billion; },
     moneyTimer,
     moneyAlerts,
+    colony,
     close() {
       moneyTimer.stop();
+      const counting = colony.close(); // a scan under way stops at its next folder and writes nothing
       toolStreams.close();
       clearInterval(tick);
       clearTimeout(noticeTimer);
@@ -1151,7 +1158,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
       quests.stop();
       wss.clients.forEach(c => c.terminate());
       wss.close();
-      return new Promise(r => server.close(r));
+      return Promise.all([counting, new Promise(r => server.close(r))]);
     },
   };
 }

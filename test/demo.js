@@ -13,13 +13,14 @@
 // Backpack holds the mock's files (two drawn images, notes and a table to preview), and its keys come from a scripted
 // claude, gh and git (demoKeys): made-up names, nothing of this machine's.
 import { execFileSync } from 'child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
 import { crc32, deflateSync } from 'zlib';
 import { startServer } from '../server/index.js';
 import { nextCronIso } from '../server/cron.js';
+import { projectKey } from '../server/tokens.js';
 
 const FAKE = fileURLToPath(new URL('./fake-billion.js', import.meta.url));
 // restarted: started again after it exited, so --continue, as claudeCommand resumes its conversation
@@ -127,6 +128,22 @@ export function seedQuests(dir) {
   writeFileSync(join(dir, 'quests.json'), JSON.stringify({ repos: Object.values(repos), cards }));
   return repos;
 }
+// The colony's tokens (server/tokens.js): made-up transcripts, usage numbers only, in a scratch Claude dir, so Home's
+// districts stand at different stages: Vega crowned, finnamon a tower (its worker the one at work), agent-007 a low
+// building, life-admin a scaffold, star-quest a survey. dir: the seeded config dir (seedQuests' cards name the quests)
+export const COLONY = [['billion', null, 26.4e6], ['qdemo005', 'finnamon', 4.1e6, true], ['qdemo013', 'finnamon', 2.3e6, true], ['qdemo004', 'agent-007', 1.8e6], ['qdemo010', 'life-admin', 240e3], ['qdemo014', 'star-quest', 42e3]];
+export function seedColony(dir, claudeDir) {
+  const old = (Date.now() - 2 * 3600e3) / 1000;
+  COLONY.forEach(([quest, , tokens, active], i) => {
+    const cwd = quest === 'billion' ? join(realpathSync(dir), 'billion') : join(realpathSync(dir), 'worktrees', `${quest}-a1b2c3`);
+    const folder = join(claudeDir, 'projects', projectKey(cwd));
+    mkdirSync(folder, { recursive: true });
+    const lines = Array.from({ length: 4 }, (_, j) => JSON.stringify({ type: 'assistant', message: { id: `msg_demo${i}_${j}`, role: 'assistant', content: [], usage: { input_tokens: 20, output_tokens: Math.round(tokens * .05 - 20), cache_creation_input_tokens: Math.round(tokens * .2), cache_read_input_tokens: Math.round(tokens * 3) } } }));
+    const file = join(folder, 'demo.jsonl');
+    writeFileSync(file, `${lines.join('\n')}\n`);
+    if (quest !== 'billion' && !active) utimesSync(file, old, old); // only finnamon's worker is at work now
+  });
+}
 // Posted for scripted workers, so they're live In progress, each at its step
 export const WORKING = [
   ['finnamon', 'Fix the login bug', 'People with an expired session get a blank page instead of the sign-in form.', 'Reading the login code|Looking for where the session is checked|Writing a failing test|Fixing the expired session check', 'claude-opus-5-5'],
@@ -204,6 +221,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // Skills: a scratch HOME of a few packages and stubbed installers, so Install and Uninstall on the demo never touch this machine's
   const { fakeSkillsHome, fakeInstaller } = await import('./fake-skills.js');
   const skillHome = await fakeSkillsHome();
+  seedColony(dir, skillHome.claude);
   const app = await startServer({ configDir: dir, port: Number(process.argv[2]) || 7078, billion: { command: fakeBillion }, quests: { worker: { command: fakeWorker }, gh: demoGh }, keys: { run: demoKeys },
     skills: { home: skillHome.home, claudeDir: skillHome.claude, run: fakeInstaller() } });
   seedBulletin(app);
