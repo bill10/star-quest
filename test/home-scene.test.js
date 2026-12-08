@@ -154,11 +154,15 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await page.until('document.querySelector(".say .msg:not(:empty)") && document.querySelectorAll(".colony .district").length === 5 && document.querySelector(".colony .district").style.left');
     const plate = await page.evaluate('document.querySelector(".plate").getBoundingClientRect().top');
     const ds = await page.evaluate(DISTRICTS);
-    // most tokens first: Vega's home crowned, finnamon a tower, agent-007 low, life-admin a scaffold, star-quest a survey
-    assert.deepEqual(ds.map(d => d.stage), ['crowned', 'tower', 'low', 'scaffold', 'survey']);
+    // most tokens first: Vega's home crowned, finnamon a tower, agent-007 low, life-admin a scaffold, star-quest a survey, on the
+    // plots in that order; drawn back to front, so a nearer building overlaps (and takes the hover from) one further off
+    const plotOrder = await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.stage)');
+    assert.deepEqual(plotOrder, ['crowned', 'tower', 'low', 'scaffold', 'survey']);
+    assert.deepEqual(ds.map(d => d.stage), ['tower', 'scaffold', 'crowned', 'low', 'survey'], 'in the page back to front');
+    assert.ok(ds.every((d, k) => !k || d.y >= ds[k - 1].y - 1), 'each further down the art than the one before');
     // each one a building painted in the art, at its stage: its frame of the building's sheet (owner 12/8)
     assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".colony .district")].map(d => [d.classList.contains("painted"), (s => s && s.dataset.stage + " " + /sites\\/[a-z]+\\.webp/.test(s.style.backgroundImage))(d.querySelector(".sprite.raster"))])'),
-      [[true, 'crowned true'], [true, 'tower true'], [true, 'low true'], [true, 'scaffold true'], [true, 'survey true']]);
+      [[true, 'tower true'], [true, 'scaffold true'], [true, 'crowned true'], [true, 'low true'], [true, 'survey true']]);
     assert.equal(await page.evaluate('document.querySelectorAll(".colony svg.sprite").length'), 0, 'no drawn sprite left');
     for (const d of ds) {
       assert.ok(d.shown && d.hidden, 'shown, decoration only');
@@ -167,9 +171,9 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     }
     // quiet: no names until a hover; the total small in the corner, its exact count on hover
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony-tip")).display'), 'none');
-    await page.evaluate('document.querySelector(".colony .district .hit").dispatchEvent(new PointerEvent("pointerenter")), 1');
+    await page.evaluate('document.querySelector(".colony .district[data-stage=crowned] .hit").dispatchEvent(new PointerEvent("pointerenter")), 1');
     assert.equal(await page.evaluate('(t => getComputedStyle(t).display !== "none" && t.textContent)(document.querySelector(".colony-tip"))'), 'Vega');
-    await page.evaluate('document.querySelector(".colony .district .hit").dispatchEvent(new PointerEvent("pointerleave")), 1');
+    await page.evaluate('document.querySelector(".colony .district[data-stage=crowned] .hit").dispatchEvent(new PointerEvent("pointerleave")), 1');
     assert.equal(await page.evaluate('document.querySelector(".colony-total .n").textContent'), '35M');
     assert.equal(await page.evaluate('document.querySelector(".colony-total").dataset.exact'), '34,882,000 tokens spent');
     assert.equal(await page.evaluate('document.querySelector(".colony-total").getAttribute("aria-hidden")'), 'true');

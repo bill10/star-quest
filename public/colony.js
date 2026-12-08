@@ -237,8 +237,11 @@ export const CREW = [
   { weld: [45, 93.5, -1], carry: [[72, 94], [58, 96]], walk: [[14, 94.5], [40, 95.5]] }, // tower: at the lower module
   { weld: [25.5, 91.5, 1], carry: [[77, 94], [64, 96]], walk: [[30, 95.5], [54, 96]] }, // crowned: by the rig crane
 ];
-export function crewHtml(stage) {
-  const c = CREW[stage], u = n => (n / 80).toFixed(4); // a box unit in --s (the box is 80 units wide)
+// site: a painted building's (scene.sites), whose work is its own: the welder crouches on the ground below it, never up in the
+// air where a drawn scaffold's work was
+export function crewHtml(stage, site = null) {
+  const c = { ...CREW[stage] }, u = n => (n / 80).toFixed(4); // a box unit in --s (the box is 80 units wide)
+  if (site) { const x = site.stages[stage].hot[0] * .8; c.weld = [x, 91, x > 40 ? -1 : 1]; }
   // a pacer starts at the left end of its walk, facing right (mock.css crew-turn turns it round half way)
   const man = (role, a, b = a, face = 1) => { const [[x, y], [x1, y1]] = b[0] < a[0] ? [b, a] : [a, b]; return `<i class="${role}${y < 85 ? ' aloft' : ''}" style="left:${(x / .8).toFixed(2)}%;top:${y}%;--dx:${u(x1 - x)};--dy:${u(y1 - y)}"><b class="crew-face${face < 0 ? ' left' : ''}"><b class="crew-reel"></b></b></i>`; };
   return man('welder', c.weld, undefined, c.weld[2]) + man('carrier', ...c.carry) + man('walker', ...c.walk);
@@ -288,6 +291,16 @@ export function createColony({ set, art, total, source = () => null }) {
   };
   const hide = () => { tip.hidden = true; };
 
+  // Back to front: a building further up the art is further off, so it is drawn under (and gives the hover to) one nearer that
+  // overlaps it. The districts sit in the layer in that order, before the rovers, and are only moved when out of order (moving
+  // one restarts its animations)
+  function depthOrder(at) {
+    const want = [...shown.entries()].sort(([a], [b]) => at[a][1] - at[b][1]).map(([, d]) => d.el);
+    const now = [...layer.children].filter(el => el.classList.contains('district'));
+    if (want.every((el, k) => now[k] === el)) return;
+    const ref = layer.querySelector('.rover');
+    for (const el of want) layer.insertBefore(el, ref);
+  }
   function place(d, at) {
     const img = art(), p = img && artPoint(img, set, at);
     if (!p) { img?.addEventListener('load', layout, { once: true }); return; } // placed once the scene has loaded
@@ -306,7 +319,7 @@ export function createColony({ set, art, total, source = () => null }) {
     d.el.querySelector('.sprites').innerHTML = site
       ? `${was ? rasterSprite(site, from, true) : ''}${rasterSprite(site, stage)}${rigSvg(stage, true)}`
       : `${was ? spriteSvg(from).replace('class="sprite"', 'class="sprite old"') : ''}${spriteSvg(stage)}${rigSvg(stage)}`;
-    d.el.querySelector('.crew').innerHTML = scene()?.sprites?.worker ? crewHtml(stage) : ''; // painted workers, if the theme has them
+    d.el.querySelector('.crew').innerHTML = scene()?.sprites?.worker ? crewHtml(stage, site) : ''; // painted workers, if the theme has them
     const [hx, hy] = hotOf(site, stage);
     if (site) d.el.style.setProperty('--top', `${site.stages[stage].top}%`); // its hover target starts at the building's top
     d.el.style.setProperty('--hx', `${hx / .8}%`);
@@ -374,9 +387,10 @@ export function createColony({ set, art, total, source = () => null }) {
         else { draw(d, stage, rise ? from : null); if (rise) replay(d.el, 'rise'); }
         d.stage = stage;
       } else if (d.sheet !== (siteOf(i)?.sheet ?? null)) draw(d, stage); // a theme changed live: drawn in its own buildings
-      if (!!d.el.querySelector('.crew').childElementCount !== !!sprites?.worker) d.el.querySelector('.crew').innerHTML = sprites?.worker ? crewHtml(d.drawn) : '';
+      if (!!d.el.querySelector('.crew').childElementCount !== !!sprites?.worker) d.el.querySelector('.crew').innerHTML = sprites?.worker ? crewHtml(d.drawn, siteOf(i)) : '';
       place(d, at[i]);
     }
+    if (at) depthOrder(at);
     seen = !!at; // only districts drawn on plots count as had: a theme switched to plots stands its districts, never raises them
     serverPour = Array.isArray(colony.pour?.plots) ? colony.pour.plots : null;
     const at0 = serverPour ? colony.pour.at : null;

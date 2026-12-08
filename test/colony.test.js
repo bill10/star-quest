@@ -33,6 +33,10 @@ test('a painted site: each stage its own frame of the building\'s sheet, its lit
   assert.deepEqual(frames.map(f => f.includes('class="beacon"')), [false, false, false, true, true]);
   assert.match(rasterSprite(site, 2, true), /^<i class="sprite raster old" data-stage="low"/, 'the stage it rises from, to crossfade');
   assert.ok(STAGES.every((_, i) => rigSvg(i, true).includes('class="jib"')), 'its painted crane can\'t swing: the work crane comes at every stage');
+  // its crew: the welder on the ground below its own work, never up where a drawn scaffold's was
+  const welder = i => crewHtml(i, site).match(/class="welder[^"]*" style="left:([\d.]+)%;top:([\d.]+)%/);
+  assert.ok(STAGES.every((_, i) => !welder(i)[0].includes('aloft') && welder(i)[2] === '91' && welder(i)[1] === '50.00'));
+  assert.match(crewHtml(1), /class="welder aloft"/, 'a drawn scaffold\'s welder still works up on it');
 });
 
 test('the readout: short in the corner, exact on hover', () => {
