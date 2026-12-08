@@ -213,7 +213,7 @@ export function createColony({ set, art, total }) {
     }
     const want = new Map();
     for (const p of at ? colony.byProject ?? [] : []) if (Number.isInteger(p.plot) && p.plot < at.length && stageOf(p.tokens) >= 0) want.set(p.plot, p);
-    for (const [i, d] of shown) if (!want.has(i)) { d.el.remove(); shown.delete(i); }
+    for (const [i, d] of shown) if (!want.has(i)) { d.el.remove(); shown.delete(i); hide(); } // its tip goes with it (no pointerleave comes)
     for (const [i, p] of want) {
       const d = shown.get(i) ?? make(i, p), stage = stageOf(p.tokens);
       d.name = p.name; d.tokens = p.tokens;
@@ -226,22 +226,26 @@ export function createColony({ set, art, total }) {
       }
       place(d, at[i]);
     }
-    seen = true;
+    seen = !!at; // only districts drawn on plots count as had: a theme switched to plots stands its districts, never raises them
   }
 
-  // a class that plays once: added again from the start, taken off when its animation ends
+  // a class that plays once: added again from the start, taken off when it has played (mock.css: work 1.9 s, rise 1.6 s). A
+  // timer per class, so a swing and a rise at once never end each other
+  const SPAN = { work: 1900, rise: 1600 }, timers = new WeakMap();
   function replay(el, cls) {
     el.classList.remove(cls);
     void el.offsetWidth;
     el.classList.add(cls);
-    const done = e => { if (e.target === el || e.animationName === `${cls}-end`) { el.classList.remove(cls); el.removeEventListener('animationend', done); if (cls === 'rise') el.querySelector('.old')?.remove(); } };
-    el.addEventListener('animationend', done);
+    const t = timers.get(el) ?? {};
+    clearTimeout(t[cls]);
+    t[cls] = setTimeout(() => { el.classList.remove(cls); if (cls === 'rise') el.querySelector('.old')?.remove(); }, SPAN[cls] + 50);
+    timers.set(el, t);
   }
 
   // A send: the crane on the district being worked on swings, and a few sparks fly from the work
   function work() {
     if (!wide() || reduced() || !last) return;
-    const name = last.active, d = [...shown.values()].find(x => x.name === name);
+    const d = Number.isInteger(last.activePlot) ? shown.get(last.activePlot) : [...shown.values()].find(x => x.name === last.active);
     if (!d) return;
     d.el.querySelectorAll('.spark').forEach(s => s.remove());
     const [hx, hy] = HOT[d.stage];

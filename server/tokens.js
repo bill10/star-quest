@@ -2,10 +2,11 @@
 // <claude dir>/projects/<the session's cwd with every character but a letter or digit turned into "-">/*.jsonl (and the
 // subagents' files in the folders beside them). Home's Space theme builds a district per project from it (public/colony.js).
 //
-// - Vega's own sessions (cwd: <config dir>/billion, or a folder in it) are the "Vega" district.
+// - Vega's own sessions (cwd: <config dir>/billion) are the "Vega" district.
 // - A worker's sessions (cwd: its worktree, <config dir>/worktrees/<quest id>-<suffix>) count toward its quest's repo
-//   (quests.js's card). A finished quest's worktree may be gone, but its transcripts and its card stay, so the folder's
-//   name alone is enough. A folder of a quest no card knows is left unread until one does.
+//   (quests.js's card). A finished quest's worktree may be gone, but its transcripts stay, and colony.json remembers each
+//   quest's repo while its card is there (quests.json keeps only the last finished ones), so the folder's name alone is
+//   enough. A folder of a quest no card ever showed is left unread until one does.
 // - What a line counts: an assistant line's message.usage, input_tokens + output_tokens + cache_creation_input_tokens.
 //   cache_read_input_tokens is left out on purpose: it is the same context read again on every turn, and counting it
 //   would make a long session's tokens grow with the square of its length, not with the work done.
@@ -21,7 +22,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'fs';
 import { open } from 'fs/promises';
 import { homedir } from 'os';
-import { basename, dirname, join, relative } from 'path';
+import { basename, dirname, join, relative, resolve } from 'path';
 
 export const VEGA = '@vega'; // the key of Vega's own district; a repo's key is its path
 export const MAX_PLOTS = 8; // plots a theme can name; a project past the eighth waits for a free one
@@ -118,9 +119,10 @@ export function assignPlots(totals, plots, max = MAX_PLOTS) {
 }
 
 // cards(): every quest card ({ id, repo }). onChange(view): the colony changed (a broadcast)
-export function createTokens({ configDir, claudeDir = join(homedir(), '.claude'), cards = () => [], now = Date.now, intervalMs = INTERVAL_MS, onChange = () => {} }) {
+export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_DIR ? resolve(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), '.claude'), cards = () => [], now = Date.now, intervalMs = INTERVAL_MS, onChange = () => {} }) {
   const file = join(configDir, 'colony.json');
-  let data = { files: {}, totals: {}, plots: {}, grew: {} };
+  // quests: each quest id's repo, remembered while its card is there, so a quest pruned from quests.json still counts
+  let data = { files: {}, totals: {}, plots: {}, grew: {}, quests: {} };
   try { const d = JSON.parse(readFileSync(file, 'utf8')); if (d && typeof d === 'object') for (const k of Object.keys(data)) if (d[k] && typeof d[k] === 'object') data[k] = d[k]; } catch {}
   const projects = join(claudeDir, 'projects');
   const vegaDir = join(configDir, 'billion');
@@ -128,7 +130,7 @@ export function createTokens({ configDir, claudeDir = join(homedir(), '.claude')
 
   // A project folder's district key, or null: Vega's, a known quest's repo, or none of ours
   function keyOf(folder, byId, vegaKeys, treeKeys) {
-    if (vegaKeys.some(k => folder === k || folder.startsWith(`${k}-`))) return VEGA;
+    if (vegaKeys.includes(folder)) return VEGA; // the desk itself: a prefix would take in a billion.bak beside it
     for (const t of treeKeys) {
       if (!folder.startsWith(t)) continue;
       const repo = byId.get(folder.slice(t.length).match(QUEST_ID)?.[1]);
@@ -142,16 +144,20 @@ export function createTokens({ configDir, claudeDir = join(homedir(), '.claude')
     const byProject = Object.entries(data.totals).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([key, tokens]) => ({ name: nameOf(key), tokens, plot: data.plots[key] ?? null }));
     const t = now(), recent = Object.entries(data.grew).filter(([k, at]) => k !== VEGA && data.totals[k] > 0 && t - at < ACTIVE_MS).sort((a, b) => b[1] - a[1])[0];
-    return { type: 'colony-state', total: byProject.reduce((s, p) => s + p.tokens, 0), byProject, active: recent ? nameOf(recent[0]) : data.totals[VEGA] > 0 ? 'Vega' : null };
+    const activeKey = recent ? recent[0] : data.totals[VEGA] > 0 ? VEGA : null;
+    // active: its name; activePlot: which district it is (two repos may share a folder name)
+    return { type: 'colony-state', total: byProject.reduce((s, p) => s + p.tokens, 0), byProject, active: activeKey && nameOf(activeKey), activePlot: activeKey ? data.plots[activeKey] ?? null : null };
   }
 
   async function scan() {
     let folders = [];
     try { folders = readdirSync(projects, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); } catch { return false; }
-    const byId = new Map(cards().map(c => [c.id, c.repo]));
+    for (const c of cards()) if (c?.id && typeof c.repo === 'string') data.quests[c.id] = c.repo;
+    const byId = new Map(Object.entries(data.quests));
     const vegaKeys = keysOf(vegaDir), treeKeys = keysOf(join(configDir, 'worktrees')).map(k => `${k}-`);
     let changed = false;
     for (const folder of folders) {
+      if (closed) return false;
       const key = keyOf(folder, byId, vegaKeys, treeKeys);
       if (!key) continue;
       for (const f of transcripts(join(projects, folder))) {
@@ -164,7 +170,7 @@ export function createTokens({ configDir, claudeDir = join(homedir(), '.claude')
     const plots = JSON.stringify(data.plots);
     assignPlots(data.totals, data.plots);
     if (JSON.stringify(data.plots) !== plots) changed = true;
-    if (changed) { try { writeFileSync(`${file}.tmp`, JSON.stringify(data)); renameSync(`${file}.tmp`, file); } catch (err) { console.warn(`colony.json not saved: ${err.message}`); } }
+    if (changed && !closed) { try { writeFileSync(`${file}.tmp`, JSON.stringify(data)); renameSync(`${file}.tmp`, file); } catch (err) { console.warn(`colony.json not saved: ${err.message}`); } }
     return changed;
   }
 
@@ -181,7 +187,7 @@ export function createTokens({ configDir, claudeDir = join(homedir(), '.claude')
       const v = view(), s = JSON.stringify(v);
       if (s !== last && !closed) { last = s; onChange(v); }
       return v;
-    })().finally(() => { running = null; });
+    })().finally(() => { running = null; if (again && !closed) refresh(); }); // asked for in the gap after the loop's last check
     return running;
   }
 

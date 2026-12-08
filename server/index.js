@@ -1146,7 +1146,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     colony,
     close() {
       moneyTimer.stop();
-      colony.close();
+      const counting = colony.close(); // a scan under way stops at its next folder and writes nothing
       toolStreams.close();
       clearInterval(tick);
       clearTimeout(noticeTimer);
@@ -1158,7 +1158,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
       quests.stop();
       wss.clients.forEach(c => c.terminate());
       wss.close();
-      return new Promise(r => server.close(r));
+      return Promise.all([counting, new Promise(r => server.close(r))]);
     },
   };
 }

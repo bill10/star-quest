@@ -2354,13 +2354,11 @@ body.space { background: #0b0908; }
   /* a send: the jib swings round (seen side on, it shortens and comes back), its load sways, sparks fly from the work */
   .colony .district.work .jib { animation: jib-swing 1.9s cubic-bezier(.45, 0, .3, 1) both; }
   .colony .district.work .load { animation: load-sway 1.9s ease-in-out both; transform-box: fill-box; transform-origin: 50% 0; }
-  .colony .district.work::after { content: ""; position: absolute; animation: work-end 1.9s both; } /* the class comes off at its end */
   .colony .spark { position: absolute; width: 2.5px; height: 2.5px; margin: -1.25px; border-radius: 50%; background: #ffd892; box-shadow: 0 0 3px 1px rgb(255 190 100 / .7); opacity: 0; animation: spark .75s cubic-bezier(.2, .6, .4, 1) both; }
   /* a new stage: it rises from the ground behind a band of scaffold, the old one fading under it */
   .colony .district.rise .sprite:not(.old) { animation: rise-up 1.6s cubic-bezier(.4, 0, .2, 1) both; }
   .colony .district.rise .old { animation: rise-old 1.6s both; }
   .colony .district.rise::before { content: ""; position: absolute; left: 22%; right: 22%; height: 6%; bottom: 10%; background: repeating-linear-gradient(90deg, #8f6a26 0 1px, transparent 1px 6px), linear-gradient(#d9a23a, #d9a23a) top / 100% 1px no-repeat, linear-gradient(#d9a23a, #d9a23a) bottom / 100% 1px no-repeat; animation: rise-band 1.6s cubic-bezier(.4, 0, .2, 1) both; }
-  .colony .district.rise::after { content: ""; position: absolute; animation: rise-end 1.6s both; }
   @keyframes jib-swing { 0% { scale: 1 1; } 40% { scale: -.55 1; } 70% { scale: -.4 1; } 100% { scale: 1 1; } }
   @keyframes load-sway { 0%, 100% { rotate: 0deg; } 30% { rotate: 9deg; } 55% { rotate: -7deg; } 80% { rotate: 3deg; } }
   @keyframes spark { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--dx) * var(--s, 4rem)), calc(var(--dy) * var(--s, 4rem) + var(--s, 4rem) * .28)); } }
@@ -2368,6 +2366,4 @@ body.space { background: #0b0908; }
   @keyframes rise-up { 0% { clip-path: inset(90% -30% -10% -30%); } 100% { clip-path: inset(-5% -30% -10% -30%); } }
   @keyframes rise-old { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes rise-band { 0% { bottom: 10%; opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { bottom: 105%; opacity: 0; } }
-  @keyframes work-end { to { opacity: 1; } }
-  @keyframes rise-end { to { opacity: 1; } }
 }
