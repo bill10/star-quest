@@ -249,7 +249,7 @@ export function createColony({ set, art, total, source = () => null }) {
   let serverPour = null, trickle = new Set(); // colony-state's pour.plots (a user's turn running) and trickle (workers at work)
   let soon = null; // a send's pour before Vega's turn has begun: { plot, until, saw (a turn's pour seen since) }
   const streams = new Map(); // plot -> its stream: { born, until, ending (when it began to dry up), motes, rings, geo (its arc now) }
-  let poured = new Set(); // the plots that have had their burst: only one newly worked on (or a send) gets another
+  let poured = new Set(), turnAt = null; // the plots that have had their burst (only one newly worked on, a send or a new turn gets another), and the turn's pour.at
 
   const scene = () => window.starQuestTheme?.theme?.scene ?? null;
   const plots = () => scene()?.plots ?? null;
@@ -348,6 +348,9 @@ export function createColony({ set, art, total, source = () => null }) {
     }
     seen = !!at; // only districts drawn on plots count as had: a theme switched to plots stands its districts, never raises them
     serverPour = Array.isArray(colony.pour?.plots) ? colony.pour.plots : null;
+    const at0 = serverPour ? colony.pour.at : null;
+    if (turnAt != null && at0 != null && at0 !== turnAt) poured = new Set(); // another turn took an open one's place (no Stop came): it pours too
+    turnAt = at0;
     trickle = new Set(at ? colony.trickle ?? [] : []);
     syncPour();
     ambient();
@@ -471,7 +474,7 @@ export function createColony({ set, art, total, source = () => null }) {
     if (!g) return st.ending == null; // nowhere to draw it now: it waits (or goes, if it has stopped)
     const u = unit, flight = Math.min(2.2, Math.max(1.1, g.len / (u * 70)));
     if (st.ending == null) {
-      st.due += dt * (RATE + BURST * Math.exp(-age / BURST_S)); // denser as the turn begins, then steady
+      st.due += dt * (RATE + BURST * Math.exp(-age / BURST_S)); // denser as the burst begins, then steady
       for (; st.due >= 1; st.due--) st.motes.push({ t0: clock - st.due / (RATE + BURST), dur: flight * (.88 + Math.random() * .24), off: (Math.random() * 2 - 1) * u * 1.6, z: .75 + Math.random() * .5, hot: Math.random() < .25 });
     }
     // the ribbon: a tapered band of light along the arc, a brighter core, and light flowing up it
@@ -544,8 +547,12 @@ export function createColony({ set, art, total, source = () => null }) {
     syncPour();
     setTimeout(syncPour, 8100);
   }
-  // The send didn't go after all (an answer the server refused): its pour stops, unless a turn's is under way
-  function pourOff() { soon = null; syncPour(); }
+  // The send didn't go after all (an answer the server refused): its burst stops; a running turn's site works on
+  function pourOff() {
+    soon = null;
+    for (const st of streams.values()) st.until = clock;
+    syncPour();
+  }
 
   // a class that plays once: added again from the start, taken off when it has played (mock.css: rise 1.6 s, land 1.6 s). A
   // timer per class, so a pulse and a rise at once never end each other

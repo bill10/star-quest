@@ -123,6 +123,14 @@ test('desktop Home: a long turn pours a short burst, then its site works on with
     assert.equal(await page.evaluate(pouring), 'crowned', 'the site is still at work');
     await send('And the balcony ones');
     await page.until('document.querySelector(".set").colony.streams().length === 1', 2000);
+    // refused after all: its burst stops, the running turn's site works on
+    await page.evaluate('document.querySelector(".set").colony.pourOff(), 1');
+    await page.until('!document.querySelector(".set").colony.streams().length', 500);
+    assert.equal(await page.evaluate(pouring), 'crowned');
+    await page.until('!document.querySelector(".set").colony.pour().length', 6000);
+    // another turn takes the open one's place (an interrupt, then a message from another window): it bursts too
+    await page.evaluate('(c => { const s = c.colony, d = s.districts().find(d => d.pouring); const st = at => ({ type: "colony-state", total: 1, byProject: s.districts().map(x => ({ name: x.name, plot: x.plot, tokens: 3e7 })), homePlot: d.plot, trickle: [], pour: { plots: [d.plot], at } }); s.update(st(1)); s.update(st(2)); })(document.querySelector(".set")), 1');
+    assert.equal(await page.evaluate('document.querySelector(".set").colony.streams().length'), 1, 'a new turn bursts');
   } finally {
     if (was == null) delete process.env.FAKE_STEP_MS; else process.env.FAKE_STEP_MS = was;
     await page.close();
