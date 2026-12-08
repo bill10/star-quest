@@ -133,9 +133,9 @@ function reasonOf(a) {
   return ` ${/[.!?…]["'”’)]*$/.test(t) ? t : `${t}.`}`;
 }
 
-// "Parcelhub ($268.00), Linen & Co. ($171.00) and Paperleaf Books ($112.00)": a budget's biggest merchants, as bank text
+// "Parcelhub ($268.00), Linen & Co. ($171.00) and Paperleaf Books ($112.00)": a budget's biggest merchants, by payee
 function topLine(top) {
-  const t = (top ?? []).slice(0, 3).map(x => `${bank(x.merchant, 'a merchant')} (${money(x.total)})`);
+  const t = (top ?? []).slice(0, 3).map(x => `${payee(x.merchant, 'a merchant')} (${money(x.total)})`);
   return t.length > 1 ? `${t.slice(0, -1).join(', ')} and ${t.at(-1)}` : t[0] ?? '';
 }
 
@@ -145,15 +145,25 @@ export function budgetTop(db, a) {
   const id = /^budget:(\d+):/.exec(String(a.key ?? ''))?.[1], p = payload(a);
   if (!id || !p.window_start || (p.period ?? 'monthly') !== 'monthly') return [];
   try {
-    return db.prepare(`SELECT max(display) AS merchant, round(sum(amount), 2) AS total FROM tx_now t WHERE pending=0 AND date >= :start AND date <= date(:as_of) `
-      + `AND ${budgets.SPEND} AND ${budgets.MATCH} GROUP BY lower(display) HAVING total > 0 ORDER BY total DESC LIMIT 3`)
+    const rows = db.prepare(`SELECT display, sum(amount) AS total FROM tx_now t WHERE pending=0 AND date >= :start AND date <= date(:as_of) `
+      + `AND ${budgets.SPEND} AND ${budgets.MATCH} GROUP BY display ORDER BY display`)
       .all({ bid: Number(id), start: p.window_start, as_of: String(p.as_of || a.as_of || p.window_end).slice(0, 19) });
+    // Added up by payee, not by bank line: an ACH line has a new ID each time, so one payee is many lines
+    const by = new Map();
+    for (const r of rows) {
+      const merchant = payee(r.display, 'a merchant'), k = merchant.toLowerCase();
+      if (!by.has(k)) by.set(k, { merchant, total: 0 });
+      by.get(k).total += Number(r.total);
+    }
+    return [...by.values()].map(x => ({ ...x, total: Math.round(x.total * 100) / 100 }))
+      .filter(x => x.total > 0).sort((x, y) => y.total - x.total).slice(0, 3);
   } catch { return []; }
 }
 
-// An unusual charge's merchant as the transactions view names it now (an alias set since the count included), else null
+// The merchant of an alert's transaction as the transactions view names it now (an alias set since the count included),
+// else null
 export function merchantNow(db, a) {
-  if (!a.transaction_id || !String(a.kind).startsWith('anomaly:')) return null;
+  if (!a.transaction_id) return null;
   return db.prepare('SELECT display FROM tx_now WHERE transaction_id = ?').get(a.transaction_id)?.display ?? null;
 }
 
@@ -185,17 +195,17 @@ export function render(a, { top = [], merchant = null } = {}) {
       text: `${bank(p.institution || p.item_id, 'A bank')}'s connection runs out on ${day(String(p.expires ?? '').slice(0, 10))}, and after that its accounts stop counting. Renew it now? It takes one login on Plaid's page, from ${BACKPACK}.` };
   }
   if (k === 'duplicate_charge') {
-    const what = `${bank(p.merchant, 'A charge with no name')}, ${money(p.amount)} on ${account(p)}`;
+    const what = `${payee(merchant || p.merchant, 'A charge with no name')}, ${money(p.amount)} on ${account(p)}`;
     const same = p.date_a === p.date_b, n = Number(p.count) || 2;
     if (n > 2) return { title: `Charged ${n} times`, text: `${what}, ${same ? `all on ${day(p.date_b)}` : `${day(p.date_a)} to ${day(p.date_b)}`}. Same merchant, same amount. If one is a mistake, the bank or the shop can refund it: I can't.` };
     return { title: 'A possible duplicate', text: `${what}, ${same ? `twice on ${day(p.date_a)}` : `on ${day(p.date_a)} and again on ${day(p.date_b)}`}. Same merchant, same amount. If one is a mistake, the bank or the shop can refund it: I can't.` };
   }
   if (k === 'new_recurring') {
-    return { title: 'A new subscription', text: `${bank(p.merchant, 'Something new')}, ${money(p.amount)} ${bank(String(p.frequency ?? '').toLowerCase().replace(/_/g, ' '))} on ${account(p)}, first charged on ${day(p.first_date)}.` };
+    return { title: 'A new subscription', text: `${payee(p.merchant, 'Something new')}, ${money(p.amount)} ${bank(String(p.frequency ?? '').toLowerCase().replace(/_/g, ' '))} on ${account(p)}, first charged on ${day(p.first_date)}.` };
   }
   if (k === 'recurring_price') {
     const up = Number(p.amount) > Number(p.old_amount);
-    return { title: up ? 'A price went up' : 'A price changed', text: `${bank(p.merchant, 'A subscription')} went from ${money(p.old_amount)} to ${money(p.amount)} on ${account(p)}, on ${day(p.date)}.` };
+    return { title: up ? 'A price went up' : 'A price changed', text: `${payee(merchant || p.merchant, 'A subscription')} went from ${money(p.old_amount)} to ${money(p.amount)} on ${account(p)}, on ${day(p.date)}.` };
   }
   if (k === 'low_balance') {
     return { title: 'Low balance', text: `${account(p)} is at ${money(p.available)}, under your ${money(p.threshold)} line. Move money into it yourself if you'd rather not cut it close: I can't move it.` };
