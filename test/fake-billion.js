@@ -31,7 +31,7 @@
 // A user's turn starting "limit" puts Claude Code's usage-limit notice on its screen ("You've hit your session limit ·
 // resets 11:30pm"; "limit 12am …" names another time), prints nothing for stepMs*2 so the server's watcher reads it, then answers as usual: Vega still
 // answering while a limit holds (11/26: Vega switched to another model).
-import { readFileSync } from 'fs';
+import { appendFileSync, readFileSync } from 'fs';
 import { execFile } from 'child_process';
 import { randomUUID } from 'crypto';
 
@@ -41,6 +41,9 @@ const stepMs = Number(process.env.FAKE_STEP_MS) || 1500;
 const steps = (process.env.FAKE_STEPS || 'Reading the login code|Fixing the expired session check|Running the tests|Opening the PR').split('|');
 const quietMs = Number(process.env.FAKE_QUIET_MS) || 0;
 const tailMs = Number(process.env.FAKE_TAIL_MS) || 0; // FAKE_TAIL_MS: after a tell_user ("tell") or its last step, the turn goes on printing that long before its Stop
+// FAKE_SPEND: a transcript (the demo's, in its scratch Claude dir) each user's turn adds a made-up usage line to before its Stop,
+// about 42k tokens, so Home's colony has tokens landing when the turn ends ("+42k" over the site it poured into)
+const spend = process.env.FAKE_SPEND;
 const cycleSteps = process.env.FAKE_CYCLE_STEPS ? process.env.FAKE_CYCLE_STEPS.split('|') : null;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const at = process.argv.indexOf('--settings');
@@ -205,6 +208,7 @@ async function turn(text, prompt) {
     if (tailMs) await sleep(tailMs);
   } finally {
     clearInterval(ticker); busy = false;
+    if (spend) appendFileSync(spend, `${JSON.stringify({ type: 'assistant', message: { id: `msg_${randomUUID()}`, role: 'assistant', content: [], usage: { input_tokens: 40, output_tokens: 1800 + Math.round(Math.random() * 600), cache_creation_input_tokens: 38000 + Math.round(Math.random() * 6000), cache_read_input_tokens: 120000 } } })}\n`);
     if (closing) end.last_assistant_message = closing;
     await runHooks('Stop', closing === null ? {} : end);
   }

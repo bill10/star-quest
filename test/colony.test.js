@@ -3,7 +3,7 @@
 // fails_when: a stage's threshold moves without its docs, a project with tokens shows nothing, or the readout misreads a count
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exactTokens, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
+import { exactTokens, rigSvg, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
 
 test('five stages by the log of the tokens: survey, scaffold, low building, tower, crowned', () => {
   assert.deepEqual(STAGES.map(s => [s.name, s.at]), [['survey', 1], ['scaffold', 100e3], ['low', 1e6], ['tower', 5e6], ['crowned', 20e6]]);
@@ -16,6 +16,12 @@ test('each stage is a sprite of its own, its crane there while it builds', () =>
   assert.equal(new Set(svgs).size, 5);
   assert.deepEqual(svgs.map(s => s.includes('class="jib"')), [false, true, true, true, false]);
   assert.ok(svgs.every(s => s.startsWith('<svg viewBox="0 0 80 100"')));
+});
+
+test('every site at work has a crane swinging: a stage drawn without one gets a work crane, its trolley, hoist and work light', () => {
+  const working = STAGES.map((_, i) => spriteSvg(i) + rigSvg(i));
+  assert.ok(working.every(s => s.includes('class="jib"') && s.includes('class="load"') && s.includes('class="cable"') && s.includes('class="beam"')));
+  assert.deepEqual(STAGES.map((_, i) => rigSvg(i) !== ''), [true, false, false, false, true], 'only where the sprite has none');
 });
 
 test('the readout: short in the corner, exact on hover', () => {
