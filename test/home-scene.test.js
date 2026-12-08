@@ -1,15 +1,20 @@
 // Home on a desktop is a view of the colony with Vega small: headless Chrome (test/chrome.js), the real server and the scripted Vega.
 // protects: "Home backdrop. The avatar now takes too much space. It can be just a small one besides VEGA box. And then there is a lot
 //   of room above the chat area. On the phone, it keeps what it is now." (owner 12/7)
+// protects: "Why is the planet construction site static when I send messages" (owner 12/7): the colony grows with the tokens spent
 // fails_when: on a desktop the avatar is taller than 128px or not standing on the box's top edge, it covers the box's words, tools,
 //   input or the VEGA tag, Space's scene isn't behind Home, a send launches no ship (or one under reduced motion); on a phone
-//   Vega isn't the big figure it was
-// seam=docs/mocks/mock.css .avatar, .set .ship; public/home.js launch()
+//   Vega isn't the big figure it was; the projects' districts aren't on their plots at their stages above the box, a name shows
+//   without a hover, a send doesn't swing the worked district's crane, a stage crossed doesn't rise, anything of it moves under
+//   reduced motion or shows on a phone
+// seam=docs/mocks/mock.css .avatar, .set .ship, the colony; public/home.js launch(); public/colony.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'fs';
+import { appendFileSync, mkdtempSync, readdirSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { startServer } from '../server/index.js';
-import { fakeBillion, NO_SKILLS, seededDir } from './demo.js';
+import { fakeBillion, NO_SKILLS, seededDir, seedColony, seedQuests } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
 const LAYOUT = `(() => {
@@ -95,5 +100,74 @@ test('phone Home keeps the big Vega over the theme\'s own art, and no ship', { s
     await page.close();
     await app.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The colony: made-up transcripts (test/demo.js seedColony) in a scratch Claude dir, for the demo board's quests
+const DISTRICTS = `[...document.querySelectorAll('.colony .district')].map(d => { const r = d.getBoundingClientRect(); return { stage: d.dataset.stage, x: r.left + r.width / 2, y: r.top + r.height * .9, w: r.width, shown: getComputedStyle(d).display !== 'none', hidden: d.closest('[aria-hidden="true"]') !== null }; })`;
+test('desktop Home: a district per project on the plots, at its stage; a send swings the worked one\'s crane; a stage crossed rises', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+  const dir = seededDir(), claudeDir = mkdtempSync(join(tmpdir(), 'sq-claude-'));
+  seedQuests(dir);
+  seedColony(dir, claudeDir);
+  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 }, colony: { claudeDir } });
+  const page = await chrome();
+  try {
+    await app.colony.refresh();
+    await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1440, height: 900 });
+    await page.until('document.querySelector(".say .msg:not(:empty)") && document.querySelectorAll(".colony .district").length === 5 && document.querySelector(".colony .district").style.left');
+    const plate = await page.evaluate('document.querySelector(".plate").getBoundingClientRect().top');
+    const ds = await page.evaluate(DISTRICTS);
+    // most tokens first: Vega's home crowned, finnamon a tower, agent-007 low, life-admin a scaffold, star-quest a survey
+    assert.deepEqual(ds.map(d => d.stage), ['crowned', 'tower', 'low', 'scaffold', 'survey']);
+    for (const d of ds) {
+      assert.ok(d.shown && d.hidden, 'shown, decoration only');
+      assert.ok(d.y > 200 && d.y < plate && d.x > 0 && d.x < 1440, `on the art above the box (${d.x}, ${d.y})`);
+      assert.ok(d.w > 40 && d.w < 200, `small at this scale (${d.w}px)`);
+    }
+    // quiet: no names until a hover; the total small in the corner, its exact count on hover
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony-tip")).display'), 'none');
+    await page.evaluate('document.querySelector(".colony .district .hit").dispatchEvent(new PointerEvent("pointerenter")), 1');
+    assert.equal(await page.evaluate('(t => getComputedStyle(t).display !== "none" && t.textContent)(document.querySelector(".colony-tip"))'), 'Vega');
+    await page.evaluate('document.querySelector(".colony .district .hit").dispatchEvent(new PointerEvent("pointerleave")), 1');
+    assert.equal(await page.evaluate('document.querySelector(".colony-total .n").textContent'), '35M');
+    assert.equal(await page.evaluate('document.querySelector(".colony-total").dataset.exact'), '34,882,000 tokens spent');
+    assert.equal(await page.evaluate('document.querySelector(".colony-total").getAttribute("aria-hidden")'), 'true');
+
+    // a send: finnamon's worker is the one at work, so its crane swings and sparks fly
+    await page.until('(() => { const i = new Image(); i.src = starQuestTheme.theme.scene.src; return i.complete; })()');
+    await page.evaluate('(i => { i.value = "Water the plants on Sunday"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
+    await page.until('document.querySelector(".colony .district.work")', 3000);
+    assert.equal(await page.evaluate('document.querySelector(".colony .district.work").dataset.stage'), 'tower');
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.work .jib")).animationName'), 'jib-swing');
+    assert.ok(await page.evaluate('document.querySelectorAll(".district.work .spark").length') >= 3, 'sparks');
+    await page.until('!document.querySelector(".colony .district.work")', 4000);
+
+    // new tokens (a turn ended): star-quest passes 100k and rises from its survey to a scaffold
+    const folder = readdirSync(join(claudeDir, 'projects')).find(f => f.includes('qdemo014'));
+    appendFileSync(join(claudeDir, 'projects', folder, 'demo.jsonl'), `${JSON.stringify({ type: 'assistant', message: { id: 'msg_more', usage: { input_tokens: 10, output_tokens: 20000, cache_creation_input_tokens: 70000 } } })}\n`);
+    await app.colony.refresh();
+    await page.until('document.querySelector(".colony .district.rise")', 3000);
+    assert.equal(await page.evaluate('document.querySelector(".colony .district.rise").dataset.stage'), 'scaffold');
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.rise .sprite:not(.old)")).animationName'), 'rise-up');
+    await page.until('!document.querySelector(".colony .district.rise") && !document.querySelector(".sprite.old")', 4000);
+
+    // reduced motion: the districts stand, nothing moves on a send
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    assert.ok((await page.evaluate(DISTRICTS)).every(d => d.shown));
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .beacon")).animationName'), 'none');
+    await page.evaluate('(i => { i.value = "And the balcony ones"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
+    await new Promise(r => setTimeout(r, 500));
+    assert.equal(await page.evaluate('document.querySelector(".colony .district.work, .colony .spark")'), null);
+
+    // a phone: none of it
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony")).display'), 'none');
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony-total")).display'), 'none');
+  } finally {
+    await page.close();
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(claudeDir, { recursive: true, force: true });
   }
 });

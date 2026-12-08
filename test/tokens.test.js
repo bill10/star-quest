@@ -6,7 +6,7 @@
 //   plot moves once given
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { assignPlots, createTokens, projectKey, usageOf, VEGA } from '../server/tokens.js';
@@ -118,6 +118,18 @@ test('the district being worked on: the worker\'s whose transcript grew last, el
     assert.equal((await t.refresh()).active, 'recipe-box');
     clock += 11 * 60_000; // quiet for a while: back to Vega
     assert.equal((await t.refresh()).active, 'Vega');
+    await t.close();
+  } finally { rmSync(w.root, { recursive: true, force: true }); }
+});
+
+test('a worktree under a linked folder (macOS: /var is /private/var) counts by its resolved path, made or not', async () => {
+  const w = world();
+  try {
+    // Claude Code names the folder by the cwd with its links resolved; the worktrees folder may not exist here
+    const real = join(realpathSync(w.configDir), 'worktrees', 'qaaaa0003-1a2b3c');
+    writeFileSync(join(w.folder(real), 'c.jsonl'), line('msg_r', U(5, 5)));
+    const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, intervalMs: 0 });
+    assert.deepEqual((await t.refresh()).byProject.map(p => [p.name, p.tokens]), [['recipe-box', 10]]);
     await t.close();
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });

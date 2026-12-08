@@ -96,7 +96,7 @@ reload; the page reads it on every load.
   "name": "Dunes",
   "description": "Dusk over the dunes, and a lantern keeper",
   "background": { "file": "dunes.png", "veil": "#140c08", "menuVeil": 0.3 },
-  "scene": { "file": "oasis.webp", "pad": [50, 48] },
+  "scene": { "file": "oasis.webp", "pad": [50, 48], "plots": [[30, 52], [68, 50], [45, 61]] },
   "accent": "#7fe0c4",
   "thumbnail": "thumb.png",
   "character": {
@@ -123,6 +123,7 @@ reload; the page reads it on every load.
 | `background.menuVeil` | no | An even layer of the veil, 0 to 1, that the menu screens (Bulletin, Quests…) add over a busy art, since their headings sit straight on it. Default 0; Space uses 0.38. |
 | `scene` | no | Home's art on a wide screen, where Vega is a small avatar beside the dialog box and the room above the chat is the theme's world: a file name, or `{ "file", "pad" }`. Drawn to cover the room, a third of the way down (keep what matters in the upper middle: the box covers the bottom third, which is faded toward it). Without one, Home shows `background`. Phones always show `background`. Space's is its colony (`planet.webp`). |
 | `scene.pad` | no | Where in the scene a ship lifts off each time you send a message from Home: `[x, y]`, each a percent (0 to 100) of the art's width and height. Without one, no ship. With one, the scene is a raster (png, jpg, webp…), not an SVG: the pad is found from the art's own size. It never flies for anyone whose system asks for reduced motion. |
+| `scene.plots` | no | Where your colony is built on Home: up to 8 `[x, y]` points of open ground in the scene, as `pad`'s. Each project you work on (Vega's own sessions, and each repo its quest workers work in) takes one, the project that has spent the most tokens first, and keeps it; on it stands a district at one of five stages by the tokens spent: a surveyed plot (any), a scaffold and crane (100k), a low building (1M), a tower (5M) and a crowned tower (20M). Its name shows on hover; a small total sits in the room's top right corner. Each message you send swings the crane where work is going on, and a district that reaches a new stage rises to it. Drawn at a size that follows the art's scale, smaller toward the horizon, so put the points on the ground, not in the sky. With plots, the scene is a raster, as with `pad`. Without them, no colony. Nothing moves for anyone whose system asks for reduced motion. |
 | `accent` | no | The theme's own accent: a hex (`"#7fe0c4"`) or a preset's name (`citron`, `blue`, `grey`, `orange`, `violet`, `rose`). Shown when Settings → Accent is on *Theme's own* (the default). Default Space grey. |
 | `thumbnail` | no | The picture on the Settings pick. Without one, the pick shows the background with the idle pose standing in it. |
 | `character.alt` | no | What the character looks like, for screen readers. Default `Vega`. |

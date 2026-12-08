@@ -21,7 +21,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'fs';
 import { open } from 'fs/promises';
 import { homedir } from 'os';
-import { basename, join, relative } from 'path';
+import { basename, dirname, join, relative } from 'path';
 
 export const VEGA = '@vega'; // the key of Vega's own district; a repo's key is its path
 export const MAX_PLOTS = 8; // plots a theme can name; a project past the eighth waits for a free one
@@ -33,7 +33,9 @@ const QUEST_ID = /^([A-Za-z0-9]{1,40})-[0-9a-f]{6}(?:-|$)/; // a worktree's fold
 
 // Claude Code's folder name for a cwd (server/billion.js hasConversation)
 export const projectKey = path => String(path).replace(/[^a-zA-Z0-9]/g, '-');
-const keysOf = path => { const k = new Set([projectKey(path)]); try { k.add(projectKey(realpathSync(path))); } catch {} return [...k]; };
+// A path as Claude Code saw it, links resolved (macOS's /var is /private/var), also when it is gone or not made yet
+const real = path => { try { return realpathSync(path); } catch { const up = dirname(path); return up === path ? path : join(real(up), basename(path)); } };
+const keysOf = path => [...new Set([projectKey(path), projectKey(real(path))])];
 
 // The end of the JSON value (an object) that starts at i, skipping strings: the index past its closing brace, or -1
 function objectEnd(s, i) {

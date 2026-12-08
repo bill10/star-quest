@@ -2354,7 +2354,7 @@ body.space { background: #0b0908; }
   .colony .district.work .jib { animation: jib-swing 1.9s cubic-bezier(.45, 0, .3, 1) both; }
   .colony .district.work .load { animation: load-sway 1.9s ease-in-out both; transform-box: fill-box; transform-origin: 50% 0; }
   .colony .district.work::after { content: ""; position: absolute; animation: work-end 1.9s both; } /* the class comes off at its end */
-  .colony .spark { position: absolute; width: 2px; height: 2px; margin: -1px; border-radius: 50%; background: #ffd892; box-shadow: 0 0 3px 1px rgb(255 190 100 / .7); opacity: 0; animation: spark .75s cubic-bezier(.2, .6, .4, 1) both; }
+  .colony .spark { position: absolute; width: 2.5px; height: 2.5px; margin: -1.25px; border-radius: 50%; background: #ffd892; box-shadow: 0 0 3px 1px rgb(255 190 100 / .7); opacity: 0; animation: spark .75s cubic-bezier(.2, .6, .4, 1) both; }
   .colony .beacon { animation: beacon 2.6s ease-in-out infinite; }
   /* a new stage: it rises from the ground behind a band of scaffold, the old one fading under it */
   .colony .district.rise .sprite:not(.old) { animation: rise-up 1.6s cubic-bezier(.4, 0, .2, 1) both; }
@@ -2365,9 +2365,10 @@ body.space { background: #0b0908; }
   @keyframes load-sway { 0%, 100% { rotate: 0deg; } 30% { rotate: 9deg; } 55% { rotate: -7deg; } 80% { rotate: 3deg; } }
   @keyframes spark { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--dx) * var(--s, 4rem)), calc(var(--dy) * var(--s, 4rem) + var(--s, 4rem) * .28)); } }
   @keyframes beacon { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-  @keyframes rise-up { 0% { clip-path: inset(90% -30% 10% -30%); } 100% { clip-path: inset(-30% -30% -30% -30%); } }
+  /* the band rides the reveal's edge: the sprite shows from 90% (its ground) up, and the band's foot is at 100% minus that */
+  @keyframes rise-up { 0% { clip-path: inset(90% -30% -10% -30%); } 100% { clip-path: inset(-5% -30% -10% -30%); } }
   @keyframes rise-old { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
-  @keyframes rise-band { 0% { bottom: 10%; opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { bottom: 96%; opacity: 0; } }
+  @keyframes rise-band { 0% { bottom: 10%; opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { bottom: 105%; opacity: 0; } }
   @keyframes work-end { to { opacity: 1; } }
   @keyframes rise-end { to { opacity: 1; } }
 }
