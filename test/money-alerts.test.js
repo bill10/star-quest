@@ -279,6 +279,12 @@ test('a duplicate charge note names the payee, not the ACH line', () => {
   noBankFields(text);
 });
 
+test('a line whose holder name follows IND NAME alone is trimmed too', () => {
+  const text = ruleText('duplicate_charge', { merchant: 'ORIG CO NAME:ACME AUTOPAY CO ENTRY DESCR:PAYMENT IND NAME:PAT EXAMPLE', amount: 90 });
+  assert.match(text, /^ACME AUTOPAY, /);
+  assert.doesNotMatch(text, /IND NAME|DESCR|PAT EXAMPLE/);
+});
+
 test('a new subscription note names the payee, not the ACH line', () => {
   const text = ruleText('new_recurring', { merchant: ACH('111'), amount: 90, frequency: 'MONTHLY', first_date: '2026-11-01' });
   assert.match(text, /^ACME AUTOPAY, \$90\.00 monthly/);
@@ -321,6 +327,10 @@ test('a budget note adds up one payee\'s ACH lines and names it once', () => {
     assert.match(text, /ostly ACME AUTOPAY \(/);
     noBankFields(text);
     noBankFields(alerts.render(a, { top: [{ merchant: ACH('111'), total: 5 }] }).text);
+    // Lines with no payee before their fields stay apart
+    ids.forEach((id, i) => set.run(`DES:PAYMENT ID:${i}`, id));
+    const unnamed = alerts.budgetTop(t.db, a).filter(x => x.merchant === 'a merchant');
+    assert.ok(unnamed.every(x => x.total < first.total), 'not summed into one');
   } finally { t.cleanup(); }
 });
 

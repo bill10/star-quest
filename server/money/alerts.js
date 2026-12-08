@@ -93,7 +93,7 @@ const bank = (s, dflt = '') => (plain(s).slice(0, 80) || dflt);
 // A bank's ACH line carries its bookkeeping after the payee ("ACME DES:PAYMENT ID:… INDN:<the account holder> CO ID:…"):
 // everything from the first of those fields on is dropped, so the name is short and holds no one's
 // (the other layout, "ORIG CO NAME:ACME ORIG ID:… IND NAME:…", names the payee in its first field)
-const payee = (s, dflt) => bank(String(s ?? '').replace(/^\s*ORIG CO NAME:/i, '').replace(/(^|\s)(DES|ORIG ID|ID|INDN|CO ID):[\s\S]*/i, ''), dflt);
+const payee = (s, dflt) => bank(String(s ?? '').replace(/^\s*ORIG CO NAME:/i, '').replace(/(^|\s)(DES|ORIG ID|ID|INDN|CO ID|CO ENTRY DESCR|IND NAME):[\s\S]*/i, ''), dflt);
 export function money(x) {
   const v = Number(x);
   if (x == null || x === '' || !Number.isFinite(v)) return bank(x, 'an amount');
@@ -146,12 +146,13 @@ export function budgetTop(db, a) {
   if (!id || !p.window_start || (p.period ?? 'monthly') !== 'monthly') return [];
   try {
     const rows = db.prepare(`SELECT display, sum(amount) AS total FROM tx_now t WHERE pending=0 AND date >= :start AND date <= date(:as_of) `
-      + `AND ${budgets.SPEND} AND ${budgets.MATCH} GROUP BY display ORDER BY display`)
+      + `AND ${budgets.SPEND} AND ${budgets.MATCH} GROUP BY display ORDER BY display DESC`)
       .all({ bid: Number(id), start: p.window_start, as_of: String(p.as_of || a.as_of || p.window_end).slice(0, 19) });
     // Added up by payee, not by bank line: an ACH line has a new ID each time, so one payee is many lines
     const by = new Map();
     for (const r of rows) {
-      const merchant = payee(r.display, 'a merchant'), k = merchant.toLowerCase();
+      const name = payee(r.display, ''), merchant = name || 'a merchant';
+      const k = name ? name.toLowerCase() : `\n${r.display}`; // lines that trim to nothing aren't one merchant
       if (!by.has(k)) by.set(k, { merchant, total: 0 });
       by.get(k).total += Number(r.total);
     }
