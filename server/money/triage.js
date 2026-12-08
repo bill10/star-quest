@@ -7,6 +7,16 @@
 import { ALERT_GROUP, nowLocal, tx } from './store.js';
 
 export const MAX_ATTEMPTS = 3;
+export const MAX_REASON_CHARS = 500;
+
+// A reason the user reads, at most max characters: a longer one is cut between words and says so with "…"
+export function clipReason(s, max = MAX_REASON_CHARS) {
+  const t = String(s ?? '').trim();
+  if (t.length <= max) return t;
+  const head = t.slice(0, max); // one more than is kept, so a word ending right at the cut stays
+  const space = head.search(/\s\S*$/);
+  return `${head.slice(0, space > 0 ? space : max - 1).trimEnd()}…`;
+}
 
 export function untriaged(db) {
   return db.prepare(`SELECT *, ${ALERT_GROUP} AS grp FROM alerts WHERE tier='anomaly' AND verdict IS NULL ORDER BY grp, id`).all();
@@ -27,7 +37,7 @@ export function groups(db) {
 export function setVerdict(db, group, verdict, confidence, reason, repair = false) {
   if (!['promote', 'suppress'].includes(verdict) || !['high', 'low'].includes(confidence)) throw new Error('verdict must be promote|suppress and confidence high|low');
   const rows = `tier='anomaly' AND ${ALERT_GROUP} IN (?, (SELECT ${ALERT_GROUP} FROM alerts WHERE key=?))`;
-  const why = String(reason ?? '').trim().slice(0, 500);
+  const why = clipReason(reason);
   if (repair && !db.prepare(`SELECT 1 FROM alerts WHERE ${rows} AND verdict IS NULL`).get(group, group)) {
     return Number(db.prepare(`UPDATE alerts SET reason=? WHERE ${rows} AND verdict=?`).run(why, group, group, verdict).changes);
   }

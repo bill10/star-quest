@@ -232,6 +232,42 @@ test('bank text on an item is plain: no markdown marks or links from a merchant 
   assert.equal(w.text.startsWith('click(x) _now_, $12.00 on Card …1234, twice on 1 November.'), true, w.text);
 });
 
+// Value: protects=Vega's triage reason reaching the user whole; fails_when=the reason is clipped like bank text, or a cut one ends mid-word or looks finished; why_new=it was cut at 80 characters; seam=render and setVerdict's clip; no_claim=the Bulletin's own layout
+test('a long triage reason renders whole; past the cap it is cut between words with an ellipsis', () => {
+  const alert = reason => ({ tier: 'anomaly', kind: 'anomaly:first_merchant', verdict: 'promote', confidence: 'low', reason, payload_json: JSON.stringify({ merchant: 'Lantern Supply', amount: 412.5, date: '2026-11-01' }) });
+  const long = 'This is the first charge from this shop on any of your accounts. '.repeat(5).slice(0, 299).trim().padEnd(300, 's');
+  assert.equal(long.length, 300);
+  assert.equal(alerts.render(alert(long)).text, `$412.50 at Lantern Supply, 1 November, the first time there. ${long}.`);
+  assert.ok(alerts.render(alert('Is this **yours**?')).text.endsWith(' Is this yours?'), 'marks stripped, no period after a question');
+
+  const cut = alerts.render(alert('lantern '.repeat(100))).text;
+  assert.ok(cut.endsWith('lantern lantern…'), cut.slice(-40));
+  assert.ok(triage.clipReason('lantern '.repeat(100)).length <= triage.MAX_REASON_CHARS);
+});
+
+// Value: protects=a short merchant name on an unusual charge, with no account holder's name from the bank's ACH line; fails_when=DES:/INDN:/ID: fields reach the item, or an alias set since the count is ignored; why_new=the raw bank string was shown; seam=render and post's tx_now lookup; no_claim=every bank's ACH format
+test('an ACH merchant renders as a short name, and an alias set since the count wins', () => {
+  const ach = 'ACME AUTOPAY DES:PAYMENT ID:XXXXXXXXXX12345 INDN:PAT EXAMPLE CO ID:ACMEAP WEB';
+  const text = (kind, p) => alerts.render({ tier: 'anomaly', kind, verdict: 'promote', confidence: 'low', payload_json: JSON.stringify(p) }).text;
+  assert.equal(text('anomaly:no_source', { name: ach, amount: 90 }), '$90.00 at ACME AUTOPAY.');
+  assert.equal(text('anomaly:unmatched_transfer', { name: 'ACME AUTOPAY INDN:PAT EXAMPLE CO ID:ACMEAP', amount: 90 }), '$90.00 to ACME AUTOPAY.');
+  assert.match(text('anomaly:recurring_changed', { merchant: ach }), /^ACME AUTOPAY usually charges/);
+  assert.equal(text('anomaly:no_source', { name: 'Acme Autopay Des:Payment Id:123 Indn:Pat Example', amount: 90 }), '$90.00 at Acme Autopay.');
+  assert.equal(text('anomaly:no_source', { name: 'ORIG CO NAME:ACME AUTOPAY ORIG ID:123 IND NAME:PAT EXAMPLE', amount: 90 }), '$90.00 at ACME AUTOPAY.');
+
+  const t = setup();
+  try {
+    const a = alertBy(t.db, 'anom:first:demo-00273');
+    const { name } = t.db.prepare('SELECT name FROM transactions WHERE transaction_id = ?').get(a.transaction_id);
+    budgets.aliasSet(t.db, name, 'Lantern Supply');
+    assert.equal(alerts.merchantNow(t.db, a), 'Lantern Supply');
+    triage.setVerdict(t.db, a.transaction_id, 'promote', 'low', 'A first purchase there.');
+    alerts.post(t.db, t.bulletin);
+    assert.match(itemFor(t, a.key).text, / at Lantern Supply on /);
+    assert.doesNotMatch(itemFor(t, a.key).text, /the first time there/, 'the new name may be a place you know');
+  } finally { t.cleanup(); }
+});
+
 // --- the done-when on an imported database, through the real server ------------------------------------
 
 function dropped() {
