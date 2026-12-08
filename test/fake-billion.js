@@ -10,7 +10,7 @@
 // halfway through each turn it prints nothing for that long, as a long tool call does. A turn typed
 // in while another runs is shown as MID-TURN INPUT.
 // Each turn: a Bash tool call per step (its hooks), stepMs apart, printing while it works, then
-// its closing text on Stop. A turn starting "noreply" ends with no last_assistant_message (as a Claude Code
+// its closing text on Stop. A turn whose words name a repo of the quest log reads one of its quests after its first step. A turn starting "noreply" ends with no last_assistant_message (as a Claude Code
 // update that dropped the field would); one starting "tell" says its reply with tell_user mid-turn and again as its
 // closing text; one starting "pic <path>" ends with a Markdown image of that path. It says GOT INPUT for anything typed into it that isn't a turn. A turn starting "ask" puts a question to the user instead; an
 // answer to one ("Q1: Merge it") gets "Merge it: done."
@@ -151,6 +151,17 @@ const call = async (name, args) => {
   return (await res.json()).result;
 };
 
+// A message that names a project on the quest log ("Finnamon: export the pantry", "the life admin receipts"): after its first
+// step the turn reads one of that project's quests (list_jobs, then read_job), as Vega looks a project up, so Home's colony
+// pours into that project's site mid-turn (server/pour.js)
+const loose = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+async function readProject(text) {
+  const list = (await call('list_jobs', {}))?.content?.[0]?.text ?? '';
+  const words = loose(text);
+  const hit = [...list.matchAll(/^(q[A-Za-z0-9]+) \[[^\]]*\] ([^:\s]+): /gm)].find(([, , repo]) => words.includes(loose(repo)));
+  if (hit) await call('read_job', { id: hit[1] });
+}
+
 async function turn(text, prompt) {
   busy = true;
   promptId = randomUUID();
@@ -189,7 +200,7 @@ async function turn(text, prompt) {
       await sleep(stepMs / 2);
       return (closing = 'Done. One thing needs you before it ships.');
     }
-    for (const step of steps) { await sleep(stepMs / 3); await toolStep(step, stepMs * 2 / 3); }
+    for (const [i, step] of steps.entries()) { await sleep(stepMs / 3); await toolStep(step, stepMs * 2 / 3); if (i === 0) await readProject(text); }
     closing = process.env.FAKE_REPLY || `Done. About “${text.slice(0, 60)}”: I've written it into the quest, and the worker has it too. Nothing has shipped while you were waiting.`;
     if (tailMs) await sleep(tailMs);
   } finally {

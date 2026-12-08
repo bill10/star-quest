@@ -2281,10 +2281,9 @@ body.space { background: #0b0908; }
    just a small one besides VEGA box. And then there is a lot of room above the chat area. On the phone, it keeps what it is now").
    Vega is head and shoulders in a frame standing on the box's top edge, the VEGA tag beside it: the poses
    cross-fade and breathe as the big figure's do, only smaller. The theme's scene (theme.json "scene", theme-boot.js data-scene) is
-   the art behind it, faded toward the box; a theme without one keeps its background. On a send a ship lifts off the scene's pad
-   and flies up out of view (home.js launch()). Phones: the frame is display: contents and the ship is never drawn ---------- */
+   the art behind it, faded toward the box; a theme without one keeps its background. Phones: the frame is display: contents
+   and the colony is never drawn ---------- */
 .avatar { display: contents; }
-.set .ship { display: none; }
 @media (min-width: 761px) {
   /* --t-av-h, --t-av-y: the theme's avatar placement (theme.json character.placement.avatar), how tall the whole character is
      drawn in the frame and where its top stands. An SVG has its headroom drawn in, a picture is trimmed to its hair */
@@ -2308,29 +2307,15 @@ body.space { background: #0b0908; }
     linear-gradient(rgb(var(--veil) / .55), transparent 5.5rem),
     radial-gradient(ellipse 80% 95% at 50% 40%, transparent 60%, rgb(var(--veil) / .5)); }
 }
-/* the ship: a small hull lifting off the pad (home.js puts it there: --x, --y, its size --s, and how far up is out of view, --rise),
-   slow off the ground and faster as it climbs, its exhaust trailing, once per send. Decoration only, and none of it with reduced motion */
-@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
-  [data-scene="pad"] [data-view="home"] .set .ship.go { display: block; position: absolute; left: var(--x); top: var(--y); width: var(--s); aspect-ratio: 24 / 44; translate: -50% -88%;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 44'%3E%3Cpath d='M12 1c4.200 4.800 6 10.800 6 17.500V27l4 5v4.500l-5-2H7l-5 2V32l4-5v-8.500C6 11.800 7.800 5.800 12 1z' fill='%23e9edf5'/%3E%3Cpath d='M12 1c4.200 4.800 6 10.800 6 17.500V27l4 5v4.500l-5-2h-5z' fill='%23b9c1d1'/%3E%3Cpath d='M12 8.500c1.700 2.200 2.500 4.600 2.500 7h-5c0-2.400.8-4.800 2.500-7z' fill='%2358b4ff'/%3E%3Cpath d='M8 34.500h8L15 37H9z' fill='%2378819a'/%3E%3Cpath d='M9.200 37h5.600L12 43.500z' fill='%23ffc46b'/%3E%3C/svg%3E") center / contain no-repeat;
-    animation: liftoff 1.5s linear both; }
-  [data-scene="pad"] [data-view="home"] .set .ship.go::after { content: ""; position: absolute; left: 50%; top: 96%; width: 22%; height: 0; translate: -50% 0; border-radius: 0 0 50% 50%;
-    background: linear-gradient(rgb(255 214 150 / .9), rgb(170 200 255 / .35) 45%, transparent); animation: exhaust 1.5s linear both; }
-  @keyframes liftoff {
-    0% { opacity: 0; transform: translateY(0) scale(.85); }
-    10% { opacity: 1; transform: translateY(0) scale(.85); animation-timing-function: cubic-bezier(.3, 0, .6, 1); }
-    45% { transform: translateY(calc(var(--s) * -1.6)) scale(.9); animation-timing-function: cubic-bezier(.5, 0, .9, .7); }
-    85% { opacity: 1; }
-    100% { opacity: 0; transform: translateY(calc(-1 * var(--rise))) scale(1.1); }
-  }
-  @keyframes exhaust { 0%, 10% { height: 0; } 45% { height: 140%; } 100% { height: 300%; } }
-}
-
 /* ---------- the colony (public/colony.js): on a desktop Home over a scene that names plots (Space's planet), a district per
    project, built up by the tokens it has spent. Small and painted to sit in the art: no labels, a district's name on hover, the
-   total in the room's top right corner. On a send the crane of the district being worked on swings and sparks fly (.work);
-   when a district reaches a new stage it rises behind a scaffold (.rise). Never on a phone; nothing moves with reduced motion ---------- */
-.colony, .colony-total, .colony-tip { display: none; }
+   total in the room's top right corner. On a send, and while Vega's turn for it runs, tokens pour from the chat into the district
+   being worked on (.pour's streams; the district .pouring: its glow builds, its crane works, its lights flicker); when they land it
+   pulses (.land), and a district that reaches a new stage rises behind a scaffold (.rise). A worker at work trickles into its repo's
+   site (.trickling). Ambient life: rovers on the roads, blinking beacons and windows, steam over the busy sites, drifting haze, a
+   shuttle now and then. Transforms and opacity only, paused in a hidden tab (.asleep). Never on a phone; nothing moves with
+   reduced motion (the districts stand, a pour's target keeps its glow) ---------- */
+.colony, .colony-total, .colony-tip, .pour { display: none; }
 @media (min-width: 761px) {
   [data-scene] [data-view="home"] .set .colony { display: block; position: absolute; inset: 0; pointer-events: none; }
   .colony-defs { position: absolute; }
@@ -2348,22 +2333,83 @@ body.space { background: #0b0908; }
   /* the total: a crystal and 2.4M, quiet, level with the menu at the room's right */
   [data-scene] [data-view="home"] .colony-total:not([hidden]) { display: flex; position: absolute; z-index: 2; top: 1.05rem; right: 1.25rem; align-items: center; gap: .4rem; padding: .3rem .2rem; color: var(--ink-2); font: 400 .85rem var(--mono); letter-spacing: .03em; opacity: .8; cursor: default; }
   .colony-total svg { width: .62rem; height: .85rem; }
+  /* a district at work: a warm glow round its foot while tokens pour in (shown still under reduced motion: it says where) */
+  .colony .district .glow { position: absolute; left: -25%; right: -25%; top: 30%; bottom: -14%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 122 / .75), rgb(255 176 86 / .28) 50%, transparent); opacity: 0; transform: scale(.7); }
+  .colony .district.pouring .glow { opacity: 1; transform: none; }
+  .colony .flare, .colony .steam, .colony .trickle, .colony .rover, .colony .shuttle, .colony .haze, .colony .pad-glow { display: none; }
   .colony-total:hover { opacity: 1; color: var(--ink); }
 }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
-  /* a send: the jib swings round (seen side on, it shortens and comes back), its load sways, sparks fly from the work */
-  .colony .district.work .jib { animation: jib-swing 1.9s cubic-bezier(.45, 0, .3, 1) both; }
-  .colony .district.work .load { animation: load-sway 1.9s ease-in-out both; transform-box: fill-box; transform-origin: 50% 0; }
-  .colony .spark { position: absolute; width: 2.5px; height: 2.5px; margin: -1.25px; border-radius: 50%; background: #ffd892; box-shadow: 0 0 3px 1px rgb(255 190 100 / .7); opacity: 0; animation: spark .75s cubic-bezier(.2, .6, .4, 1) both; }
   /* a new stage: it rises from the ground behind a band of scaffold, the old one fading under it */
   .colony .district.rise .sprite:not(.old) { animation: rise-up 1.6s cubic-bezier(.4, 0, .2, 1) both; }
   .colony .district.rise .old { animation: rise-old 1.6s both; }
   .colony .district.rise::before { content: ""; position: absolute; left: 22%; right: 22%; height: 6%; bottom: 10%; background: repeating-linear-gradient(90deg, #8f6a26 0 1px, transparent 1px 6px), linear-gradient(#d9a23a, #d9a23a) top / 100% 1px no-repeat, linear-gradient(#d9a23a, #d9a23a) bottom / 100% 1px no-repeat; animation: rise-band 1.6s cubic-bezier(.4, 0, .2, 1) both; }
-  @keyframes jib-swing { 0% { scale: 1 1; } 40% { scale: -.55 1; } 70% { scale: -.4 1; } 100% { scale: 1 1; } }
   @keyframes load-sway { 0%, 100% { rotate: 0deg; } 30% { rotate: 9deg; } 55% { rotate: -7deg; } 80% { rotate: 3deg; } }
-  @keyframes spark { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--dx) * var(--s, 4rem)), calc(var(--dy) * var(--s, 4rem) + var(--s, 4rem) * .28)); } }
   /* the band rides the reveal's edge: the sprite shows from 90% (its ground) up, and the band's foot is at 100% minus that */
   @keyframes rise-up { 0% { clip-path: inset(90% -30% -10% -30%); } 100% { clip-path: inset(-5% -30% -10% -30%); } }
   @keyframes rise-old { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes rise-band { 0% { bottom: 10%; opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { bottom: 105%; opacity: 0; } }
+  /* ---- the pour: a stream from the chat to the district (colony.js aim(): left/top the chat's edge, --dx/--dy to the work). Each
+     mote crosses on one easing and climbs on another, so it flies an arc, launched in turn, --t long, faded at both ends */
+  [data-scene] [data-view="home"] .pour { display: block; position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: clip; }
+  .pour .stream { position: absolute; width: 0; height: 0; transition: opacity .9s ease; }
+  .pour .stream.ending { opacity: 0; }
+  .pour .mote { position: absolute; left: 0; top: 0; animation: mote-x var(--t) cubic-bezier(.6, 0, .8, .85) var(--d) infinite backwards; }
+  .pour .mote b { position: absolute; width: calc(15px * var(--z)); aspect-ratio: 1; margin: calc(-7.5px * var(--z)); border-radius: 50%;
+    background: radial-gradient(circle, #fffaea 0 12%, #ffd88e 25%, rgb(255 190 100 / .4) 40%, rgb(255 170 80 / .1) 58%, transparent 70%);
+    animation: mote-y var(--t) cubic-bezier(.15, .55, .35, 1) var(--d) infinite backwards, mote-life var(--t) linear var(--d) infinite backwards; }
+  @keyframes mote-x { from { transform: translateX(calc(var(--j) * 2.4rem)); } to { transform: translateX(var(--dx)); } }
+  @keyframes mote-y { from { transform: translateY(0); } to { transform: translateY(var(--dy)); } }
+  @keyframes mote-life { 0% { opacity: 0; scale: .5; } 10% { opacity: 1; scale: 1; } 82% { opacity: .95; scale: .72; } 100% { opacity: 0; scale: .3; } }
+  /* the district it pours into works: the glow builds slowly, the crane swings back and forth, the lamps and windows flicker */
+  .colony .district .glow { transition: opacity 4s ease, transform 4s ease; }
+  .colony .district.pouring .glow { animation: glow-breathe 3.2s ease-in-out 4s infinite; }
+  @keyframes glow-breathe { 50% { opacity: .7; transform: scale(.94); } }
+  .colony .district.pouring .jib { animation: jib-work 4.4s cubic-bezier(.45, 0, .3, 1) infinite; }
+  .colony .district.pouring .load { animation: load-sway 4.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0; }
+  .colony .district.pouring .lamp { animation: flicker 1.9s steps(1) infinite; }
+  .colony .district.pouring .lamp:nth-of-type(2n) { animation-duration: 1.3s; animation-delay: -.6s; }
+  .colony .district.pouring .sprite .w:nth-of-type(3n + 1) { animation: win-busy 1.2s steps(1) infinite; }
+  .colony .district.pouring .sprite .w:nth-of-type(4n + 2) { animation: win-busy .9s steps(1) -.4s infinite; }
+  @keyframes jib-work { 0%, 100% { scale: 1 1; } 42% { scale: -.5 1; } 58% { scale: -.42 1; } }
+  @keyframes flicker { 0%, 100% { opacity: 1; } 14% { opacity: .35; } 20% { opacity: 1; } 62% { opacity: .55; } 68% { opacity: 1; } }
+  @keyframes win-busy { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+  /* the tokens landed: a warm flare from the work, the building lifting a hair and settling */
+  .colony .flare { display: block; position: absolute; left: var(--hx); top: var(--hy); width: 130%; aspect-ratio: 1; margin: -65% 0 0 -65%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 228 168 / .75), rgb(255 190 100 / .25) 45%, transparent); opacity: 0; pointer-events: none; }
+  .colony .district.land .flare { animation: land 1.4s ease-out both; }
+  .colony .district.land .sprites { animation: land-lift 1.4s cubic-bezier(.3, 0, .2, 1) both; }
+  @keyframes land { 0% { opacity: 0; transform: scale(.3); } 22% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
+  @keyframes land-lift { 30% { transform: translateY(-1.5%); } 100% { transform: none; } }
+  /* steam over a site at work (pour or a worker): soft puffs rising from the work, spreading and fading */
+  .colony .district.busy .steam { display: block; position: absolute; left: var(--hx); top: var(--hy); width: 0; height: 0; }
+  .colony .steam i { position: absolute; width: calc(var(--s) * .34); aspect-ratio: 1; margin: calc(var(--s) * -.17); border-radius: 50%; background: radial-gradient(closest-side, rgb(218 216 238 / .55), rgb(190 190 222 / .18) 55%, transparent); opacity: 0; animation: steam 6.5s ease-out infinite; }
+  .colony .steam i:nth-child(2) { left: calc(var(--s) * .06); animation-delay: -2.2s; }
+  .colony .steam i:nth-child(3) { left: calc(var(--s) * -.05); animation-delay: -4.4s; }
+  @keyframes steam { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 18% { opacity: .75; } 100% { opacity: 0; transform: translate(calc(var(--s) * .14), calc(var(--s) * -.55)) scale(1.9); } }
+  /* a worker's trickle: thin glints falling steadily from the sky into its site */
+  .colony .district.trickling .trickle { display: block; position: absolute; left: var(--hx); top: var(--hy); width: 0; height: 0; }
+  .colony .trickle i { position: absolute; width: 2px; height: calc(var(--s) * .1); margin-left: -1px; border-radius: 1px; background: linear-gradient(transparent, #ffe2a2); opacity: 0; animation: trickle 2.6s cubic-bezier(.5, 0, 1, 1) infinite; }
+  .colony .trickle i:nth-child(2) { left: calc(var(--s) * .03); animation-delay: -.65s; }
+  .colony .trickle i:nth-child(3) { left: calc(var(--s) * -.025); animation-delay: -1.3s; }
+  .colony .trickle i:nth-child(4) { left: calc(var(--s) * .012); animation-delay: -1.95s; }
+  @keyframes trickle { 0% { opacity: 0; transform: translateY(calc(var(--s) * -1)); } 25% { opacity: .8; } 88% { opacity: .8; } 100% { opacity: 0; transform: translateY(calc(var(--s) * -.08)); } }
+  /* ambient: a few windows go dark now and then on their own clocks (colony.js draw()), the beacons breathe */
+  .colony .sprite .w.blink { animation: win-blink var(--bd, 11s) var(--bl, 0s) infinite; }
+  .colony .sprite .beacon, .colony .rover .beacon, .colony .shuttle .beacon { animation: beacon 2.8s ease-in-out infinite; animation-delay: calc(var(--k, .5) * -2.8s); }
+  @keyframes win-blink { 0%, 86%, 100% { opacity: 1; } 89%, 95% { opacity: .2; } }
+  @keyframes beacon { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+  .colony .district.pouring .sprite .w.blink:nth-of-type(n) { animation: win-busy 1s steps(1) infinite; } /* the work outranks the idle blink */
+  /* the rovers and the shuttle (colony.js: the Web Animations API moves them), painted soft as the sprites are */
+  .colony .rover { display: block; position: absolute; left: 0; top: 0; aspect-ratio: 24 / 16; will-change: transform; }
+  .colony .rover svg, .colony .shuttle svg { display: block; width: 100%; height: 100%; overflow: visible; filter: blur(.25px) saturate(.92); }
+  .colony .rover svg { filter: blur(.3px) brightness(.8) saturate(.88); } /* down to the night light the art's own hulls are in */
+  .colony .shuttle.flying { display: block; position: absolute; left: 0; top: 0; aspect-ratio: 40 / 34; opacity: 0; will-change: transform, opacity; }
+  .colony .shuttle .burn { position: absolute; left: 32%; right: 32%; top: 72%; height: 60%; border-radius: 50%; background: radial-gradient(ellipse 50% 60% at 50% 20%, #fff4d6, rgb(255 190 110 / .55) 35%, rgb(140 190 255 / .15) 65%, transparent); opacity: 0; }
+  .colony .pad-glow { display: block; position: absolute; aspect-ratio: 3 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 128 / .45), transparent); opacity: 0; }
+  /* the haze: a mist along the horizon and a faint dust over the field, drifting slowly either way */
+  .colony .haze { display: block; position: absolute; aspect-ratio: 5 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(168 180 222 / .2), transparent); animation: haze-drift 150s ease-in-out infinite alternate; }
+  .colony .haze.near { aspect-ratio: 4 / 1; background: radial-gradient(closest-side, rgb(196 186 168 / .1), transparent); animation-duration: 110s; animation-direction: alternate-reverse; }
+  @keyframes haze-drift { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
+  /* a hidden tab: all of it holds still */
+  .colony.asleep *, .pour.asleep * { animation-play-state: paused !important; }
 }

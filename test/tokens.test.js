@@ -145,7 +145,7 @@ test('no Claude folder: an empty colony, and nothing breaks', async () => {
   const w = world();
   try {
     const t = createTokens({ configDir: w.configDir, claudeDir: join(w.root, 'nothing'), cards: () => w.cards, intervalMs: 0 });
-    assert.deepEqual(await t.refresh(), { type: 'colony-state', total: 0, byProject: [], active: null, activePlot: null });
+    assert.deepEqual(await t.refresh(), { type: 'colony-state', total: 0, byProject: [], active: null, activePlot: null, homePlot: null, pour: null, trickle: [] });
     await t.close();
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });

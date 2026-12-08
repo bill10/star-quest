@@ -56,6 +56,9 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   // and the plots its districts are built on (public/colony.js), on the art's open ground
   assert.equal(space.scene.plots.length, 8);
   assert.ok(space.scene.plots.every(([x, y]) => x > 5 && x < 95 && y > 25 && y < 65));
+  // its roads, where the rovers drive: the lit road along the colony, and a loop out over the near field
+  assert.equal(space.scene.paths.length, 2);
+  assert.deepEqual(space.scene.paths[1][0], space.scene.paths[1].at(-1), 'the second is a loop');
   assert.equal(library.scene, null);
   // the small avatar beside the box on a desktop: each drawn so its head and shoulders fill the frame
   assert.deepEqual([space, library].map(t => [t.vars['--t-av-h'], t.vars['--t-av-y']]), [['18rem', '-2.2rem'], ['18rem', '-1rem']]);
@@ -131,6 +134,7 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
       'svg-pad': [{ ...MINIMAL, scene: { file: 'art.svg', pad: [50, 50] } }, /scene: art\.svg is a \.svg/],
       'bad-pad': [{ ...MINIMAL, scene: { file: 'bg.png', pad: [50, 140] } }, /scene\.pad: \[x, y\]/],
       'bad-plot': [{ ...MINIMAL, scene: { file: 'bg.png', plots: [[50, 50], [-1, 20]] } }, /scene\.plots: a list of 1 to 8/],
+      'bad-path': [{ ...MINIMAL, scene: { file: 'bg.png', paths: [[[50, 50]]] } }, /scene\.paths: up to 4 lines/],
       'many-plots': [{ ...MINIMAL, scene: { file: 'bg.png', plots: Array.from({ length: 9 }, () => [50, 50]) } }, /scene\.plots: a list of 1 to 8/],
       'svg-plots': [{ ...MINIMAL, scene: { file: 'art.svg', plots: [[50, 50]] } }, /scene: art\.svg is a \.svg/],
       'bad-avatar': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { x: '10%' } } } }, /x is not set here/],

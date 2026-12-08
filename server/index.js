@@ -3,7 +3,7 @@
 import { createServer } from 'http';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { chmodSync, existsSync, mkdirSync } from 'fs';
-import { join, dirname, sep } from 'path';
+import { basename, join, dirname, sep } from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import { WebSocketServer } from 'ws';
@@ -13,6 +13,7 @@ import { createToolStreams, handleMcpMessage, TOOLS } from './mcp.js';
 import { HOOK_EVENTS, HOOK_SPOOL, saveToolNames, startBillion } from './billion.js';
 import { createTurns } from './turns.js';
 import { createTokens } from './tokens.js';
+import { callTargets, POUR_TOOLS } from './pour.js';
 import { VEGA_HOOKS, readSpool } from './vega-hook.js';
 import { createQuests, isVegaRoutine } from './quests.js';
 import { PAGE_LINES, PAGE_MAX } from './screen.js';
@@ -174,7 +175,8 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   moneyTimer.ensure();
   // An update waiting for the workers holds the dispatch: no new quest starts under it
   // ... and so does a usage limit or a logout: a worker started under one only stops on it
-  const quests = createQuests({ configDir, billion: () => billion, broadcast, mcpUrl: () => mcpUrl, now: clock, skillBook, skillSettings: packages.settings, held: () => !!updater?.holding() || watcher.holding(), ...questOpts });
+  let colony = null; // made below: a quest's change tells it too (a worker started or finished: its trickle)
+  const quests = createQuests({ configDir, billion: () => billion, broadcast: msg => { broadcast(msg); colony?.announce(); }, mcpUrl: () => mcpUrl, now: clock, skillBook, skillSettings: packages.settings, held: () => !!updater?.holding() || watcher.holding(), ...questOpts });
   // In Vega mode the page's "next" is the next run of Vega's Daily routine: a schedule on the log by that title. Its
   // nextRunAt moves on only when the log fires it; while an update or a usage limit holds the log, an overdue one fires
   // as soon as the hold lifts, so it is no time at all (the page says Vega releases it with its routine), never a past one
@@ -183,7 +185,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     return runs.length && Date.parse(runs[0]) > clock() ? runs[0] : null;
   };
   // The colony's resource on Home (server/tokens.js): the tokens Claude Code spent per project, from its transcripts' usage numbers
-  const colony = createTokens({ configDir, claudeDir: colonyOpts.claudeDir ?? skillOpts.claudeDir, cards: () => quests.cards(), now: clock, onChange: broadcast, ...colonyOpts });
+  colony = createTokens({ configDir, claudeDir: colonyOpts.claudeDir ?? skillOpts.claudeDir, cards: () => quests.cards(), now: clock, onChange: broadcast, ...colonyOpts });
   bulletin = createBulletin({ configDir, chat, billion: () => billion, broadcast, times: bulletinTimes(readConfig(configDir).bulletinTimes), now: clock, routine });
   // Vega's heartbeat: an operating cycle every 30 minutes, every 3 while its quests move
   const wake = createWake({ configDir, billion: () => billion, busy: since => quests.busy(since), now: clock,
@@ -244,6 +246,13 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     const isBillion = auth.length === want.length && timingSafeEqual(auth, want);
     const worker = !isBillion && quests.workerOf(String(req.headers.authorization || '').replace(/^Bearer /, ''));
     if (req.headers.origin || (!isBillion && !worker)) return res.status(401).json({ error: 'Unauthorized' });
+    // A Star Quest call of Vega's in the user's turn that names a project: the turn's tokens pour into its district (server/pour.js)
+    if (isBillion && req.body?.method === 'tools/call' && POUR_TOOLS.has(req.body.params?.name) && turns.inUserTurn()) {
+      try {
+        const named = [...quests.repos().map(r => ({ key: r, name: basename(r) })), ...colony.named()];
+        colony.target(callTargets(req.body.params.name, req.body.params.arguments, { repos: quests.repos(), card: id => quests.read(id), named }));
+      } catch (err) { console.warn(`The pour's project: ${err.message}`); }
+    }
     const reply = await handleMcpMessage(req.body, chat, bulletin, { quests, backpack, wake, worker: worker || null, money: worker ? null : moneyTools, desk: join(configDir, 'billion') });
     return reply ? res.json(reply) : res.status(202).end();
   });
@@ -270,6 +279,8 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     // that may ask) nor PostToolUse (with tools run side by side, another tool's end is no answer to this one's ask)
     if ((p.hook_event_name === 'Stop' || p.hook_event_name === 'UserPromptSubmit') && !p.agent_id) billion.settle();
     if (p.hook_event_name === 'Stop' && !p.agent_id) colony.nudge(); // its turn's tokens, on Home's districts
+    // The user's turn pours into the colony while it runs (server/tokens.js turn): from its prompt to its Stop
+    if (!p.agent_id) { const t = turns.current(); colony.turn(t?.user ? t.at : null); }
     if (HOOK_EVENTS[p.hook_event_name] && !p.agent_id) billion.hook(HOOK_EVENTS[p.hook_event_name]);
     return res.status(204).end();
   });
