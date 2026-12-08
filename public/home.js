@@ -20,6 +20,7 @@ import { terminal, restartIn } from './term.js';
 import { render as md } from './md.js';
 import { dictation, readVoiceSetup } from './voice.js';
 import * as aloud from './readaloud.js';
+import { artPoint, createColony } from './colony.js';
 
 const $ = s => document.querySelector(s);
 const room = $('.room'), dlg = $('.dlg'), plate = $('.plate'), yours = $('.yours'), say = $('.say'), msgEl = $('.say .msg'), hint = $('.say .next');
@@ -456,13 +457,15 @@ const sceneArt = () => {
   return src ? art.img : null;
 };
 if (matchMedia('(min-width: 761px)').matches) sceneArt(); // its size ready for the first send; a phone never shows it
+// The colony on the scene's plots: a district per project, built up as its tokens are spent (public/colony.js)
+const colony = set && createColony({ set, art: () => (matchMedia('(min-width: 761px)').matches ? sceneArt() : null), total: room.querySelector('.colony-total') });
+if (colony) new ResizeObserver(() => colony.layout()).observe(set);
 function launch() {
   const pad = window.starQuestTheme?.theme?.scene?.pad, img = sceneArt();
   if (!ship || !pad || !img || matchMedia('(max-width: 760px), (prefers-reduced-motion: reduce)').matches) return;
-  if (!img.naturalWidth) return; // not loaded yet: this send goes without
-  const nw = img.naturalWidth, nh = img.naturalHeight, w = set.clientWidth, h = set.clientHeight, k = Math.max(w / nw, h / nh);
-  const py = parseFloat(getComputedStyle(set).backgroundPositionY) / 100 || 0;
-  const x = (w - nw * k) / 2 + pad[0] / 100 * nw * k, y = (h - nh * k) * py + pad[1] / 100 * nh * k, size = Math.max(16, nw * k * .028);
+  const at = artPoint(img, set, pad);
+  if (!at) return; // not loaded yet: this send goes without
+  const { x, y } = at, size = Math.max(16, at.nw * at.k * .028);
   ship.style.cssText = `--x: ${x}px; --y: ${y}px; --s: ${size}px; --rise: ${y + size * 3}px`;
   ship.classList.remove('go');
   void ship.offsetWidth; // a send mid-flight starts it again from the pad
@@ -497,7 +500,7 @@ form.addEventListener('submit', async e => {
   const undo = onSend({ text, note: q ? `Your answer to Q${q.n}` : '', files: sending, nonce });
   render();
   const r = await sent;
-  if (!r.error) { launch(); keepPicked(picked); return; } // gone through (the ship flies): only what was picked since is kept
+  if (!r.error) { launch(); colony?.work(); keepPicked(picked); return; } // gone through (the ship flies, the crane swings): only what was picked since is kept
   // The connection died under it: it may have arrived, so it goes once more, with its nonce, when the socket is back
   const again = !!r.dropped && !answers;
   setUnsent({ key, nonce, again });
@@ -1047,6 +1050,7 @@ function quiet(on) {
 
 server.on(state => {
   v = view(state);
+  colony?.update(state.colony);
   resend(state);
   if (term.agent) term.show(state.screen); // its header is the dialog's own: Vega, and Back
   quiet(!!state.status?.quiet);

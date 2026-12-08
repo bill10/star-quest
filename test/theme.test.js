@@ -53,6 +53,9 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   // Home's scene on a desktop: Space's colony, its ship lifting off the pad in the middle of it; Library keeps its hall
   assert.match(space.scene.src, /^\/themes\/space\/planet\.webp\?v=\d+$/);
   assert.deepEqual(space.scene.pad, [50.1, 48.4]);
+  // and the plots its districts are built on (public/colony.js), on the art's open ground
+  assert.equal(space.scene.plots.length, 8);
+  assert.ok(space.scene.plots.every(([x, y]) => x > 5 && x < 95 && y > 25 && y < 65));
   assert.equal(library.scene, null);
   // the small avatar beside the box on a desktop: each drawn so its head and shoulders fill the frame
   assert.deepEqual([space, library].map(t => [t.vars['--t-av-h'], t.vars['--t-av-y']]), [['18rem', '-2.2rem'], ['18rem', '-1rem']]);
@@ -92,7 +95,7 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
     // a talk pose of its own, a video for work, a thumbnail, a placement and an accent
     userTheme(dir, 'full', { name: 'Full', background: { file: 'art/bg.webp', veil: '#000010', menuVeil: 0.5 }, accent: '#123', thumbnail: 'bg.png',
       character: { alt: 'A fox', poses: { idle: 'me.png', talk: 'talk.apng', work: 'work.webm' }, motion: 'portrait', placement: { desktop: { height: '90svh', x: '40%' }, phone: { y: '-1rem' }, avatar: { height: '14rem', y: '4px' } } },
-      scene: { file: 'art/bg.webp', pad: [40, 60.5] } },
+      scene: { file: 'art/bg.webp', pad: [40, 60.5], plots: [[20, 50], [70.5, 55]] } },
     { 'art/bg.webp': PNG, 'bg.png': PNG, 'me.png': PNG, 'talk.apng': PNG, 'work.webm': PNG });
     const full = listThemes(dir).themes.find(t => t.id === 'full');
     assert.match(full.background, /^\/themes\/full\/art\/bg\.webp\?v=/);
@@ -104,6 +107,8 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
     assert.deepEqual(full.vars, { '--t-desk-h': '90svh', '--t-desk-x': '40%', '--t-phone-y': '-1rem', '--t-av-h': '14rem', '--t-av-y': '4px' });
     assert.match(full.scene.src, /^\/themes\/full\/art\/bg\.webp\?v=/);
     assert.deepEqual(full.scene.pad, [40, 60.5]);
+    assert.deepEqual(full.scene.plots, [[20, 50], [70.5, 55]]);
+    assert.equal(listThemes(dir).themes.find(t => t.id === 'dunes').scene, null);
 
     // each broken folder is skipped, with the reason in words; the good ones stay
     const bad = {
@@ -125,6 +130,9 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
       'gone-scene': [{ ...MINIMAL, scene: 'colony.png' }, /scene: colony\.png is not in the folder/],
       'svg-pad': [{ ...MINIMAL, scene: { file: 'art.svg', pad: [50, 50] } }, /scene: art\.svg is a \.svg/],
       'bad-pad': [{ ...MINIMAL, scene: { file: 'bg.png', pad: [50, 140] } }, /scene\.pad: \[x, y\]/],
+      'bad-plot': [{ ...MINIMAL, scene: { file: 'bg.png', plots: [[50, 50], [-1, 20]] } }, /scene\.plots: a list of 1 to 8/],
+      'many-plots': [{ ...MINIMAL, scene: { file: 'bg.png', plots: Array.from({ length: 9 }, () => [50, 50]) } }, /scene\.plots: a list of 1 to 8/],
+      'svg-plots': [{ ...MINIMAL, scene: { file: 'art.svg', plots: [[50, 50]] } }, /scene: art\.svg is a \.svg/],
       'bad-avatar': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { x: '10%' } } } }, /x is not set here/],
       'bad-motion': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, motion: 'dance' } }, /character\.motion: "dance" is not a motion; it is portrait or none/],
       'Upper': [MINIMAL, /lower-case letters/],

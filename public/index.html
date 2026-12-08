@@ -14,8 +14,11 @@
 <body>
 <!-- Home: the mock's chat stage (docs/mocks/flow.html), live on Star Quest's server. mock.css and mock.js are the mocks' own files, served from docs/mocks. -->
 <main class="room flow" data-view="home">
-<!-- the theme's art; on a desktop Home its scene, if it has one, and the ship that lifts off its pad on each send (home.js launch()) -->
+<!-- the theme's art; on a desktop Home its scene, if it has one, and the ship that lifts off its pad on each send (home.js launch()),
+     and the colony's districts on its plots (public/colony.js puts them in) -->
 <div class="set" aria-hidden="true"><i class="ship"></i></div>
+<!-- the tokens the colony has spent, small in the room's corner: decoration, its exact number on hover (public/colony.js) -->
+<div class="colony-total" aria-hidden="true" hidden><svg viewBox="0 0 12 16"><path d="M6 .5 11 5 8.6 15.5H3.4L1 5z" fill="currentColor" opacity=".35"/><path d="M6 .5 11 5 8.6 15.5H6z" fill="currentColor" opacity=".8"/><path d="M1 5h10" stroke="currentColor" stroke-width=".8"/></svg><span class="n"></span></div>
 <!-- Vega: on a phone the big figure over the art (the frame is display: contents); on a desktop a small avatar on the box's corner (mock.css) -->
 <div class="avatar">
 <img class="portrait" src="billion.svg" alt="Vega, an invented steward in a high-collared bottle-green coat, round glasses and a citron sash, holding a ledger">

@@ -113,6 +113,7 @@ export function connect({ open = () => new WebSocket(socketURL()), retryMs = 200
       case 'map-state': state.map = msg; break;
       case 'update-state': state.update = msg; break;
       case 'remote-state': state.remote = msg; break;
+      case 'colony-state': state.colony = msg; break; // the tokens spent per project, Home's districts (server/tokens.js)
       case 'theme-state':
         // The theme (Settings → Theme, server/theme.js), changed on any device: every page follows at once
         if (typeof msg.theme !== 'string' || !msg.look?.poses) return;
