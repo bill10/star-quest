@@ -6,11 +6,12 @@
 // - Each project takes a plot of the theme's scene (theme.json scene.plots), the one the server gave it (most tokens
 //   first, then kept), and is drawn at its stage: STAGES, by the log of its tokens.
 // - The pour (owner 12/7: "It doesn't need to send a rocket for every message I send... if I send a message for project
-//   A, then A's site starts building with tokens 'pour' into it"; Vega 12/7: "must be obvious at a glance"): on a send, and
-//   while Vega's turn for it runs, a bright stream (a ribbon of light, dozens of glowing tokens with short trails) arcs from
-//   the chat up into the district the turn works on (colony-state's pour: the projects its Star Quest calls name,
-//   server/pour.js; Vega's home until one does), splashing where it lands, and that district plainly works: a work-light
-//   halo, its crane swinging round with its load, welding sparks, a scaffold band climbing it. When the turn's tokens land
+//   A, then A's site starts building with tokens 'pour' into it"; Vega 12/7: "must be obvious at a glance"): on a send, a
+//   bright stream (a ribbon of light, dozens of glowing tokens with short trails) arcs from the chat up into the district
+//   the turn works on (colony-state's pour: the projects its Star Quest calls name, server/pour.js; Vega's home until one
+//   does), splashing where it lands. A short burst (POUR_S; owner: the stream "doesn't need to be there for a super long
+//   time"), then it dries up; a fresh one goes to each further district the turn moves to. That district plainly works for
+//   the whole turn: a work-light halo, its crane swinging round with its load, welding sparks, a scaffold band climbing it. When the turn's tokens land
 //   (the next count after its Stop) the district pulses, the count it gained floats up ("+42k"), and if it crossed a
 //   threshold it then rises to its new stage behind a scaffold; a new one rises from its plot. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
 // - Ambient life, so it is never a still picture: rovers on the art's roads (painted with the art, theme.json scene.sprites, each
@@ -247,7 +248,8 @@ export function createColony({ set, art, total, source = () => null }) {
   let last = null, lastPlots = null, seen = false;
   let serverPour = null, trickle = new Set(); // colony-state's pour.plots (a user's turn running) and trickle (workers at work)
   let soon = null; // a send's pour before Vega's turn has begun: { plot, until, saw (a turn's pour seen since) }
-  const streams = new Map(); // plot -> its stream: { born, ending (when it began to dry up), motes, rings, geo (its arc now) }
+  const streams = new Map(); // plot -> its stream: { born, until, ending (when it began to dry up), motes, rings, geo (its arc now) }
+  let poured = new Set(); // the plots that have had their burst: only one newly worked on (or a send) gets another
 
   const scene = () => window.starQuestTheme?.theme?.scene ?? null;
   const plots = () => scene()?.plots ?? null;
@@ -373,20 +375,25 @@ export function createColony({ set, art, total, source = () => null }) {
     if (!moving() && streams.size) { streams.clear(); cancelAnimationFrame(frame); frame = 0; ctx.clearRect(0, 0, box.width, box.height); } // gone at once, not faded
     for (const [plot, st] of streams) if (!flowing.has(plot) && st.ending == null) st.ending = clock; // it dries up, the tokens in flight land
     for (const plot of flowing) {
-      const st = streams.get(plot);
-      if (!st) streams.set(plot, { plot, born: clock, ending: null, motes: [], due: 0, rings: [], ringAt: 0, geo: null });
-      else if (st.ending != null) { // poured into again before it dried up: it comes back up from as bright as it still is, with a new burst
-        st.born = clock - Math.max(0, 1 - (clock - st.ending) / FADE_OUT) * FADE_IN;
-        st.ending = null;
+      if (poured.has(plot)) continue;
+      const st = streams.get(plot), until = clock + POUR_S;
+      if (!st) streams.set(plot, { plot, born: clock, until, ending: null, motes: [], due: 0, rings: [], ringAt: 0, geo: null });
+      else {
+        if (st.ending != null) { // poured into again before it dried up: it comes back up from as bright as it still is, with a new burst
+          st.born = clock - Math.max(0, 1 - (clock - st.ending) / FADE_OUT) * FADE_IN;
+          st.ending = null;
+        }
+        st.until = until;
       }
     }
+    poured = flowing;
     aim();
     run();
   }
 
   // --- The pour, drawn on a canvas over the veil and under the box: a ribbon of liquid light along a gentle arc from the box's top
-  // edge to the district's work, dozens of glowing tokens with short trails flowing along it (a burst as the turn begins, then a
-  // steady flow), a glow at the spout and a splash where it lands, rings running out over the ground. Sized from the art, so it
+  // edge to the district's work, dozens of glowing tokens with short trails flowing along it (denser at first, then a
+  // steady flow, for POUR_S in all), a glow at the spout and a splash where it lands, rings running out over the ground. Sized from the art, so it
   // reads the same at any desktop width, and plain enough to read in a still frame. One frame loop for all the streams, run only
   // while one flows on a shown tab (a hidden tab gets no frames: it holds still)
   const canvas = doc.createElement('canvas');
@@ -407,6 +414,7 @@ export function createColony({ set, art, total, source = () => null }) {
   // where a token is at t of its flight, off the arc's middle by off (a narrow braid, gathered at both ends)
   const at = (g, t, off) => { const [x, y] = bez(g, t), [nx, ny] = normal(g, t), w = off * Math.sin(Math.PI * t) ** .7; return [x + nx * w, y + ny * w]; };
   const RATE = 30, BURST = 80, BURST_S = 1.4, FADE_IN = .3, FADE_OUT = .8;
+  const POUR_S = 2.5; // how long a stream pours from the box before it dries up, in seconds
 
   // Each stream from the chat to its district's work, where they are drawn now
   function aim() {
@@ -457,6 +465,7 @@ export function createColony({ set, art, total, source = () => null }) {
   // A stream's frame: new tokens launched, each moved on and drawn with its trail, the ribbon, the spout and the splash. False
   // once it has dried up and its last token has landed
   function step(st, dt) {
+    if (st.ending == null && clock >= st.until) st.ending = clock; // its burst is over: the site works on without it
     const g = st.geo, age = clock - st.born, end = st.ending == null ? 0 : clock - st.ending;
     const a = Math.min(1, age / FADE_IN) * (st.ending == null ? 1 : Math.max(0, 1 - end / FADE_OUT));
     if (!g) return st.ending == null; // nowhere to draw it now: it waits (or goes, if it has stopped)
@@ -526,10 +535,12 @@ export function createColony({ set, art, total, source = () => null }) {
     return st.ending == null || a > 0 || st.motes.length > 0 || st.rings.length > 0;
   }
   const stamp = (x, y, size, alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(dot, x - size / 2, y - size / 2, size, size); ctx.globalAlpha = 1; };
-  // A send (the form, or a tapped choice): the pour starts now, at Vega's home, and goes where the turn's work takes it
+  // A send (the form, or a tapped choice): a burst now, at Vega's home (the site a running turn works on), and one more at
+  // each other site the turn's work takes it to
   function pourSoon() {
     if (!last) return;
     soon = { plot: last.homePlot, until: Date.now() + 8000, saw: !!serverPour };
+    poured = new Set(); // each send pours, even into a site already at work
     syncPour();
     setTimeout(syncPour, 8100);
   }
