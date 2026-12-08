@@ -1,6 +1,6 @@
 {
   "name": "star-quest",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Star Quest: a game UI for talking to Vega, an agent that runs your work with Claude Code: quests, a party of workers in git worktrees, a bulletin and a backpack.",
   "license": "MIT",
   "type": "module",

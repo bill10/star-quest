@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.10.1] - 2026-12-08
+
+### Fixed
+
+- **Money: unusual-charge notes are no longer cut mid-word, and show a short merchant name.** Vega's reason now appears whole on Home and the Bulletin (one over 500 characters is cut between words, with "…"). A bank's ACH line shows as just the payee, without its ID fields or the account holder's name. Items already posted keep their old words.
+
 ## [0.10.0] - 2026-12-08
 
 ### Changed
