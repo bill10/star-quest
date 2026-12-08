@@ -5,12 +5,14 @@
 // protects: "the pour is a handful of 3px dots that most people would not notice" (Vega's check of #27, 12/7): obvious at a glance
 // protects: "The whole site is just a static image. Nothing is moving there" / "It doesn't need to send a rocket for every message I
 //   send... if I send a message for project A, then A's site starts building with tokens 'pour' into it" (owner 12/7)
+// protects: "The token stream from the chat box to the site doesn't need to be there for a super long time." (owner)
 // fails_when: on a desktop the avatar is taller than 128px or not standing on the box's top edge, it covers the box's words, tools,
 //   input or the VEGA tag, Space's scene isn't behind Home, a send still launches a rocket; on a phone Vega isn't the big figure it
 //   was; the projects' districts aren't on their plots at their stages above the box, a name shows without a hover, a send doesn't
 //   pour from the chat (into Vega's home at once, then into the project the turn reads), the stream is a few faint dots rather than
 //   a bright ribbon of dozens of tokens, the target district doesn't plainly work while it pours (halo, crane, welding, scaffold
-//   band), the pour outlives the turn, landed tokens don't float their count up, a tapped choice doesn't pour, a worker's site doesn't trickle, landed tokens don't pulse, a
+//   band), the stream stays up for the whole turn rather than a short burst (or the site stops working when the stream does, or a
+//   send mid-turn pours nothing), the pour outlives the turn, landed tokens don't float their count up, a tapped choice doesn't pour, a worker's site doesn't trickle, landed tokens don't pulse, a
 //   stage crossed doesn't rise, the colony has no rovers, blinking lights, haze or shuttle, any of it keeps moving in a hidden tab
 //   or moves under reduced motion, or anything of it shows on a phone; a painted rover faces another way than it drives, or a
 //   site being worked on has no moving crew (owner 12/8: "The rovers only face one way even when they drive diagonally" / "The
@@ -98,6 +100,46 @@ test('phone Home keeps the big Vega over the theme\'s own art, and no colony or 
   }
 });
 
+test('desktop Home: a long turn pours a short burst, then its site works on with no stream; a send mid-turn bursts again', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+  const dir = seededDir(), claudeDir = mkdtempSync(join(tmpdir(), 'sq-claude-'));
+  seedQuests(dir);
+  seedColony(dir, claudeDir);
+  const was = process.env.FAKE_STEP_MS;
+  process.env.FAKE_STEP_MS = '5000'; // the scripted Vega's turn runs some 20 s
+  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 }, colony: { claudeDir } });
+  const page = await chrome();
+  try {
+    await app.colony.refresh();
+    await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1440, height: 900 });
+    await page.until('document.querySelector(".say .msg:not(:empty)") && document.querySelector(".colony .district")?.style.left');
+    await page.until('(() => { const i = new Image(); i.src = starQuestTheme.theme.scene.src; return i.complete; })()');
+    const send = words => page.evaluate(`(i => { i.value = ${JSON.stringify(words)}; i.closest("form").requestSubmit(); })(document.querySelector("#say"))`);
+    const pouring = '[...document.querySelectorAll(".colony .district.pouring")].map(d => d.dataset.stage).join()';
+    await send('Water the plants on Sunday');
+    await page.until('document.querySelector(".set").colony.streams().length === 1', 2000);
+    await page.until('!document.querySelector(".set").colony.pour().length', 9000);
+    await new Promise(r => setTimeout(r, 1000));
+    assert.equal(await page.evaluate('document.querySelector(".set").colony.pour().length'), 0, 'no stream comes back while the turn goes on');
+    assert.equal(await page.evaluate(pouring), 'crowned', 'the site is still at work');
+    await send('And the balcony ones');
+    await page.until('document.querySelector(".set").colony.streams().length === 1', 2000);
+    // refused after all: its burst stops, the running turn's site works on
+    await page.evaluate('document.querySelector(".set").colony.pourOff(), 1');
+    await page.until('!document.querySelector(".set").colony.streams().length', 500);
+    assert.equal(await page.evaluate(pouring), 'crowned');
+    await page.until('!document.querySelector(".set").colony.pour().length', 6000);
+    // another turn takes the open one's place (an interrupt, then a message from another window): it bursts too
+    await page.evaluate('(c => { const s = c.colony, d = s.districts().find(d => d.pouring); const st = at => ({ type: "colony-state", total: 1, byProject: s.districts().map(x => ({ name: x.name, plot: x.plot, tokens: 3e7 })), homePlot: d.plot, trickle: [], pour: { plots: [d.plot], at } }); s.update(st(1)); s.update(st(2)); })(document.querySelector(".set")), 1');
+    assert.equal(await page.evaluate('document.querySelector(".set").colony.streams().length'), 1, 'a new turn bursts');
+  } finally {
+    if (was == null) delete process.env.FAKE_STEP_MS; else process.env.FAKE_STEP_MS = was;
+    await page.close();
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(claudeDir, { recursive: true, force: true });
+  }
+});
+
 // The colony: made-up transcripts (test/demo.js seedColony) in a scratch Claude dir, for the demo board's quests
 const DISTRICTS = `[...document.querySelectorAll('.colony .district')].map(d => { const r = d.getBoundingClientRect(); return { stage: d.dataset.stage, x: r.left + r.width / 2, y: r.top + r.height * .9, w: r.width, shown: getComputedStyle(d).display !== 'none', hidden: d.closest('[aria-hidden="true"]') !== null }; })`;
 test('desktop Home: a district per project at its stage; a send pours into the project it is about, workers trickle, the colony lives, a stage crossed rises', { skip: !CHROME && 'no Chrome to drive' }, async () => {
@@ -167,7 +209,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.trickling .trickle i")).animationName'), 'trickle');
 
     // a send naming finnamon: the pour starts from the chat at once, into Vega's home (crowned), and once the turn reads a finnamon
-    // quest (mid-turn) it pours into finnamon's tower, which works; the turn over, the pour stops
+    // quest (mid-turn) a fresh burst goes into finnamon's tower, which works; the turn over, the tower stops working
     await page.until('(() => { const i = new Image(); i.src = starQuestTheme.theme.scene.src; return i.complete; })()');
     const pouring = '[...document.querySelectorAll(".colony .district.pouring")].map(d => d.dataset.stage).join()';
     await page.evaluate('(i => { i.value = "Finnamon: export the pantry list"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
