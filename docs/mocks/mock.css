@@ -2333,10 +2333,16 @@ body.space { background: #0b0908; }
   /* the total: a crystal and 2.4M, quiet, level with the menu at the room's right */
   [data-scene] [data-view="home"] .colony-total:not([hidden]) { display: flex; position: absolute; z-index: 2; top: 1.05rem; right: 1.25rem; align-items: center; gap: .4rem; padding: .3rem .2rem; color: var(--ink-2); font: 400 .85rem var(--mono); letter-spacing: .03em; opacity: .8; cursor: default; }
   .colony-total svg { width: .62rem; height: .85rem; }
-  /* a district at work: a warm glow round its foot while tokens pour in (shown still under reduced motion: it says where) */
-  .colony .district .glow { position: absolute; left: -25%; right: -25%; top: 30%; bottom: -14%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 122 / .75), rgb(255 176 86 / .28) 50%, transparent); opacity: 0; transform: scale(.7); }
-  .colony .district.pouring .glow { opacity: 1; transform: none; }
-  .colony .flare, .colony .steam, .colony .trickle, .colony .rover, .colony .shuttle, .colony .haze, .colony .pad-glow { display: none; }
+  /* a district at work: a warm work-light halo round the plot while tokens pour in, light pooled on its ground and a glow
+     through it (shown still under reduced motion: it says where). Screen-blended, so it lights the art rather than covering it */
+  .colony .district .glow { position: absolute; left: -45%; right: -45%; top: 18%; bottom: -22%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 214 140 / .8), rgb(255 180 90 / .38) 45%, rgb(255 160 70 / .1) 75%, transparent); mix-blend-mode: screen; opacity: 0; transform: scale(.7); }
+  .colony .district .halo { position: absolute; left: -38%; right: -38%; top: 78%; aspect-ratio: 3.2 / 1; translate: 0 -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 200 120 / .12) 30%, rgb(255 222 150 / .5) 64%, rgb(255 200 110 / .22) 80%, transparent); mix-blend-mode: screen; opacity: 0; transform: scale(.6); }
+  .colony .district.pouring .glow, .colony .district.pouring .halo { opacity: 1; transform: none; }
+  .colony .rig { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; filter: blur(.3px) saturate(.92); }
+  .colony .district.pouring .rig { opacity: 1; }
+  .colony .beam { opacity: 0; }
+  .colony .district.pouring .beam { opacity: 1; }
+  .colony .flare, .colony .ring, .colony .gain, .colony .band, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .rover, .colony .shuttle, .colony .haze, .colony .pad-glow { display: none; }
   .colony-total:hover { opacity: 1; color: var(--ink); }
 }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
@@ -2344,40 +2350,58 @@ body.space { background: #0b0908; }
   .colony .district.rise .sprite:not(.old) { animation: rise-up 1.6s cubic-bezier(.4, 0, .2, 1) both; }
   .colony .district.rise .old { animation: rise-old 1.6s both; }
   .colony .district.rise::before { content: ""; position: absolute; left: 22%; right: 22%; height: 6%; bottom: 10%; background: repeating-linear-gradient(90deg, #8f6a26 0 1px, transparent 1px 6px), linear-gradient(#d9a23a, #d9a23a) top / 100% 1px no-repeat, linear-gradient(#d9a23a, #d9a23a) bottom / 100% 1px no-repeat; animation: rise-band 1.6s cubic-bezier(.4, 0, .2, 1) both; }
-  @keyframes load-sway { 0%, 100% { rotate: 0deg; } 30% { rotate: 9deg; } 55% { rotate: -7deg; } 80% { rotate: 3deg; } }
   /* the band rides the reveal's edge: the sprite shows from 90% (its ground) up, and the band's foot is at 100% minus that */
   @keyframes rise-up { 0% { clip-path: inset(90% -30% -10% -30%); } 100% { clip-path: inset(-5% -30% -10% -30%); } }
   @keyframes rise-old { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes rise-band { 0% { bottom: 10%; opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { bottom: 105%; opacity: 0; } }
-  /* ---- the pour: a stream from the chat to the district (colony.js aim(): left/top the chat's edge, --dx/--dy to the work). Each
-     mote crosses on one easing and climbs on another, so it flies an arc, launched in turn, --t long, faded at both ends */
+  /* ---- the pour: a ribbon of light and the tokens flowing along it from the chat to the district, drawn on .pour's canvas
+     (colony.js step()), over the veil and under the box */
   [data-scene] [data-view="home"] .pour { display: block; position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: clip; }
-  .pour .stream { position: absolute; width: 0; height: 0; transition: opacity .9s ease; }
-  .pour .stream.ending { opacity: 0; }
-  .pour .mote { position: absolute; left: 0; top: 0; animation: mote-x var(--t) cubic-bezier(.6, 0, .8, .85) var(--d) infinite backwards; }
-  .pour .mote b { position: absolute; width: calc(15px * var(--z)); aspect-ratio: 1; margin: calc(-7.5px * var(--z)); border-radius: 50%;
-    background: radial-gradient(circle, #fffaea 0 12%, #ffd88e 25%, rgb(255 190 100 / .4) 40%, rgb(255 170 80 / .1) 58%, transparent 70%);
-    animation: mote-y var(--t) cubic-bezier(.15, .55, .35, 1) var(--d) infinite backwards, mote-life var(--t) linear var(--d) infinite backwards; }
-  @keyframes mote-x { from { transform: translateX(calc(var(--j) * 2.4rem)); } to { transform: translateX(var(--dx)); } }
-  @keyframes mote-y { from { transform: translateY(0); } to { transform: translateY(var(--dy)); } }
-  @keyframes mote-life { 0% { opacity: 0; scale: .5; } 10% { opacity: 1; scale: 1; } 82% { opacity: .95; scale: .72; } 100% { opacity: 0; scale: .3; } }
-  /* the district it pours into works: the glow builds slowly, the crane swings back and forth, the lamps and windows flicker */
-  .colony .district .glow { transition: opacity 4s ease, transform 4s ease; }
-  .colony .district.pouring .glow { animation: glow-breathe 3.2s ease-in-out 4s infinite; }
-  @keyframes glow-breathe { 50% { opacity: .7; transform: scale(.94); } }
-  .colony .district.pouring .jib { animation: jib-work 4.4s cubic-bezier(.45, 0, .3, 1) infinite; }
-  .colony .district.pouring .load { animation: load-sway 4.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0; }
+  .pour canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* the district it pours into works, plain at a glance: the halo comes up and breathes, the crane swings right round (the jib
+     through its mast to the other side and back) with its trolley running out and its load hoisting, the work light under it on,
+     welding flashes and sparks at the work, a glowing scaffold band climbing the building, the lamps and windows flickering */
+  .colony .district .glow, .colony .district .halo, .colony .rig { transition: opacity 1.2s ease, transform 1.2s cubic-bezier(.2, .7, .3, 1); }
+  .colony .rig { transform-origin: 80% 90%; transform: scaleY(.2); }
+  .colony .district.pouring .rig { transform: none; }
+  .colony .district.pouring .glow { animation: glow-breathe 2.6s ease-in-out 1.2s infinite; }
+  .colony .district.pouring .halo { animation: halo-breathe 2.6s ease-in-out 1.2s infinite; }
+  @keyframes glow-breathe { 50% { opacity: .72; transform: scale(.95); } }
+  @keyframes halo-breathe { 50% { opacity: .65; transform: scale(1.06); } }
+  .colony .district.pouring .jib { animation: jib-work 6s cubic-bezier(.45, 0, .3, 1) infinite; }
+  .colony .district.pouring .load { animation: trolley 6s ease-in-out infinite; }
+  .colony .district.pouring .cable { animation: hoist 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0; }
+  .colony .district.pouring .box { animation: hoist-box 3s ease-in-out infinite; }
+  .colony .district.pouring .beam { animation: beam 3s ease-in-out infinite; }
+  @keyframes jib-work { 0%, 8% { scale: 1 1; } 42%, 54% { scale: -1 1; } 88%, 100% { scale: 1 1; } }
+  @keyframes trolley { 0%, 100% { translate: 0 0; } 25% { translate: 6px 0; } 50% { translate: 9px 0; } 75% { translate: 3px 0; } }
+  @keyframes hoist { 0%, 100% { scale: 1 1; } 50% { scale: 1 .4; } }
+  @keyframes hoist-box { 0%, 100% { translate: 0 0; } 50% { translate: 0 calc(var(--L) * -.6px); } }
+  @keyframes beam { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
   .colony .district.pouring .lamp { animation: flicker 1.9s steps(1) infinite; }
   .colony .district.pouring .lamp:nth-of-type(2n) { animation-duration: 1.3s; animation-delay: -.6s; }
   .colony .district.pouring .sprite .w:nth-of-type(3n + 1) { animation: win-busy 1.2s steps(1) infinite; }
   .colony .district.pouring .sprite .w:nth-of-type(4n + 2) { animation: win-busy .9s steps(1) -.4s infinite; }
-  @keyframes jib-work { 0%, 100% { scale: 1 1; } 42% { scale: -.5 1; } 58% { scale: -.42 1; } }
   @keyframes flicker { 0%, 100% { opacity: 1; } 14% { opacity: .35; } 20% { opacity: 1; } 62% { opacity: .55; } 68% { opacity: 1; } }
   @keyframes win-busy { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+  /* welding at the work: a blue-white arc flashing in bursts, sparks spraying out from it and falling */
+  .colony .district.pouring .weld { display: block; position: absolute; left: var(--hx); top: var(--hy); width: 46%; aspect-ratio: 1; margin: -23% 0 0 -23%; border-radius: 50%; background: radial-gradient(closest-side, #fff 0 9%, rgb(214 238 255 / .95) 17%, rgb(150 205 255 / .45) 36%, rgb(120 180 255 / .12) 60%, transparent); mix-blend-mode: screen; animation: weld 1.7s steps(1) infinite; }
+  @keyframes weld { 0%, 100% { opacity: .35; } 6% { opacity: 1; } 10% { opacity: .5; } 14% { opacity: 1; } 22% { opacity: .3; } 46% { opacity: .95; } 50% { opacity: .4; } 53% { opacity: 1; } 60% { opacity: .3; } 78% { opacity: .9; } 82% { opacity: .35; } }
+  .colony .district.pouring .sparks { display: block; position: absolute; left: var(--hx); top: var(--hy); width: 0; height: 0; }
+  .colony .sparks i { position: absolute; width: max(3.5px, calc(var(--s) * .034)); aspect-ratio: 1; margin: calc(max(3.5px, calc(var(--s) * .034)) / -2); border-radius: 50%; background: #fffbea; box-shadow: 0 0 5px 2px rgb(255 214 130 / .95), 0 0 12px 3px rgb(255 170 80 / .45); opacity: 0; animation: spark 1.1s cubic-bezier(.2, .6, .5, 1) infinite; }
+  @keyframes spark { 0% { opacity: 1; translate: 0 0; } 55% { opacity: 1; translate: calc(var(--sx) * var(--s)) calc(var(--sy) * var(--s)); } 100% { opacity: 0; translate: calc(var(--sx) * var(--s) * 1.3) calc((var(--sy) + .26) * var(--s)); } }
+  /* the scaffold band: a lit ring of scaffolding climbing the building and coming down again, glowing as it goes */
+  .colony .district.pouring .band { display: block; position: absolute; left: 24%; right: 24%; height: 5%; border-radius: 1px; background: repeating-linear-gradient(90deg, #ffd27a 0 1px, transparent 1px 5px), linear-gradient(#ffe2a0, #ffe2a0) top / 100% 1px no-repeat, linear-gradient(#ffe2a0, #ffe2a0) bottom / 100% 1px no-repeat, rgb(255 190 100 / .18); box-shadow: 0 0 10px 3px rgb(255 190 100 / .55), 0 0 2px rgb(255 230 170 / .9); animation: band-climb 5.2s ease-in-out infinite; }
+  @keyframes band-climb { 0%, 100% { bottom: 12%; opacity: .7; } 50% { bottom: calc(100% - var(--hy) - 2%); opacity: 1; } }
   /* the tokens landed: a warm flare from the work, the building lifting a hair and settling */
-  .colony .flare { display: block; position: absolute; left: var(--hx); top: var(--hy); width: 130%; aspect-ratio: 1; margin: -65% 0 0 -65%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 228 168 / .75), rgb(255 190 100 / .25) 45%, transparent); opacity: 0; pointer-events: none; }
+  .colony .flare { display: block; position: absolute; left: var(--gx, var(--hx)); top: var(--gy, var(--hy)); width: 130%; aspect-ratio: 1; margin: -65% 0 0 -65%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 228 168 / .75), rgb(255 190 100 / .25) 45%, transparent); opacity: 0; pointer-events: none; }
   .colony .district.land .flare { animation: land 1.4s ease-out both; }
   .colony .district.land .sprites { animation: land-lift 1.4s cubic-bezier(.3, 0, .2, 1) both; }
+  /* and a ring runs out over its ground, and what it gained floats up from the work and fades (colony.js: "+42k") */
+  .colony .district.land .ring { display: block; position: absolute; left: -30%; right: -30%; top: 90%; aspect-ratio: 3.2 / 1; translate: 0 -50%; border-radius: 50%; border: max(2px, calc(var(--s) * .018)) solid rgb(255 228 168 / .95); box-shadow: 0 0 12px rgb(255 200 110 / .7), inset 0 0 10px rgb(255 200 110 / .5); animation: ring-out 1.2s cubic-bezier(.2, .6, .3, 1) both; }
+  @keyframes ring-out { 0% { opacity: 1; transform: scale(.25); } 100% { opacity: 0; transform: scale(1.35); } }
+  .colony .district.land .gain { display: block; position: absolute; left: var(--gx, var(--hx)); top: var(--gy, var(--hy)); translate: -50% -100%; color: #ffe8b4; font: 600 max(1.1rem, calc(var(--s) * .17)) / 1 var(--mono); letter-spacing: .02em; white-space: nowrap; text-shadow: 0 0 6px rgb(255 190 90 / .9), 0 0 16px rgb(255 170 70 / .6), 0 1px 2px rgb(0 0 0 / .6); animation: gain-up 1.5s cubic-bezier(.2, .7, .3, 1) both; }
+  @keyframes gain-up { 0% { opacity: 0; transform: translateY(10%) scale(.8); } 14% { opacity: 1; transform: translateY(-40%) scale(1.08); } 30% { transform: translateY(-80%) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-260%); } }
   @keyframes land { 0% { opacity: 0; transform: scale(.3); } 22% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
   @keyframes land-lift { 30% { transform: translateY(-1.5%); } 100% { transform: none; } }
   /* steam over a site at work (pour or a worker): soft puffs rising from the work, spreading and fading */
@@ -2386,13 +2410,15 @@ body.space { background: #0b0908; }
   .colony .steam i:nth-child(2) { left: calc(var(--s) * .06); animation-delay: -2.2s; }
   .colony .steam i:nth-child(3) { left: calc(var(--s) * -.05); animation-delay: -4.4s; }
   @keyframes steam { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 18% { opacity: .75; } 100% { opacity: 0; transform: translate(calc(var(--s) * .14), calc(var(--s) * -.55)) scale(1.9); } }
-  /* a worker's trickle: thin glints falling steadily from the sky into its site */
+  /* a worker's trickle: a thin steady fall of glints from the sky into its site, lighter than a send's pour but seen */
   .colony .district.trickling .trickle { display: block; position: absolute; left: var(--hx); top: var(--hy); width: 0; height: 0; }
-  .colony .trickle i { position: absolute; width: 2px; height: calc(var(--s) * .1); margin-left: -1px; border-radius: 1px; background: linear-gradient(transparent, #ffe2a2); opacity: 0; animation: trickle 2.6s cubic-bezier(.5, 0, 1, 1) infinite; }
-  .colony .trickle i:nth-child(2) { left: calc(var(--s) * .03); animation-delay: -.65s; }
-  .colony .trickle i:nth-child(3) { left: calc(var(--s) * -.025); animation-delay: -1.3s; }
-  .colony .trickle i:nth-child(4) { left: calc(var(--s) * .012); animation-delay: -1.95s; }
-  @keyframes trickle { 0% { opacity: 0; transform: translateY(calc(var(--s) * -1)); } 25% { opacity: .8; } 88% { opacity: .8; } 100% { opacity: 0; transform: translateY(calc(var(--s) * -.08)); } }
+  .colony .trickle i { position: absolute; width: 3px; height: calc(var(--s) * .16); margin-left: -1.5px; border-radius: 2px; background: linear-gradient(transparent, #ffe6b0); box-shadow: 0 0 5px rgb(255 200 110 / .7); opacity: 0; animation: trickle 2.4s cubic-bezier(.5, 0, 1, 1) infinite; }
+  .colony .trickle i:nth-child(2) { left: calc(var(--s) * .04); animation-delay: -.4s; }
+  .colony .trickle i:nth-child(3) { left: calc(var(--s) * -.035); animation-delay: -.8s; }
+  .colony .trickle i:nth-child(4) { left: calc(var(--s) * .015); animation-delay: -1.2s; }
+  .colony .trickle i:nth-child(5) { left: calc(var(--s) * -.015); animation-delay: -1.6s; }
+  .colony .trickle i:nth-child(6) { left: calc(var(--s) * .028); animation-delay: -2s; }
+  @keyframes trickle { 0% { opacity: 0; transform: translateY(calc(var(--s) * -1.1)); } 20% { opacity: .9; } 88% { opacity: .9; } 100% { opacity: 0; transform: translateY(calc(var(--s) * -.1)); } }
   /* ambient: a few windows go dark now and then on their own clocks (colony.js draw()), the beacons breathe */
   .colony .sprite .w.blink { animation: win-blink var(--bd, 11s) var(--bl, 0s) infinite; }
   .colony .sprite .beacon, .colony .rover .beacon, .colony .shuttle .beacon { animation: beacon 2.8s ease-in-out infinite; animation-delay: calc(var(--k, .5) * -2.8s); }

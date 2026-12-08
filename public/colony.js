@@ -6,12 +6,13 @@
 // - Each project takes a plot of the theme's scene (theme.json scene.plots), the one the server gave it (most tokens
 //   first, then kept), and is drawn at its stage: STAGES, by the log of its tokens.
 // - The pour (owner 12/7: "It doesn't need to send a rocket for every message I send... if I send a message for project
-//   A, then A's site starts building with tokens 'pour' into it"): on a send, and while Vega's turn for it runs, a stream
-//   of small glowing motes flows from the chat up into the district the turn works on (colony-state's pour: the
-//   projects its Star Quest calls name, server/pour.js; Vega's home until one does), and that district works: its crane
-//   swings, its lights flicker, a soft glow builds under it. When the turn's tokens land (the next count after its Stop)
-//   the district pulses, and if it crossed a threshold it rises to its new stage behind a scaffold; a new one rises from
-//   its plot. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
+//   A, then A's site starts building with tokens 'pour' into it"; Vega 12/7: "must be obvious at a glance"): on a send, and
+//   while Vega's turn for it runs, a bright stream (a ribbon of light, dozens of glowing tokens with short trails) arcs from
+//   the chat up into the district the turn works on (colony-state's pour: the projects its Star Quest calls name,
+//   server/pour.js; Vega's home until one does), splashing where it lands, and that district plainly works: a work-light
+//   halo, its crane swinging round with its load, welding sparks, a scaffold band climbing it. When the turn's tokens land
+//   (the next count after its Stop) the district pulses, the count it gained floats up ("+42k"), and if it crossed a
+//   threshold it then rises to its new stage behind a scaffold; a new one rises from its plot. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
 // - Ambient life, so it is never a still picture: rovers on the art's roads, beacons and windows blinking on their own
 //   clocks, steam over the sites at work, haze drifting, and every minute or two a shuttle landing on the pad and leaving.
 //   No rocket per send any more (#25's ship): the shuttle is the colony's own traffic.
@@ -48,6 +49,7 @@ export const DEFS = `<svg class="colony-defs" width="0" height="0" aria-hidden="
 <linearGradient id="cq-dome" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#e6e5f0"/><stop offset=".6" stop-color="#b6b6cd"/><stop offset="1" stop-color="#7c7c9c"/></linearGradient>
 <linearGradient id="cq-glass" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#dff8ff"/><stop offset=".55" stop-color="#85c6dc"/><stop offset="1" stop-color="#46668a"/></linearGradient>
 <radialGradient id="cq-ground"><stop offset="0" stop-color="#b8a07a" stop-opacity=".85"/><stop offset=".6" stop-color="#9c8664" stop-opacity=".6"/><stop offset="1" stop-color="#8a7759" stop-opacity="0"/></radialGradient>
+<linearGradient id="cq-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1cc" stop-opacity=".75"/><stop offset=".7" stop-color="#ffd58a" stop-opacity=".2"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></linearGradient>
 <radialGradient id="cq-glow"><stop offset="0" stop-color="#ffbb5e" stop-opacity=".55"/><stop offset="1" stop-color="#ffbb5e" stop-opacity="0"/></radialGradient>
 <filter id="cq-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".9"/></filter>
 <filter id="cq-bloom" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.8"/></filter>
@@ -98,14 +100,18 @@ function tower(cx, w, top, base, lit) {
 const dome = (cx, base, rx, ry, glass = false) => `<path d="M${cx - rx} ${base}a${rx} ${ry} 0 0 1 ${rx * 2} 0a${rx} ${rx * .3} 0 0 1 ${-rx * 2} 0z" fill="url(#cq-${glass ? 'glass' : 'dome'})" ${ln()}/>`
   + `<path d="M${cx - rx * .6} ${base - ry * .78}Q${cx} ${base - ry * .35} ${cx + rx * .6} ${base - ry * .78}M${cx - rx * .92} ${base - ry * .38}Q${cx} ${base + ry * .1} ${cx + rx * .92} ${base - ry * .38}M${cx - rx * .3} ${base - ry * .96}L${cx - rx * .4} ${base + rx * .28}M${cx + rx * .3} ${base - ry * .96}L${cx + rx * .4} ${base + rx * .28}" fill="none" stroke="${OUT}" stroke-opacity=".3" stroke-width=".35"/>`
   + `<path d="M${cx - rx} ${base}a${rx} ${rx * .3} 0 0 0 ${rx * 2} 0" fill="none" stroke="${WIN}" stroke-width="1.3" opacity=".85"/>`;
-// a crane: its lattice mast at x up to top, the jib (class jib: it swings on a send) out over the work, its load hanging
+// a crane: its lattice mast at x up to top, the jib (class jib: it swings while tokens pour in) out over the work, its load
+// hanging from a trolley that runs along the jib (class load), the cable hoisting (cable, box: --L its length), and a work light
+// shining down from the trolley (beam: lit only while it works)
 function crane(x, top, reach = 26, load = 18) {
-  const lattice = [];
+  const lattice = [], tx = x - reach + 5;
   for (let y = 89; y > top + 3; y -= 3.4) lattice.push(`M${x - 1.1} ${y}L${x + 1.1} ${y - 3.4}`);
-  return `<g class="crane"><path d="M${x - 1.1} 90V${top}M${x + 1.1} 90V${top}${lattice.join('')}" stroke="${CRANE}" stroke-width=".5" fill="none"/>`
-    + `<g class="jib" style="transform-origin:${x}px ${top}px"><path d="M${x - reach} ${top}H${x + 9}M${x - reach} ${top + 1.5}H${x + 9}M${x - reach} ${top + 1.5}L${x} ${top - 5}L${x + 9} ${top}" stroke="${CRANE}" stroke-width=".55" fill="none"/>`
+  return `<g class="crane"><path d="M${x - 1.1} 90V${top}M${x + 1.1} 90V${top}${lattice.join('')}" stroke="${CRANE}" stroke-width=".7" fill="none"/>`
+    + `<g class="jib" style="transform-origin:${x}px ${top}px"><path d="M${x - reach} ${top}H${x + 9}M${x - reach} ${top + 1.5}H${x + 9}M${x - reach} ${top + 1.5}L${x} ${top - 5}L${x + 9} ${top}" stroke="${CRANE}" stroke-width=".8" fill="none"/>`
     + `<rect x="${x + 5.5}" y="${top - .6}" width="4.5" height="3.4" fill="#4b4f6b" ${ln(.35)}/>`
-    + `<g class="load"><line x1="${x - reach + 5}" y1="${top + 1.5}" x2="${x - reach + 5}" y2="${top + load}" stroke="#20243a" stroke-width=".35"/><rect x="${x - reach + 2.7}" y="${top + load}" width="4.6" height="3.2" fill="#9297b3" ${ln(.35)}/></g></g>`
+    + `<g class="load" style="--L:${load}"><path class="beam" d="M${tx - .8} ${top + 2}L${tx + .8} ${top + 2}L${tx + 7} 90L${tx - 7} 90Z" fill="url(#cq-beam)"/>`
+    + `<rect x="${tx - 1.6}" y="${top + .6}" width="3.2" height="1.6" fill="#4b4f6b"/><circle cx="${tx}" cy="${top + 2.2}" r=".55" fill="${WIN_HOT}" class="spot"/>`
+    + `<line class="cable" x1="${tx}" y1="${top + 1.5}" x2="${tx}" y2="${top + load}" stroke="#20243a" stroke-width=".4"/><rect class="box" x="${tx - 2.3}" y="${top + load}" width="4.6" height="3.2" fill="#9297b3" ${ln(.35)}/></g></g>`
     + `<rect x="${x - 2.1}" y="${top + 1.2}" width="4.2" height="3.4" rx=".5" fill="${CRANE_D}"/><rect x="${x - 1.3}" y="${top + 1.9}" width="2.6" height="1.3" fill="${WIN}"/>`
     + `<circle cx="${x}" cy="${top - 5.6}" r=".7" fill="#ff7a5c" class="beacon"/></g>`;
 }
@@ -143,6 +149,10 @@ const SPRITES = [
 // Where the work is, per stage, in the sprite's box: the pour lands there, steam rises and a worker's trickle falls to it
 const HOT = [[40, 86], [40, 64], [46, 70], [39, 34], [40, 25]];
 export const spriteSvg = stage => `<svg viewBox="0 0 80 100" class="sprite" data-stage="${STAGES[stage].name}" focusable="false">${SPRITES[stage]()}</svg>`;
+// A stage drawn with no crane (a survey, a crowned tower) gets a work crane while tokens pour into it (mock.css .rig): every
+// site at work has its crane swinging
+const RIG = [() => crane(64, 54, 22, 14), null, null, null, () => crane(74, 24, 26, 26)];
+export const rigSvg = stage => (RIG[stage] ? `<svg viewBox="0 0 80 100" class="rig" focusable="false">${RIG[stage]()}</svg>` : '');
 
 // --- Where a point of the art is on the room: the scene covers the set, at its background-position (mock.css). img: the
 // scene, loaded for its size. { x, y, k } in px, k the art's scale; null before it has loaded
@@ -205,7 +215,7 @@ export function createColony({ set, art, total, source = () => null }) {
   let last = null, lastPlots = null, seen = false;
   let serverPour = null, trickle = new Set(); // colony-state's pour.plots (a user's turn running) and trickle (workers at work)
   let soon = null; // a send's pour before Vega's turn has begun: { plot, until, saw (a turn's pour seen since) }
-  const streams = new Map(); // plot -> its stream
+  const streams = new Map(); // plot -> its stream: { born, ending (when it began to dry up), motes, rings, geo (its arc now) }
 
   const scene = () => window.starQuestTheme?.theme?.scene ?? null;
   const plots = () => scene()?.plots ?? null;
@@ -229,8 +239,9 @@ export function createColony({ set, art, total, source = () => null }) {
     d.el.style.setProperty('--s', `${(p.nw * p.k * .095 * depthAt(at[1])).toFixed(1)}px`);
   }
   function draw(d, stage, from = null) {
+    d.drawn = stage; // the stage its sprite shows (d.stage runs ahead of it while a rise waits for the pulse)
     d.el.dataset.stage = STAGES[stage].name;
-    d.el.querySelector('.sprites').innerHTML = `${from == null || from < 0 ? '' : spriteSvg(from).replace('class="sprite"', 'class="sprite old"')}${spriteSvg(stage)}`;
+    d.el.querySelector('.sprites').innerHTML = `${from == null || from < 0 ? '' : spriteSvg(from).replace('class="sprite"', 'class="sprite old"')}${spriteSvg(stage)}${rigSvg(stage)}`;
     const [hx, hy] = HOT[stage];
     d.el.style.setProperty('--hx', `${hx / .8}%`);
     d.el.style.setProperty('--hy', `${hy}%`);
@@ -246,8 +257,10 @@ export function createColony({ set, art, total, source = () => null }) {
   function make(i, p) {
     const el = doc.createElement('div');
     el.className = 'district';
-    // its glow while tokens pour in, the sprites, the flare when they land, steam over a site at work, a worker's trickle
-    el.innerHTML = '<i class="glow"></i><div class="sprites"></div><i class="flare"></i><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i></span><i class="hit"></i>';
+    // its work-light halo while tokens pour in, the sprites, a glowing scaffold band climbing it, welding flashes and sparks at
+    // the work, the flare, ring and count when they land, steam over a site at work, a worker's trickle
+    const sparks = Array.from({ length: 10 }, (_, k) => `<i style="--sx:${((Math.random() * 2 - 1) * .32).toFixed(2)};--sy:${(-.06 - Math.random() * .22).toFixed(2)};animation-delay:${(-k * .13 - Math.random() * .1).toFixed(2)}s"></i>`).join('');
+    el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="band"></i><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="gain"></b><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><i class="hit"></i>`;
     el.style.setProperty('--k', Math.random().toFixed(2)); // its beacons' phase
     const d = { el, name: p.name, stage: -1, tokens: 0 };
     const hit = el.querySelector('.hit');
@@ -272,14 +285,25 @@ export function createColony({ set, art, total, source = () => null }) {
     for (const [i, d] of shown) if (!want.has(i)) { d.el.remove(); shown.delete(i); hide(); } // its tip goes with it (no pointerleave comes)
     for (const [i, p] of want) {
       const d = shown.get(i) ?? make(i, p), stage = stageOf(p.tokens);
-      // new tokens landed on it (a turn's, once it ended and was counted; a worker's): it pulses
-      if (seen && d.tokens && p.tokens > d.tokens && moving()) replay(d.el, 'land');
+      // new tokens landed on it (a turn's, once it ended and was counted; a worker's): it pulses, a ring runs out over its
+      // ground and the count it gained floats up from the work and fades ("+42k")
+      const landed = seen && d.tokens && p.tokens > d.tokens && moving();
+      if (landed) {
+        // pinned to the work as drawn now, so a rise just after doesn't move the count or the flare mid-flight
+        const [gx, gy] = HOT[d.drawn ?? stage] ?? HOT[stage];
+        d.el.style.setProperty('--gx', `${gx / .8}%`);
+        d.el.style.setProperty('--gy', `${gy}%`);
+        d.el.querySelector('.gain').textContent = `+${shortTokens(p.tokens - d.tokens)}`;
+        replay(d.el, 'land');
+      }
       d.name = p.name; d.tokens = p.tokens;
       if (d.stage !== stage) {
-        // a district that grew since the page had it rises to its new stage; on the first state everything just stands
-        const rise = seen && stage > d.stage && moving();
-        draw(d, stage, rise ? d.stage : null);
-        if (rise) replay(d.el, 'rise');
+        // a district that grew since the page had it rises to its new stage, just after the pulse when tokens landed; on the
+        // first state everything just stands
+        const rise = seen && stage > d.stage && moving(), from = d.drawn ?? d.stage; // from what is on screen, even with a rise still waiting
+        clearTimeout(d.riseTimer);
+        if (rise && landed) d.riseTimer = setTimeout(() => { draw(d, d.stage, from); replay(d.el, 'rise'); }, RISE_AFTER);
+        else { draw(d, stage, rise ? from : null); if (rise) replay(d.el, 'rise'); }
         d.stage = stage;
       }
       place(d, at[i]);
@@ -301,48 +325,167 @@ export function createColony({ set, art, total, source = () => null }) {
   function syncPour() {
     const target = new Set(pourPlots().filter(p => shown.has(p)));
     for (const [i, d] of shown) {
-      d.el.classList.toggle('pouring', target.has(i)); // its glow builds, its crane works, its lights flicker
+      d.el.classList.toggle('pouring', target.has(i)); // its halo builds, its crane works, sparks fly, its scaffold band glows
       d.el.classList.toggle('trickling', trickle.has(i));
       d.el.classList.toggle('busy', target.has(i) || trickle.has(i)); // steam over the site
     }
-    const flowing = moving() ? target : new Set(); // nothing flows under reduced motion: the glow alone says where
-    for (const [plot, el] of streams) {
-      if (flowing.has(plot)) continue;
-      streams.delete(plot);
-      el.classList.add('ending'); // fades out (mock.css), the motes in flight with it
-      setTimeout(() => el.remove(), 1000);
+    const flowing = moving() ? target : new Set(); // nothing flows under reduced motion: the halo alone says where
+    if (!moving() && streams.size) { streams.clear(); cancelAnimationFrame(frame); frame = 0; ctx.clearRect(0, 0, box.width, box.height); } // gone at once, not faded
+    for (const [plot, st] of streams) if (!flowing.has(plot) && st.ending == null) st.ending = clock; // it dries up, the tokens in flight land
+    for (const plot of flowing) {
+      const st = streams.get(plot);
+      if (!st) streams.set(plot, { plot, born: clock, ending: null, motes: [], due: 0, rings: [], ringAt: 0, geo: null });
+      else if (st.ending != null) { // poured into again before it dried up: it comes back up from as bright as it still is, with a new burst
+        st.born = clock - Math.max(0, 1 - (clock - st.ending) / FADE_OUT) * FADE_IN;
+        st.ending = null;
+      }
     }
-    for (const plot of flowing) if (!streams.has(plot)) streams.set(plot, stream());
     aim();
+    run();
   }
-  // A stream of small glowing motes, each launched in turn from the chat and curving up into the district (mock.css .mote:
-  // the outer element moves across, the inner one up, on different easings, so each flies an arc)
-  const MOTES = 26, FLIGHT = 2.6;
-  function stream() {
-    const el = doc.createElement('div');
-    el.className = 'stream';
-    for (let i = 0; i < MOTES; i++) {
-      const m = doc.createElement('i');
-      m.className = 'mote';
-      m.style.cssText = `--t:${(FLIGHT * (.85 + Math.random() * .3)).toFixed(2)}s;--d:${(i * FLIGHT / MOTES).toFixed(2)}s;--j:${(Math.random() * 2 - 1).toFixed(2)};--z:${(.7 + Math.random() * .6).toFixed(2)}`;
-      m.append(doc.createElement('b'));
-      el.append(m);
-    }
-    pourEl.append(el);
-    return el;
+
+  // --- The pour, drawn on a canvas over the veil and under the box: a ribbon of liquid light along a gentle arc from the box's top
+  // edge to the district's work, dozens of glowing tokens with short trails flowing along it (a burst as the turn begins, then a
+  // steady flow), a glow at the spout and a splash where it lands, rings running out over the ground. Sized from the art, so it
+  // reads the same at any desktop width, and plain enough to read in a still frame. One frame loop for all the streams, run only
+  // while one flows on a shown tab (a hidden tab gets no frames: it holds still)
+  const canvas = doc.createElement('canvas');
+  pourEl.append(canvas);
+  const ctx = canvas.getContext('2d');
+  let clock = 0, frame = 0, then = 0, unit = 8, box = { left: 0, top: 0 }, ratio = 1;
+  // a token's glow: a white-hot core in a warm gold halo, drawn once and stamped
+  const dot = doc.createElement('canvas');
+  dot.width = dot.height = 64;
+  {
+    const g = dot.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    [[0, 'rgb(255 253 244 / 1)'], [.16, 'rgb(255 240 200 / 1)'], [.3, 'rgb(255 208 120 / .7)'], [.5, 'rgb(255 176 80 / .22)'], [1, 'rgb(255 160 70 / 0)']].forEach(([o, c]) => r.addColorStop(o, c));
+    g.fillStyle = r;
+    g.fillRect(0, 0, 64, 64);
   }
+  const bez = (g, t) => { const u = 1 - t; return [u * u * g.x0 + 2 * u * t * g.cx + t * t * g.x1, u * u * g.y0 + 2 * u * t * g.cy + t * t * g.y1]; };
+  const normal = (g, t) => { const dx = 2 * (1 - t) * (g.cx - g.x0) + 2 * t * (g.x1 - g.cx), dy = 2 * (1 - t) * (g.cy - g.y0) + 2 * t * (g.y1 - g.cy), l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; };
+  // where a token is at t of its flight, off the arc's middle by off (a narrow braid, gathered at both ends)
+  const at = (g, t, off) => { const [x, y] = bez(g, t), [nx, ny] = normal(g, t), w = off * Math.sin(Math.PI * t) ** .7; return [x + nx * w, y + ny * w]; };
+  const RATE = 30, BURST = 80, BURST_S = 1.4, FADE_IN = .3, FADE_OUT = .8;
+
   // Each stream from the chat to its district's work, where they are drawn now
   function aim() {
-    if (!streams.size) return;
-    const from = source(), s = set.getBoundingClientRect();
-    for (const [plot, el] of streams) {
-      const d = shown.get(plot);
-      if (!d || !from) { el.style.visibility = 'hidden'; continue; } // no chat to leave from (yet): none shows, rather than from a corner
-      const r = d.el.getBoundingClientRect(), [hx, hy] = HOT[d.stage];
-      const x0 = from.x - s.left, y0 = from.y - s.top, x1 = r.left + hx / 80 * r.width - s.left, y1 = r.top + hy / 100 * r.height - s.top;
-      el.style.cssText = `left:${x0.toFixed(1)}px;top:${y0.toFixed(1)}px;--dx:${(x1 - x0).toFixed(1)}px;--dy:${(y1 - y0).toFixed(1)}px`;
+    const r = pourEl.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    box = r; ratio = dpr;
+    const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const img = art(), p = img && artPoint(img, set, [50, 50]);
+    if (p) unit = p.nw * p.k * .0056; // a token about 8px across on a 1440 wide window, scaled with the art
+    const from = source();
+    for (const st of streams.values()) {
+      const d = shown.get(st.plot);
+      if (!d || !from) { st.geo = null; continue; } // no chat to leave from (yet): none shows, rather than from a corner
+      const e = d.el.getBoundingClientRect(), [hx, hy] = HOT[d.drawn ?? d.stage];
+      const x0 = from.x - r.left, y0 = from.y - r.top, x1 = e.left + hx / 80 * e.width - r.left, y1 = e.top + hy / 100 * e.height - r.top;
+      // a gentle arc: its middle bowed up off the straight line, as a thrown stream falls into place
+      const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+      let nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
+      if (ny > 0) { nx = -nx; ny = -ny; }
+      st.geo = { x0, y0, x1, y1, cx: (x0 + x1) / 2 + nx * len * .2, cy: (y0 + y1) / 2 + ny * len * .2, len };
     }
   }
+
+  function run() {
+    if (frame || !streams.size || doc.hidden) return;
+    then = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0;
+    const gap = (now - then) / 1000, dt = gap > .25 ? .05 : gap; // a long gap (a hidden tab) picks up where it was; a slow frame keeps real time
+    then = now;
+    clock += dt;
+    if (Math.min(2, window.devicePixelRatio || 1) !== ratio) aim(); // moved to a screen of another density, or zoomed: redrawn sharp
+    ctx.clearRect(0, 0, box.width, box.height);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [plot, st] of streams) {
+      if (!step(st, dt)) streams.delete(plot);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // on while a stream has somewhere to be drawn; a hidden tab keeps its last frame (held still), and a stream with no chat
+    // to leave from waits for the next layout or state to aim it and start the frames again
+    if (doc.hidden) return;
+    if ([...streams.values()].some(st => st.geo)) frame = requestAnimationFrame(tick);
+    else ctx.clearRect(0, 0, box.width, box.height);
+  }
+  // A stream's frame: new tokens launched, each moved on and drawn with its trail, the ribbon, the spout and the splash. False
+  // once it has dried up and its last token has landed
+  function step(st, dt) {
+    const g = st.geo, age = clock - st.born, end = st.ending == null ? 0 : clock - st.ending;
+    const a = Math.min(1, age / FADE_IN) * (st.ending == null ? 1 : Math.max(0, 1 - end / FADE_OUT));
+    if (!g) return st.ending == null; // nowhere to draw it now: it waits (or goes, if it has stopped)
+    const u = unit, flight = Math.min(2.2, Math.max(1.1, g.len / (u * 70)));
+    if (st.ending == null) {
+      st.due += dt * (RATE + BURST * Math.exp(-age / BURST_S)); // denser as the turn begins, then steady
+      for (; st.due >= 1; st.due--) st.motes.push({ t0: clock - st.due / (RATE + BURST), dur: flight * (.88 + Math.random() * .24), off: (Math.random() * 2 - 1) * u * 1.6, z: .75 + Math.random() * .5, hot: Math.random() < .25 });
+    }
+    // the ribbon: a tapered band of light along the arc, a brighter core, and light flowing up it
+    if (a > 0) {
+      const N = 36, left = [], right = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, [x, y] = bez(g, t), [nx, ny] = normal(g, t), w = u * (.45 + 1.1 * Math.sin(Math.PI * Math.min(1, t * 1.15)) ** .6);
+        left.push([x + nx * w, y + ny * w]); right.push([x - nx * w, y - ny * w]);
+      }
+      const band = (scale, style) => {
+        ctx.beginPath();
+        left.forEach(([x, y], i) => { const [cx, cy] = bez(g, i / N), sx = cx + (x - cx) * scale, sy = cy + (y - cy) * scale; i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+        for (let i = N; i >= 0; i--) { const [x, y] = right[i], [cx, cy] = bez(g, i / N); ctx.lineTo(cx + (x - cx) * scale, cy + (y - cy) * scale); }
+        ctx.fillStyle = style;
+        ctx.fill();
+      };
+      band(2.4, `rgb(255 170 80 / ${.07 * a})`);
+      band(1.2, `rgb(255 196 110 / ${.16 * a})`);
+      band(.45, `rgb(255 232 180 / ${.32 * a})`);
+      ctx.beginPath();
+      for (let i = 0; i <= N; i++) { const [x, y] = bez(g, i / N); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.setLineDash([u * 1.6, u * 2.6]);
+      ctx.lineDashOffset = -clock * u * 26;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = u * .42;
+      ctx.strokeStyle = `rgb(255 246 222 / ${.55 * a})`;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // the spout, where it leaves the box
+      stamp(g.x0, g.y0, u * 5.5, .75 * a);
+    }
+    // the tokens
+    ctx.lineCap = 'round';
+    st.motes = st.motes.filter(m => {
+      const k = (clock - m.t0) / m.dur;
+      if (k >= 1) { if (clock - st.ringAt > .38) { st.rings.push(clock); st.ringAt = clock; } return false; } // landed: a splash
+      if (k < 0) return true;
+      const t = k - Math.sin(2 * Math.PI * k) * .05, life = Math.min(1, k * 8) * (k > .85 ? 1 - (k - .85) / .15 * .5 : 1);
+      const [x, y] = at(g, t, m.off), [tx, ty] = at(g, Math.max(0, t - .085), m.off), size = u * m.z * life;
+      const trail = ctx.createLinearGradient(tx, ty, x, y);
+      trail.addColorStop(0, 'rgb(255 190 100 / 0)');
+      trail.addColorStop(1, m.hot ? 'rgb(255 248 230 / .75)' : 'rgb(255 214 140 / .6)');
+      ctx.strokeStyle = trail;
+      ctx.lineWidth = size * .6;
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
+      stamp(x, y, size * (m.hot ? 3.4 : 2.8), m.hot ? 1 : .85);
+      return true;
+    });
+    // the splash: a glow on the work and rings running out over its ground (flattened: the ground is seen from above and in front)
+    if (a > 0 || st.motes.length) stamp(g.x1, g.y1, u * (7 + Math.sin(clock * 6) * .8), .7 * Math.max(a, .4));
+    st.rings = st.rings.filter(r0 => {
+      const k = (clock - r0) / .9;
+      if (k >= 1) return false;
+      ctx.beginPath();
+      ctx.ellipse(g.x1, g.y1, u * (1 + 6 * k), u * (1 + 6 * k) * .42, 0, 0, Math.PI * 2);
+      ctx.lineWidth = u * .32 * (1 - k * .6);
+      ctx.strokeStyle = `rgb(255 226 160 / ${.85 * (1 - k)})`;
+      ctx.stroke();
+      return true;
+    });
+    return st.ending == null || a > 0 || st.motes.length > 0 || st.rings.length > 0;
+  }
+  const stamp = (x, y, size, alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(dot, x - size / 2, y - size / 2, size, size); ctx.globalAlpha = 1; };
   // A send (the form, or a tapped choice): the pour starts now, at Vega's home, and goes where the turn's work takes it
   function pourSoon() {
     if (!last) return;
@@ -353,9 +496,9 @@ export function createColony({ set, art, total, source = () => null }) {
   // The send didn't go after all (an answer the server refused): its pour stops, unless a turn's is under way
   function pourOff() { soon = null; syncPour(); }
 
-  // a class that plays once: added again from the start, taken off when it has played (mock.css: rise 1.6 s, land 1.4 s). A
+  // a class that plays once: added again from the start, taken off when it has played (mock.css: rise 1.6 s, land 1.6 s). A
   // timer per class, so a pulse and a rise at once never end each other
-  const SPAN = { rise: 1600, land: 1400 }, timers = new WeakMap();
+  const SPAN = { rise: 1600, land: 1600 }, timers = new WeakMap(), RISE_AFTER = 700;
   function replay(el, cls) {
     el.classList.remove(cls);
     void el.offsetWidth;
@@ -437,6 +580,7 @@ export function createColony({ set, art, total, source = () => null }) {
     const h = doc.hidden;
     layer.classList.toggle('asleep', h);
     pourEl.classList.toggle('asleep', h);
+    if (!h) run(); // the pour's frames go on (none come while hidden)
     for (const a of [...rovers.map(r => r.anim), ...(flight ?? [])]) { if (h && a.playState === 'running') a.pause(); else if (!h && a.playState === 'paused') a.play(); }
   }
   doc.addEventListener('visibilitychange', sleep);
@@ -459,7 +603,9 @@ export function createColony({ set, art, total, source = () => null }) {
   const api = {
     update, pourSoon, pourOff, shuttle, layout,
     districts: () => [...shown.entries()].map(([plot, d]) => ({ plot, name: d.name, stage: STAGES[d.stage].name, pouring: d.el.classList.contains('pouring'), trickling: d.el.classList.contains('trickling') })),
-    streams: () => [...streams.keys()],
+    // the streams flowing now (not drying up), and each one's arc and tokens in flight, in the viewport's px
+    streams: () => [...streams.values()].filter(st => st.ending == null).map(st => st.plot),
+    pour: () => [...streams.values()].map(st => ({ plot: st.plot, ending: st.ending != null, motes: st.motes.filter(m => clock >= m.t0).length, from: st.geo && { x: st.geo.x0 + box.left, y: st.geo.y0 + box.top }, to: st.geo && { x: st.geo.x1 + box.left, y: st.geo.y1 + box.top } })),
   };
   set.colony = api; // for the tests and the demo's screenshots: call a shuttle in, read what is drawn
   return api;

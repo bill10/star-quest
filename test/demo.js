@@ -2,7 +2,7 @@
 // a throwaway config dir seeded with a short thread: Home for manual checks and
 // screenshots, with no Claude usage.
 //   npm run demo [-- port]      then open http://localhost:<port>
-// Say "ask …" to have Vega put a question to you, "exit" to have it quit (Star Quest restarts it). Name a project in a message
+// Each of your turns spends about 42k made-up tokens, which land on the site it poured into when it ends. Say "ask …" to have Vega put a question to you, "exit" to have it quit (Star Quest restarts it). Name a project in a message
 // ("Finnamon: export the pantry list") and Vega reads one of its quests mid-turn, so Home's colony pours into Finnamon's site;
 // any other message pours into Vega's home. The scripted workers on the In progress quests trickle into their repos' sites. The Bulletin opens on a
 // morning bulletin: four open questions and two notes (one new since it), with thirty past ones folded under it. The Quests
@@ -224,6 +224,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { fakeSkillsHome, fakeInstaller } = await import('./fake-skills.js');
   const skillHome = await fakeSkillsHome();
   seedColony(dir, skillHome.claude);
+  process.env.FAKE_SPEND ||= join(skillHome.claude, 'projects', projectKey(join(realpathSync(dir), 'billion')), 'demo.jsonl'); // each turn's tokens land on the colony
   const app = await startServer({ configDir: dir, port: Number(process.argv[2]) || 7078, billion: { command: fakeBillion }, quests: { worker: { command: fakeWorker }, gh: demoGh }, keys: { run: demoKeys },
     skills: { home: skillHome.home, claudeDir: skillHome.claude, run: fakeInstaller() } });
   seedBulletin(app);

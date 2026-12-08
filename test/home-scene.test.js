@@ -2,13 +2,15 @@
 // protects: "Home backdrop. The avatar now takes too much space. It can be just a small one besides VEGA box. And then there is a lot
 //   of room above the chat area. On the phone, it keeps what it is now." (owner 12/7)
 // protects: "Why is the planet construction site static when I send messages" (owner 12/7): the colony grows with the tokens spent
+// protects: "the pour is a handful of 3px dots that most people would not notice" (Vega's check of #27, 12/7): obvious at a glance
 // protects: "The whole site is just a static image. Nothing is moving there" / "It doesn't need to send a rocket for every message I
 //   send... if I send a message for project A, then A's site starts building with tokens 'pour' into it" (owner 12/7)
 // fails_when: on a desktop the avatar is taller than 128px or not standing on the box's top edge, it covers the box's words, tools,
 //   input or the VEGA tag, Space's scene isn't behind Home, a send still launches a rocket; on a phone Vega isn't the big figure it
 //   was; the projects' districts aren't on their plots at their stages above the box, a name shows without a hover, a send doesn't
-//   pour from the chat (into Vega's home at once, then into the project the turn reads), the target district doesn't work while it
-//   pours, the pour outlives the turn, a tapped choice doesn't pour, a worker's site doesn't trickle, landed tokens don't pulse, a
+//   pour from the chat (into Vega's home at once, then into the project the turn reads), the stream is a few faint dots rather than
+//   a bright ribbon of dozens of tokens, the target district doesn't plainly work while it pours (halo, crane, welding, scaffold
+//   band), the pour outlives the turn, landed tokens don't float their count up, a tapped choice doesn't pour, a worker's site doesn't trickle, landed tokens don't pulse, a
 //   stage crossed doesn't rise, the colony has no rovers, blinking lights, haze or shuttle, any of it keeps moving in a hidden tab
 //   or moves under reduced motion, or anything of it shows on a phone
 // seam=docs/mocks/mock.css .avatar, the colony, .pour; public/home.js pourFrom, colony.pourSoon(); public/colony.js; server/pour.js
@@ -149,23 +151,29 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     const pouring = '[...document.querySelectorAll(".colony .district.pouring")].map(d => d.dataset.stage).join()';
     await page.evaluate('(i => { i.value = "Finnamon: export the pantry list"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
     await page.until(`${pouring} === "crowned"`, 2000);
-    const stream = await page.evaluate(`(s => { const r = s.getBoundingClientRect(), p = document.querySelector(".plate").getBoundingClientRect(); return { motes: s.querySelectorAll(".mote b").length, anim: getComputedStyle(s.querySelector(".mote b")).animationName, y: r.top, plate: p.top, hidden: document.querySelector(".pour").getAttribute("aria-hidden") }; })(document.querySelector(".pour .stream"))`);
-    assert.ok(stream.motes >= 12 && /mote-y/.test(stream.anim), `a stream of motes (${stream.motes}, ${stream.anim})`);
+    await new Promise(r => setTimeout(r, 600));
+    // dozens of tokens in flight half a second in, and the canvas lit along the way: a ribbon, not a few dots
+    const stream = await page.evaluate(`(() => { const [s] = document.querySelector(".set").colony.pour(), p = document.querySelector(".plate").getBoundingClientRect(), c = document.querySelector(".pour canvas");
+      const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 60) lit++;
+      return { motes: s.motes, y: s.from.y, plate: p.top, lit: lit / Math.min(2, devicePixelRatio) ** 2, hidden: document.querySelector(".pour").getAttribute("aria-hidden") }; })()`);
+    assert.ok(stream.motes >= 24, `dozens of tokens in flight (${stream.motes})`);
+    assert.ok(stream.lit > 4000, `a bright stream on the canvas (${stream.lit} px lit)`);
     assert.ok(Math.abs(stream.y - stream.plate) < 2, `it leaves from the chat's top edge (${stream.y}, ${stream.plate})`);
     assert.equal(stream.hidden, 'true', 'decoration only');
     await page.until(`${pouring} === "tower"`, 6000);
-    assert.equal(await page.evaluate('document.querySelectorAll(".pour .stream:not(.ending)").length'), 1, 'one stream, into finnamon\'s');
-    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.pouring .jib")).animationName'), 'jib-work', 'its crane works');
-    assert.ok(await page.evaluate('+getComputedStyle(document.querySelector(".district.pouring .glow")).opacity') > 0, 'its glow builds');
-    await page.until(`${pouring} === "" && !document.querySelector(".pour .stream")`, 15000);
+    assert.equal(await page.evaluate('document.querySelector(".set").colony.streams().length'), 1, 'one stream, into finnamon\'s');
+    const work = await page.evaluate(`Object.fromEntries([".jib", ".load", ".weld", ".sparks i", ".band"].map(s => [s, getComputedStyle(document.querySelector(".district.pouring " + s)).animationName]))`);
+    assert.deepEqual(work, { '.jib': 'jib-work', '.load': 'trolley', '.weld': 'weld', '.sparks i': 'spark', '.band': 'band-climb' }, 'its crane swings, welding flashes, a scaffold band climbs');
+    await page.until('+getComputedStyle(document.querySelector(".district.pouring .halo")).opacity > .5', 2000); // its work-light halo comes up
+    await page.until(`${pouring} === "" && !document.querySelector(".set").colony.pour().length`, 15000);
 
     // a tapped choice is a send too: a question, then its button
     await page.evaluate('(i => { i.value = "ask about the merge"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
     await page.until('document.querySelector(".pick")', 10000);
-    await page.until(`${pouring} === "" && !document.querySelector(".pour .stream")`, 15000);
+    await page.until(`${pouring} === "" && !document.querySelector(".set").colony.pour().length`, 15000);
     await page.evaluate('document.querySelector(".pick").click(), 1');
-    await page.until('document.querySelector(".pour .stream:not(.ending)")', 1000);
-    await page.until(`${pouring} === "" && !document.querySelector(".pour .stream")`, 15000);
+    await page.until('document.querySelector(".set").colony.streams().length', 1000);
+    await page.until(`${pouring} === "" && !document.querySelector(".set").colony.pour().length`, 15000);
 
     // a hidden tab: everything holds still
     await page.evaluate('Object.defineProperty(document, "hidden", { configurable: true, get: () => true }), document.dispatchEvent(new Event("visibilitychange")), 1');
@@ -182,6 +190,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await app.colony.refresh();
     await page.until('document.querySelector(".colony .district.rise")', 3000);
     assert.equal(await page.evaluate('document.querySelector(".colony .district.land")?.dataset.stage'), 'scaffold', 'the tokens landing pulse');
+    assert.deepEqual(await page.evaluate('(g => [g.textContent, getComputedStyle(g).animationName])(document.querySelector(".colony .district.land .gain"))'), ['+90k', 'gain-up'], 'and float their count up');
     assert.equal(await page.evaluate('document.querySelector(".colony .district.rise").dataset.stage'), 'scaffold');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.rise .sprite:not(.old)")).animationName'), 'rise-up');
     await page.until('!document.querySelector(".colony .district.rise") && !document.querySelector(".sprite.old")', 4000);
@@ -194,7 +203,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.equal(await page.evaluate('document.querySelector(".set").colony.shuttle()'), false, 'no shuttle');
     await page.evaluate('(i => { i.value = "And the balcony ones"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
     await page.until('document.querySelector(".colony .district.pouring")', 3000);
-    assert.equal(await page.evaluate('document.querySelector(".pour .stream")'), null, 'no stream');
+    assert.equal(await page.evaluate('document.querySelector(".set").colony.pour().length'), 0, 'no stream');
     assert.equal(await page.evaluate(`document.getAnimations().filter(a => a.effect?.target?.closest?.('.colony, .pour')).length`), 0, 'nothing animates');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.pouring .glow")).opacity'), '1', 'the glow stands still where it pours');
 
