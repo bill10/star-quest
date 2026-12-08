@@ -3,7 +3,7 @@
 // fails_when: a stage's threshold moves without its docs, a project with tokens shows nothing, or the readout misreads a count
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exactTokens, rigSvg, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
+import { CREW, crewHtml, exactTokens, headingView, rigSvg, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
 
 test('five stages by the log of the tokens: survey, scaffold, low building, tower, crowned', () => {
   assert.deepEqual(STAGES.map(s => [s.name, s.at]), [['survey', 1], ['scaffold', 100e3], ['low', 1e6], ['tower', 5e6], ['crowned', 20e6]]);
@@ -28,4 +28,30 @@ test('the readout: short in the corner, exact on hover', () => {
   assert.deepEqual([0, 830, 999, 12_345, 950e3, 2.4e6, 34.88e6, 1.2e9].map(shortTokens), ['0', '830', '999', '12k', '950k', '2.4M', '35M', '1.2B']);
   assert.equal(shortTokens(999_600), '1M');
   assert.equal(exactTokens(2_412_345), '2,412,345 tokens spent');
+});
+
+// protects: "The rovers only face one way even when they drive diagonally" (owner 12/8)
+// fails_when: a leg's heading on screen picks a view facing another way, or a left-hand heading isn't the right-hand view mirrored
+test('a rover faces where it drives: the view for each heading on screen, the left-hand ones mirrored', () => {
+  const view = (dx, dy) => ROVER_VIEWS[headingView(dx, dy)];
+  // [cell, mirrored]: cells are toward the viewer, down-right, right, up-right, away
+  for (const [dx, dy, want] of [[1, 0, [2, false]], [-1, 0, [2, true]], [0, 1, [0, false]], [0, -1, [4, false]], [1, 1, [1, false]], [-1, 1, [1, true]], [1, -1, [3, false]], [-1, -1, [3, true]],
+    [75, 10, [2, false]], [-92, 36, [1, true]], [-45, -40, [3, true]], [5, -40, [4, false]]]) assert.deepEqual(view(dx, dy), want, `${dx}, ${dy}`);
+  assert.equal(new Set(ROVER_VIEWS.map(String)).size, 8, 'eight headings, eight views');
+});
+
+// protects: "The people on the construction sites don't move" (owner 12/8)
+// fails_when: a stage has no crew, a worker stands off its sprite's box or up in the sky, or a pacer starts walking backwards
+test('every stage has a crew of three on its ground: a welder at the work, a carrier and a walker who start at the left of their walk', () => {
+  assert.equal(CREW.length, STAGES.length);
+  for (let i = 0; i < STAGES.length; i++) {
+    const html = crewHtml(i), men = [...html.matchAll(/<i class="(\w+)(?: aloft)?" style="left:([\d.]+)%;top:([\d.]+)%;--dx:(-?[\d.]+);--dy:(-?[\d.]+)"/g)];
+    assert.deepEqual(men.map(m => m[1]), ['welder', 'carrier', 'walker'], STAGES[i].name);
+    for (const [, role, left, top, dx] of men) {
+      assert.ok(+left > 5 && +left < 100 && +top > 60 && +top < 100, `${STAGES[i].name} ${role} on its box (${left}%, ${top}%)`);
+      assert.ok(role === 'welder' ? +dx === 0 : +dx > 0, `${STAGES[i].name} ${role} walks right first (${dx})`);
+    }
+    assert.equal(html.includes('crew-face left'), CREW[i].weld[2] < 0, 'the welder faces its work');
+    assert.equal(html.includes('aloft'), i === 1, 'only the scaffold\'s welder works up off the ground (and casts no shadow there)');
+  }
 });

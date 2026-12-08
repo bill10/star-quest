@@ -4,7 +4,8 @@
   "background": { "file": "ship.svg", "veil": "#070812", "menuVeil": 0.38 },
   "scene": { "file": "planet.webp", "pad": [50.1, 48.4], "plots": [[60.6, 44.5], [31.6, 47.5], [87.4, 49], [40.5, 63], [69.5, 59], [20.5, 60.5], [37.5, 31], [66.5, 30.5]],
     "paths": [[[31, 50.2], [35.5, 51.3], [40, 52.4], [45, 53.4], [50, 53.7], [55, 53], [58, 51.2], [62, 50.8], [68, 51.4], [74, 51.3], [79, 49.9], [84, 49.2]],
-              [[53, 54.6], [47.5, 58.4], [42, 62.2], [50, 64], [60, 62.4], [67.5, 59.6], [63, 55.6], [57, 54.2], [53, 54.6]]] },
+              [[53, 54.6], [47.5, 58.4], [43.5, 65], [50, 64.6], [60, 62.4], [67.5, 59.6], [63, 55.6], [57, 54.2], [53, 54.6]]],
+    "sprites": { "rover": "rover.webp", "worker": "worker.webp" } },
   "accent": "#c4ccd6",
   "character": {
     "alt": "Vega, the ship’s AI, as a hologram: a domed cylindrical head drawn in grid lines of light, hovering with no neck, with a big visor and a glowing strip across it for eyes, and a waveform for a mouth",

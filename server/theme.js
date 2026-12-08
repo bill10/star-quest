@@ -25,6 +25,8 @@ export const POSES = ['idle', 'talk', 'work', 'listen'];
 // A still raster character can breathe: "portrait" is mock.css's gentle motion on its still, non-SVG poses (breathing at
 // idle, a bob while talking, a soft pulse while working), off under prefers-reduced-motion. "none", the default, is still
 export const MOTIONS = ['portrait', 'none'];
+// scene.sprites: the sheets a scene may give its moving things (public/colony.js)
+export const SPRITES = ['rover', 'worker'];
 // layout → the fields it takes, and the CSS variables (mock.css) they set. aside's x, and voice's, belong to the layout
 // (where the paper leaves room); a phone's Voice is its phone placement, 1.2× as tall
 export const LAYOUTS = {
@@ -93,6 +95,13 @@ export function readTheme(dir, id, builtin = false) {
     if (sc?.plots != null && !(Array.isArray(sc.plots) && sc.plots.length >= 1 && sc.plots.length <= MAX_PLOTS && sc.plots.every(point))) throw new Error(`scene.plots: a list of 1 to ${MAX_PLOTS} [x, y] points, each a percent from 0 to 100 of the art's width and height`);
     // paths: the art's roads, where the colony's rovers drive slow loops (public/colony.js): up to 4 lines of 2 to 12 points
     if (sc?.paths != null && !(Array.isArray(sc.paths) && sc.paths.length <= 4 && sc.paths.every(l => Array.isArray(l) && l.length >= 2 && l.length <= 12 && l.every(point)))) throw new Error('scene.paths: up to 4 lines, each a list of 2 to 12 [x, y] points, each a percent from 0 to 100 of the art\'s width and height');
+    // sprites: raster sheets painted to match the scene, for what moves on it (public/colony.js): rover, one rover seen from
+    // the scene's camera five ways across (driving toward the viewer, down-right, right, up-right, away; the left-hand ones are
+    // these mirrored); worker, one worker in eight poses across (three walking right, two carrying a crate, two welding, one
+    // standing facing the viewer). Without them, the rovers are drawn in SVG and there are no workers
+    const raster = Object.fromEntries(Object.entries(IMAGE).filter(([e]) => e !== '.svg'));
+    if (sc?.sprites != null && (typeof sc.sprites !== 'object' || Array.isArray(sc.sprites) || Object.keys(sc.sprites).some(k => !SPRITES.includes(k)))) throw new Error(`scene.sprites: an object of ${SPRITES.join(', ')}, each a raster file`);
+    const sprites = sc?.sprites && Object.fromEntries(Object.entries(sc.sprites).map(([k, f]) => [k, url(fileIn(dir, f, `scene.sprites.${k}`, raster))]));
     const ch = m.character;
     if (!ch || typeof ch !== 'object' || !ch.poses || typeof ch.poses !== 'object') throw new Error('character.poses: at least the idle pose is needed');
     if (ch.alt != null && !str(ch.alt, 400)) throw new Error('character.alt: a sentence describing the character (up to 400 characters)');
@@ -124,7 +133,7 @@ export function readTheme(dir, id, builtin = false) {
     const theme = {
       id, builtin, name: m.name.trim(), description: m.description?.trim() ?? '',
       background: url(bgFile), veil: veilOf(bg.veil ?? '#14110e'), menuVeil: bg.menuVeil ?? 0,
-      scene: sceneFile ? { src: url(sceneFile), pad: sc.pad ?? null, plots: sc.plots ?? null, paths: sc.paths ?? null } : null,
+      scene: sceneFile ? { src: url(sceneFile), pad: sc.pad ?? null, plots: sc.plots ?? null, paths: sc.paths ?? null, sprites: sprites ?? null } : null,
       accent: accentValue(m.accent) ?? DEFAULT_ACCENT, thumbnail: thumb && url(thumb),
       alt: ch.alt?.trim() || 'Vega', poses, vars, motion: ch.motion ?? 'none',
     };

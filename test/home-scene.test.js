@@ -12,7 +12,9 @@
 //   a bright ribbon of dozens of tokens, the target district doesn't plainly work while it pours (halo, crane, welding, scaffold
 //   band), the pour outlives the turn, landed tokens don't float their count up, a tapped choice doesn't pour, a worker's site doesn't trickle, landed tokens don't pulse, a
 //   stage crossed doesn't rise, the colony has no rovers, blinking lights, haze or shuttle, any of it keeps moving in a hidden tab
-//   or moves under reduced motion, or anything of it shows on a phone
+//   or moves under reduced motion, or anything of it shows on a phone; a painted rover faces another way than it drives, or a
+//   site being worked on has no moving crew (owner 12/8: "The rovers only face one way even when they drive diagonally" / "The
+//   people on the construction sites don't move")
 // seam=docs/mocks/mock.css .avatar, the colony, .pour; public/home.js pourFrom, colony.pourSoon(); public/colony.js; server/pour.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -133,6 +135,25 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     const x0 = await page.evaluate(rover);
     await new Promise(r => setTimeout(r, 1200));
     assert.notEqual(await page.evaluate(rover), x0, 'a rover moves');
+    // painted from the theme's sheet, it faces where it drives (owner 12/8: "The rovers only face one way even when they drive
+    // diagonally"): on each leg of its road, the one view whose heading is that leg's on screen is shown
+    const legs = await page.evaluate(`(() => {
+      const r = document.querySelectorAll('.colony .rover')[1], views = [...r.querySelectorAll('.view')], as = [r.getAnimations()[0], ...views.map(v => v.getAnimations()[0])];
+      const d = as[0].effect.getComputedTiming().duration, xy = () => { const m = new DOMMatrix(getComputedStyle(r).transform); return [m.m41, m.m42]; };
+      const out = [];
+      for (const f of [.04, .3, .75, .9]) {
+        as.forEach(a => { a.currentTime = d * (f - .005); a.pause(); }); const [x0, y0] = xy();
+        as.forEach(a => { a.currentTime = d * (f + .005); }); const [x1, y1] = xy();
+        out.push({ dx: x1 - x0, dy: y1 - y0, shown: views.map(v => +getComputedStyle(v).opacity).join() });
+      }
+      as.forEach(a => a.play());
+      return { painted: r.classList.contains('painted'), n: views.length, sheet: getComputedStyle(views[0]).backgroundImage, out };
+    })()`);
+    assert.ok(legs.painted && legs.n === 8, 'a painted rover, a view per heading');
+    assert.match(legs.sheet, /\/themes\/space\/rover\.webp/);
+    const { headingView } = await import('../public/colony.js');
+    for (const { dx, dy, shown } of legs.out) assert.equal(shown, Array.from({ length: 8 }, (_, k) => +(k === headingView(dx, dy))).join(), `facing its way (${dx.toFixed(1)}, ${dy.toFixed(1)})`);
+    assert.ok(new Set(legs.out.map(l => l.shown)).size >= 3, 'it turns as its road bends');
     assert.ok(await page.evaluate('[...document.querySelectorAll(".colony .sprite .w.blink")].filter(w => getComputedStyle(w).animationName === "win-blink").length') >= 6, 'windows blink on their own clocks');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .sprite .beacon")).animationName'), 'beacon');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .haze")).animationName'), 'haze-drift');
@@ -165,7 +186,16 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     const work = await page.evaluate(`Object.fromEntries([".jib", ".load", ".weld", ".sparks i", ".band"].map(s => [s, getComputedStyle(document.querySelector(".district.pouring " + s)).animationName]))`);
     assert.deepEqual(work, { '.jib': 'jib-work', '.load': 'trolley', '.weld': 'weld', '.sparks i': 'spark', '.band': 'band-climb' }, 'its crane swings, welding flashes, a scaffold band climbs');
     await page.until('+getComputedStyle(document.querySelector(".district.pouring .halo")).opacity > .5', 2000); // its work-light halo comes up
-    await page.until(`${pouring} === "" && !document.querySelector(".set").colony.pour().length`, 15000);
+    // and its painted crew works (owner 12/8: "The people on the construction sites don't move"): the walker pacing, the carrier
+    // fetching, the welder at it, all seen; a quiet site still being built (agent-007's low building) keeps one out standing
+    const crew = await page.evaluate(`Object.fromEntries([...document.querySelectorAll(".district.pouring .crew > i")].map(w => [w.className, [getComputedStyle(w).animationName, getComputedStyle(w.querySelector(".crew-reel")).animationName, getComputedStyle(w).backgroundImage, getComputedStyle(w.querySelector(".crew-reel")).backgroundImage.includes("/themes/space/worker.webp")]]))`);
+    assert.deepEqual(Object.keys(crew), ['welder', 'carrier', 'walker']);
+    assert.deepEqual(Object.values(crew).map(c => [c[0], c[1], c[3]]), [['none', 'crew-weld', true], ['crew-pace', 'crew-carry', true], ['crew-pace', 'crew-walk', true]]);
+    await page.until('[...document.querySelectorAll(".district.pouring .crew > i")].every(w => getComputedStyle(w).opacity === "1")', 2000);
+    assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".district[data-stage=low]:not(.busy) .crew > i")].map(w => w.className + ":" + getComputedStyle(w).opacity + ":" + getComputedStyle(w).animationName).join()'), 'welder:0:none,carrier:0:none,walker:1:none', 'quiet: one stands out, the others are in');
+    await page.until('document.querySelector(".colony .district.winding")', 15000); // the work stops: the crew fades out still at it
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.winding:not(.busy) .crew .walker")).animationName'), 'crew-pace');
+    await page.until(`${pouring} === "" && !document.querySelector(".set").colony.pour().length && !document.querySelector(".colony .district.winding")`, 15000);
 
     // a tapped choice is a send too: a question, then its button
     await page.evaluate('(i => { i.value = "ask about the merge"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
@@ -179,6 +209,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await page.evaluate('Object.defineProperty(document, "hidden", { configurable: true, get: () => true }), document.dispatchEvent(new Event("visibilitychange")), 1');
     assert.equal(await page.evaluate('document.querySelector(".colony").classList.contains("asleep")'), true);
     assert.equal(await page.evaluate(moving('.colony .rover')), 0, 'the rovers stop');
+    assert.equal(await page.evaluate(`document.getAnimations().filter(a => a.playState === 'running' && a.effect?.target?.closest?.('.colony .rover')).length`), 0, 'their views hold too');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .sprite .beacon")).animationPlayState'), 'paused');
     assert.equal(await page.evaluate('document.querySelector(".set").colony.shuttle()'), false, 'no shuttle while hidden');
     await page.evaluate('delete document.hidden, document.dispatchEvent(new Event("visibilitychange")), 1');
@@ -206,6 +237,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.equal(await page.evaluate('document.querySelector(".set").colony.pour().length'), 0, 'no stream');
     assert.equal(await page.evaluate(`document.getAnimations().filter(a => a.effect?.target?.closest?.('.colony, .pour')).length`), 0, 'nothing animates');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.pouring .glow")).opacity'), '1', 'the glow stands still where it pours');
+    assert.equal(await page.evaluate('[...document.querySelectorAll(".district[data-stage=low]:not(.busy) .crew > i")].map(w => getComputedStyle(w).opacity).join()'), '0,0,1', 'a quiet site still being built keeps one standing, still');
 
     // a phone: none of it
     await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
