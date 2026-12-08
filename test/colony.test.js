@@ -45,12 +45,13 @@ test('a rover faces where it drives: the view for each heading on screen, the le
 test('every stage has a crew of three on its ground: a welder at the work, a carrier and a walker who start at the left of their walk', () => {
   assert.equal(CREW.length, STAGES.length);
   for (let i = 0; i < STAGES.length; i++) {
-    const html = crewHtml(i), men = [...html.matchAll(/<i class="(\w+)" style="left:([\d.]+)%;top:([\d.]+)%;--dx:(-?[\d.]+);--dy:(-?[\d.]+)"/g)];
+    const html = crewHtml(i), men = [...html.matchAll(/<i class="(\w+)(?: aloft)?" style="left:([\d.]+)%;top:([\d.]+)%;--dx:(-?[\d.]+);--dy:(-?[\d.]+)"/g)];
     assert.deepEqual(men.map(m => m[1]), ['welder', 'carrier', 'walker'], STAGES[i].name);
     for (const [, role, left, top, dx] of men) {
       assert.ok(+left > 5 && +left < 100 && +top > 60 && +top < 100, `${STAGES[i].name} ${role} on its box (${left}%, ${top}%)`);
       assert.ok(role === 'welder' ? +dx === 0 : +dx > 0, `${STAGES[i].name} ${role} walks right first (${dx})`);
     }
     assert.equal(html.includes('crew-face left'), CREW[i].weld[2] < 0, 'the welder faces its work');
+    assert.equal(html.includes('aloft'), i === 1, 'only the scaffold\'s welder works up off the ground (and casts no shadow there)');
   }
 });

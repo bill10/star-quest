@@ -193,7 +193,9 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.deepEqual(Object.values(crew).map(c => [c[0], c[1], c[3]]), [['none', 'crew-weld', true], ['crew-pace', 'crew-carry', true], ['crew-pace', 'crew-walk', true]]);
     await page.until('[...document.querySelectorAll(".district.pouring .crew > i")].every(w => getComputedStyle(w).opacity === "1")', 2000);
     assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".district[data-stage=low]:not(.busy) .crew > i")].map(w => w.className + ":" + getComputedStyle(w).opacity + ":" + getComputedStyle(w).animationName).join()'), 'welder:0:none,carrier:0:none,walker:1:none', 'quiet: one stands out, the others are in');
-    await page.until(`${pouring} === "" && !document.querySelector(".set").colony.pour().length`, 15000);
+    await page.until('document.querySelector(".colony .district.winding")', 15000); // the work stops: the crew fades out still at it
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.winding:not(.busy) .crew .walker")).animationName'), 'crew-pace');
+    await page.until(`${pouring} === "" && !document.querySelector(".set").colony.pour().length && !document.querySelector(".colony .district.winding")`, 15000);
 
     // a tapped choice is a send too: a question, then its button
     await page.evaluate('(i => { i.value = "ask about the merge"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
@@ -235,6 +237,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.equal(await page.evaluate('document.querySelector(".set").colony.pour().length'), 0, 'no stream');
     assert.equal(await page.evaluate(`document.getAnimations().filter(a => a.effect?.target?.closest?.('.colony, .pour')).length`), 0, 'nothing animates');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.pouring .glow")).opacity'), '1', 'the glow stands still where it pours');
+    assert.equal(await page.evaluate('[...document.querySelectorAll(".district[data-stage=low]:not(.busy) .crew > i")].map(w => getComputedStyle(w).opacity).join()'), '0,0,1', 'a quiet site still being built keeps one standing, still');
 
     // a phone: none of it
     await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });

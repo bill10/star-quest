@@ -219,7 +219,7 @@ export const CREW = [
 export function crewHtml(stage) {
   const c = CREW[stage], u = n => (n / 80).toFixed(4); // a box unit in --s (the box is 80 units wide)
   // a pacer starts at the left end of its walk, facing right (mock.css crew-turn turns it round half way)
-  const man = (role, a, b = a, face = 1) => { const [[x, y], [x1, y1]] = b[0] < a[0] ? [b, a] : [a, b]; return `<i class="${role}" style="left:${(x / .8).toFixed(2)}%;top:${y}%;--dx:${u(x1 - x)};--dy:${u(y1 - y)}"><b class="crew-face${face < 0 ? ' left' : ''}"><b class="crew-reel"></b></b></i>`; };
+  const man = (role, a, b = a, face = 1) => { const [[x, y], [x1, y1]] = b[0] < a[0] ? [b, a] : [a, b]; return `<i class="${role}${y < 85 ? ' aloft' : ''}" style="left:${(x / .8).toFixed(2)}%;top:${y}%;--dx:${u(x1 - x)};--dy:${u(y1 - y)}"><b class="crew-face${face < 0 ? ' left' : ''}"><b class="crew-reel"></b></b></i>`; };
   return man('welder', c.weld, undefined, c.weld[2]) + man('carrier', ...c.carry) + man('walker', ...c.walk);
 }
 
@@ -363,7 +363,11 @@ export function createColony({ set, art, total, source = () => null }) {
     for (const [i, d] of shown) {
       d.el.classList.toggle('pouring', target.has(i)); // its halo builds, its crane works, sparks fly, its scaffold band glows
       d.el.classList.toggle('trickling', trickle.has(i));
-      d.el.classList.toggle('busy', target.has(i) || trickle.has(i)); // steam over the site
+      const busy = target.has(i) || trickle.has(i);
+      // the work stops: its crew keeps at it while it fades out going in (mock.css .winding), then the site is quiet
+      if (!busy && d.el.classList.contains('busy')) { d.el.classList.add('winding'); clearTimeout(d.windTimer); d.windTimer = setTimeout(() => d.el.classList.remove('winding'), 950); }
+      if (busy) { clearTimeout(d.windTimer); d.el.classList.remove('winding'); }
+      d.el.classList.toggle('busy', busy); // steam over the site, its crew at work
     }
     const flowing = moving() ? target : new Set(); // nothing flows under reduced motion: the halo alone says where
     if (!moving() && streams.size) { streams.clear(); cancelAnimationFrame(frame); frame = 0; ctx.clearRect(0, 0, box.width, box.height); } // gone at once, not faded
@@ -553,7 +557,7 @@ export function createColony({ set, art, total, source = () => null }) {
   const rovers = []; // { el, sheet, anims: its drive, then its views' }
   function ambient() {
     const img = art(), sc = scene(), p0 = img && sc?.plots && artPoint(img, set, [50, 50]);
-    if (!p0 || !moving()) { for (const r of rovers) { for (const a of r.anims) a.cancel(); r.el.remove(); } rovers.length = 0; return; }
+    if (!p0 || !moving()) { for (const r of rovers.filter(Boolean)) { for (const a of r.anims) a.cancel(); r.el.remove(); } rovers.length = 0; return; }
     const W = p0.nw * p0.k;
     // the haze: a mist along the horizon, a faint dust over the near field
     for (const [el, at, w] of [[hazeFar, [50, 17], .75], [hazeNear, [42, 68], .5]]) {
@@ -562,10 +566,12 @@ export function createColony({ set, art, total, source = () => null }) {
     }
     if (sc.pad) { const p = artPoint(img, set, sc.pad); padGlow.style.cssText = `left:${p.x}px;top:${p.y}px;width:${(W * .1).toFixed(0)}px`; }
     const sheet = sc.sprites?.rover;
+    const driven = new Set(); // the roads that have a rover now
     (sc.paths ?? []).forEach((line, i) => {
       // driven round a loop, or there and back along a line (so each way faces its own way)
       const loop = line.length > 2 && line[0][0] === line.at(-1)[0] && line[0][1] === line.at(-1)[1];
-      const drive = loop ? line : [...line, ...line.slice(0, -1).reverse()];
+      const road = line.filter((at, j) => !j || at[0] !== line[j - 1][0] || at[1] !== line[j - 1][1]); // a point given twice is one bend
+      const drive = loop ? road : [...road, ...road.slice(0, -1).reverse()];
       const pts = drive.map(at => artPoint(img, set, at));
       let len = 0;
       const acc = pts.map((p, j) => (len += j ? Math.hypot(p.x - pts[j - 1].x, p.y - pts[j - 1].y) : 0));
@@ -582,6 +588,7 @@ export function createColony({ set, art, total, source = () => null }) {
         layer.append(el);
         r = rovers[i] = { el, sheet, anims: [] };
       }
+      driven.add(i);
       r.el.style.width = `${(W * (sheet ? .021 : .022)).toFixed(1)}px`;
       const at = r.anims[0] ? r.anims[0].currentTime % duration : Math.random() * duration; // where it was, or anywhere at first
       for (const a of r.anims) a.cancel();
@@ -592,14 +599,18 @@ export function createColony({ set, art, total, source = () => null }) {
         const legs = pts.slice(1).map((p, j) => headingView(p.x - pts[j].x, p.y - pts[j].y));
         const fade = Math.min(.3 / (duration / 1000), ...acc.slice(1).map((a, j) => (a - acc[j]) / len / 3));
         r.el.querySelectorAll('.view').forEach((v, k) => {
-          const kf = [{ offset: 0, opacity: +(legs[0] === k) }];
+          // round the lap's seam too (a loop's last leg into its first, a line's turn at its start), half way each side of it
+          const first = legs[0] === k, last = legs.at(-1) === k, seam = legs[0] !== legs.at(-1) ? (first + last) / 2 : +first;
+          const kf = [{ offset: 0, opacity: seam }, { offset: fade, opacity: +first }];
           legs.forEach((leg, j) => { if (j && leg !== legs[j - 1]) { const b = acc[j] / len; kf.push({ offset: b - fade, opacity: +(legs[j - 1] === k) }, { offset: b + fade, opacity: +(leg === k) }); } });
-          kf.push({ offset: 1, opacity: +(legs.at(-1) === k) });
+          kf.push({ offset: 1 - fade, opacity: +last }, { offset: 1, opacity: seam });
           r.anims.push(v.animate(kf, opts));
         });
       }
       for (const a of r.anims) { a.currentTime = at; if (doc.hidden) a.pause(); }
     });
+    // a theme with fewer roads (or one with no length): its rovers go
+    rovers.forEach((r, i) => { if (r && !driven.has(i)) { for (const a of r.anims) a.cancel(); r.el.remove(); delete rovers[i]; } });
   }
   // The shuttle: in from the sky over the pad, down onto it, a few seconds there with the pad lit, and up and away
   let flight = null, shuttleTimer = null;
@@ -639,7 +650,7 @@ export function createColony({ set, art, total, source = () => null }) {
     layer.classList.toggle('asleep', h);
     pourEl.classList.toggle('asleep', h);
     if (!h) run(); // the pour's frames go on (none come while hidden)
-    for (const a of [...rovers.flatMap(r => r.anims), ...(flight ?? [])]) { if (h && a.playState === 'running') a.pause(); else if (!h && a.playState === 'paused') a.play(); }
+    for (const a of [...rovers.filter(Boolean).flatMap(r => r.anims), ...(flight ?? [])]) { if (h && a.playState === 'running') a.pause(); else if (!h && a.playState === 'paused') a.play(); }
   }
   doc.addEventListener('visibilitychange', sleep);
   // reduced motion asked for, or a phone's width: what moves stops at once, the sprites stand
