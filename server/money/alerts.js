@@ -92,7 +92,8 @@ const plain = s => String(s ?? '').replace(/https?:\/\//gi, '').replace(/[*`[\]\
 const bank = (s, dflt = '') => (plain(s).slice(0, 80) || dflt);
 // A bank's ACH line carries its bookkeeping after the payee ("ACME DES:PAYMENT ID:… INDN:<the account holder> CO ID:…"):
 // everything from the first of those fields on is dropped, so the name is short and holds no one's
-const payee = (s, dflt) => bank(String(s ?? '').replace(/(^|\s)(DES|ID|INDN|CO ID):[\s\S]*/, ''), dflt);
+// (the other layout, "ORIG CO NAME:ACME ORIG ID:… IND NAME:…", names the payee in its first field)
+const payee = (s, dflt) => bank(String(s ?? '').replace(/^\s*ORIG CO NAME:/i, '').replace(/(^|\s)(DES|ORIG ID|ID|INDN|CO ID):[\s\S]*/i, ''), dflt);
 export function money(x) {
   const v = Number(x);
   if (x == null || x === '' || !Number.isFinite(v)) return bank(x, 'an amount');
@@ -231,7 +232,8 @@ export function render(a, { top = [], merchant = null } = {}) {
   if (k.startsWith('anomaly:')) {
     const amount = Number(p.amount ?? p.last_amount ?? p.avg_amount), out = !(amount < 0), xfer = k === 'anomaly:unmatched_transfer';
     let head = `${money(Math.abs(amount))} ${out ? (xfer ? 'to' : 'at') : 'from'} ${payee(merchant || p.merchant || p.name, 'a charge with no name')}${p.account ? ` on ${account(p)}` : ''}${p.date ? `, ${day(p.date)}` : ''}`;
-    if (k === 'anomaly:first_merchant' && p.merchant) head += ', the first time there';
+    // (not when an alias has renamed it since the count: the new name may be a place you know)
+    if (k === 'anomaly:first_merchant' && p.merchant && (!merchant || merchant === p.merchant)) head += ', the first time there';
     if (route === 'question') {
       return { title: xfer ? 'A transfer' : 'A big charge', choices: CHARGE_CHOICES,
         text: `${head}.${reasonOf(a)} Was it you? If it wasn't, call the number on the back of the card or the bank: I can't freeze it. If it's normal there, say so and I won't ask about it again.` };

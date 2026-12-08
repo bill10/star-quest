@@ -252,6 +252,8 @@ test('an ACH merchant renders as a short name, and an alias set since the count 
   assert.equal(text('anomaly:no_source', { name: ach, amount: 90 }), '$90.00 at ACME AUTOPAY.');
   assert.equal(text('anomaly:unmatched_transfer', { name: 'ACME AUTOPAY INDN:PAT EXAMPLE CO ID:ACMEAP', amount: 90 }), '$90.00 to ACME AUTOPAY.');
   assert.match(text('anomaly:recurring_changed', { merchant: ach }), /^ACME AUTOPAY usually charges/);
+  assert.equal(text('anomaly:no_source', { name: 'Acme Autopay Des:Payment Id:123 Indn:Pat Example', amount: 90 }), '$90.00 at Acme Autopay.');
+  assert.equal(text('anomaly:no_source', { name: 'ORIG CO NAME:ACME AUTOPAY ORIG ID:123 IND NAME:PAT EXAMPLE', amount: 90 }), '$90.00 at ACME AUTOPAY.');
 
   const t = setup();
   try {
@@ -262,6 +264,7 @@ test('an ACH merchant renders as a short name, and an alias set since the count 
     triage.setVerdict(t.db, a.transaction_id, 'promote', 'low', 'A first purchase there.');
     alerts.post(t.db, t.bulletin);
     assert.match(itemFor(t, a.key).text, / at Lantern Supply on /);
+    assert.doesNotMatch(itemFor(t, a.key).text, /the first time there/, 'the new name may be a place you know');
   } finally { t.cleanup(); }
 });
 
