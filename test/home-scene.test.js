@@ -156,6 +156,10 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     const ds = await page.evaluate(DISTRICTS);
     // most tokens first: Vega's home crowned, finnamon a tower, agent-007 low, life-admin a scaffold, star-quest a survey
     assert.deepEqual(ds.map(d => d.stage), ['crowned', 'tower', 'low', 'scaffold', 'survey']);
+    // each one a building painted in the art, at its stage: its frame of the building's sheet (owner 12/8)
+    assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".colony .district")].map(d => [d.classList.contains("painted"), (s => s && s.dataset.stage + " " + /sites\\/[a-z]+\\.webp/.test(s.style.backgroundImage))(d.querySelector(".sprite.raster"))])'),
+      [[true, 'crowned true'], [true, 'tower true'], [true, 'low true'], [true, 'scaffold true'], [true, 'survey true']]);
+    assert.equal(await page.evaluate('document.querySelectorAll(".colony svg.sprite").length'), 0, 'no drawn sprite left');
     for (const d of ds) {
       assert.ok(d.shown && d.hidden, 'shown, decoration only');
       assert.ok(d.y > 200 && d.y < plate && d.x > 0 && d.x < 1440, `on the art above the box (${d.x}, ${d.y})`);
@@ -265,7 +269,8 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.equal(await page.evaluate('document.querySelector(".colony .district.land")?.dataset.stage'), 'scaffold', 'the tokens landing pulse');
     assert.deepEqual(await page.evaluate('(g => [g.textContent, getComputedStyle(g).animationName])(document.querySelector(".colony .district.land .gain"))'), ['+90k', 'gain-up'], 'and float their count up');
     assert.equal(await page.evaluate('document.querySelector(".colony .district.rise").dataset.stage'), 'scaffold');
-    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.rise .sprite:not(.old)")).animationName'), 'rise-up');
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.rise .sprite:not(.old)")).animationName'), 'rise-up, rise-in', 'it rises and fades in over the stage it was');
+    assert.equal(await page.evaluate('document.querySelector(".district.rise .sprite.old")?.dataset.stage'), 'survey');
     await page.until('!document.querySelector(".colony .district.rise") && !document.querySelector(".sprite.old")', 4000);
 
     // reduced motion: the districts stand, nothing moves, a send pours no stream (its target's glow alone, still)

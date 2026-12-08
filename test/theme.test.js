@@ -56,6 +56,15 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   // and the plots its districts are built on (public/colony.js), on the art's open ground
   assert.equal(space.scene.plots.length, 8);
   assert.ok(space.scene.plots.every(([x, y]) => x > 5 && x < 95 && y > 25 && y < 65));
+  // each plot is a building painted in the art (owner 12/8: "why not just use the site already there?"): a sheet of its five
+  // stages beside the planet, its frame's width, and per stage where its work and its top are
+  assert.equal(space.scene.sites.length, 8);
+  for (const site of space.scene.sites) {
+    assert.match(site.sheet, /^\/themes\/space\/sites\/[a-z]+\.webp\?v=\d+$/);
+    assert.ok(site.w > 3 && site.w < 15, `a building's size in the art (${site.w}%)`);
+    assert.equal(site.stages.length, 5);
+    assert.ok(site.stages.every(st => st.hot.length === 2 && st.top >= 0 && st.top < 90 && Array.isArray(st.lights)));
+  }
   // its roads, where the rovers drive: the lit road along the colony, and a loop out over the near field
   assert.equal(space.scene.paths.length, 2);
   assert.deepEqual(space.scene.paths[1][0], space.scene.paths[1].at(-1), 'the second is a loop');
@@ -101,8 +110,8 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
     // a talk pose of its own, a video for work, a thumbnail, a placement and an accent
     userTheme(dir, 'full', { name: 'Full', background: { file: 'art/bg.webp', veil: '#000010', menuVeil: 0.5 }, accent: '#123', thumbnail: 'bg.png',
       character: { alt: 'A fox', poses: { idle: 'me.png', talk: 'talk.apng', work: 'work.webm' }, motion: 'portrait', placement: { desktop: { height: '90svh', x: '40%' }, phone: { y: '-1rem' }, avatar: { height: '14rem', y: '4px' } } },
-      scene: { file: 'art/bg.webp', pad: [40, 60.5], plots: [[20, 50], [70.5, 55]] } },
-    { 'art/bg.webp': PNG, 'bg.png': PNG, 'me.png': PNG, 'talk.apng': PNG, 'work.webm': PNG });
+      scene: { file: 'art/bg.webp', pad: [40, 60.5], plots: [[20, 50], [70.5, 55]], sites: [{ sheet: 'art/hut.png', w: 6, stages: Array.from({ length: 5 }, (_, i) => ({ hot: [50, 60], top: 40 - i, lights: [[30, 70]], beacon: i > 2 ? [50, 41] : null })) }] } },
+    { 'art/bg.webp': PNG, 'art/hut.png': PNG, 'bg.png': PNG, 'me.png': PNG, 'talk.apng': PNG, 'work.webm': PNG });
     const full = listThemes(dir).themes.find(t => t.id === 'full');
     assert.match(full.background, /^\/themes\/full\/art\/bg\.webp\?v=/);
     assert.equal(full.veil, '0 0 16'); assert.equal(full.menuVeil, 0.5);
@@ -114,6 +123,8 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
     assert.match(full.scene.src, /^\/themes\/full\/art\/bg\.webp\?v=/);
     assert.deepEqual(full.scene.pad, [40, 60.5]);
     assert.deepEqual(full.scene.plots, [[20, 50], [70.5, 55]]);
+    assert.match(full.scene.sites[0].sheet, /^\/themes\/full\/art\/hut\.png\?v=/, 'a plot\'s building, served from the theme');
+    assert.deepEqual(full.scene.sites[0].stages[4], { hot: [50, 60], top: 36, lights: [[30, 70]], beacon: [50, 41] });
     assert.equal(listThemes(dir).themes.find(t => t.id === 'dunes').scene, null);
 
     // each broken folder is skipped, with the reason in words; the good ones stay
@@ -142,6 +153,8 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
       'svg-sprite': [{ ...MINIMAL, scene: { file: 'bg.png', sprites: { rover: 'car.svg' } } }, /scene\.sprites\.rover: car\.svg is a \.svg/],
       'gone-sprite': [{ ...MINIMAL, scene: { file: 'bg.png', sprites: { worker: 'crew.png' } } }, /scene\.sprites\.worker: crew\.png is not in the folder/],
       'many-plots': [{ ...MINIMAL, scene: { file: 'bg.png', plots: Array.from({ length: 9 }, () => [50, 50]) } }, /scene\.plots: a list of 1 to 8/],
+      'bad-site': [{ ...MINIMAL, scene: { file: 'bg.png', plots: [[50, 50]], sites: [{ sheet: 'bg.png', w: 6, stages: [{ hot: [50, 50], top: 10 }] }] } }, /scene\.sites: up to one per plot/],
+      'gone-site': [{ ...MINIMAL, scene: { file: 'bg.png', plots: [[50, 50]], sites: [{ sheet: 'hut.png', w: 6, stages: Array.from({ length: 5 }, () => ({ hot: [50, 50], top: 10 })) }] } }, /scene\.sites\[0\]\.sheet: hut\.png is not in the folder/],
       'svg-plots': [{ ...MINIMAL, scene: { file: 'art.svg', plots: [[50, 50]] } }, /scene: art\.svg is a \.svg/],
       'bad-avatar': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { x: '10%' } } } }, /x is not set here/],
       'bad-motion': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, motion: 'dance' } }, /character\.motion: "dance" is not a motion; it is portrait or none/],

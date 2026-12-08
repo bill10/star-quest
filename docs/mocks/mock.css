@@ -2324,7 +2324,13 @@ body.space { background: #0b0908; }
   .colony .sprites, .colony .sprite { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   /* painted, not drawn: the vector's crisp edges softened to the art's, its colours a touch under the painting's */
   .colony .sprite { filter: blur(.35px) brightness(.92) saturate(.88); }
+  /* a painted site (Space's planet): its stage a frame of the building's sheet, painted in the art itself, so no softening; its
+     lit windows a warm glow over the painted ones, its beacon a small light over its top */
+  .colony .sprite.raster { display: block; background: no-repeat 0 0 / 500% 100%; filter: none; }
+  .colony .sprite.raster .w { position: absolute; width: 6%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 226 160 / .85), rgb(255 186 96 / .32) 55%, transparent); mix-blend-mode: screen; }
+  .colony .sprite.raster .beacon { position: absolute; width: 7%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, #fff4e0 0 18%, rgb(255 130 92 / .85) 34%, rgb(255 110 80 / .25) 62%, transparent); mix-blend-mode: screen; }
   .colony .hit { position: absolute; left: 18%; right: 18%; top: 30%; bottom: 4%; pointer-events: auto; }
+  .colony .painted .hit { top: var(--top, 30%); }
   .colony .district:has(.hit:hover) { filter: brightness(1.12); }
   /* the info mark's pop (.tip-pop), small: a name, or the exact count */
   .colony-tip { position: absolute; z-index: 3; translate: -50% calc(-100% - .35rem); padding: .3rem .55rem; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 4px; color: var(--ink); font: 400 .85rem/1.3 var(--font); white-space: nowrap; pointer-events: none; box-shadow: 0 6px 18px rgb(0 0 0 / .35); }
@@ -2365,6 +2371,12 @@ body.space { background: #0b0908; }
   .colony .district.rise::before { content: ""; position: absolute; left: 22%; right: 22%; height: 6%; bottom: 10%; background: repeating-linear-gradient(90deg, #8f6a26 0 1px, transparent 1px 6px), linear-gradient(#d9a23a, #d9a23a) top / 100% 1px no-repeat, linear-gradient(#d9a23a, #d9a23a) bottom / 100% 1px no-repeat; animation: rise-band 1.6s cubic-bezier(.4, 0, .2, 1) both; }
   /* the band rides the reveal's edge: the sprite shows from 90% (its ground) up, and the band's foot is at 100% minus that */
   @keyframes rise-up { 0% { clip-path: inset(90% -30% -10% -30%); } 100% { clip-path: inset(-5% -30% -10% -30%); } }
+  /* a painted site's new stage fades in over the old as it rises: the frames are the same building, so it reads as one growing */
+  .colony .district.rise .sprite.raster:not(.old) { animation-name: rise-up, rise-in; }
+  @keyframes rise-in { 0% { opacity: .35; } 100% { opacity: 1; } }
+  /* and its band stops at the building's top, not in the frame's headroom over its neighbours */
+  .colony .district.painted.rise::before { animation-name: rise-band-top; }
+  @keyframes rise-band-top { 0% { bottom: 10%; opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { bottom: calc(100% - var(--top, 30%)); opacity: 0; } }
   @keyframes rise-old { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes rise-band { 0% { bottom: 10%; opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { bottom: 105%; opacity: 0; } }
   /* ---- the pour: a ribbon of light and the tokens flowing along it from the chat to the district, drawn on .pour's canvas
