@@ -13,7 +13,8 @@
 //   halo, its crane swinging round with its load, welding sparks, a scaffold band climbing it. When the turn's tokens land
 //   (the next count after its Stop) the district pulses, the count it gained floats up ("+42k"), and if it crossed a
 //   threshold it then rises to its new stage behind a scaffold; a new one rises from its plot. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
-// - Ambient life, so it is never a still picture: rovers on the art's roads, beacons and windows blinking on their own
+// - Ambient life, so it is never a still picture: rovers on the art's roads (painted with the art, theme.json scene.sprites, each
+//   facing the way it drives), a painted crew at each site at work (owner 12/8: "The people on the construction sites don't move"), beacons and windows blinking on their own
 //   clocks, steam over the sites at work, haze drifting, and every minute or two a shuttle landing on the pad and leaving.
 //   No rocket per send any more (#25's ship): the shuttle is the colony's own traffic.
 // - Quiet: no labels, a district's name shows on hover; one small readout of the total in the room's corner, the exact
@@ -191,6 +192,37 @@ const SHUTTLE = `<svg viewBox="0 0 40 34" focusable="false">`
   + `<path d="M15.2 23.2H24.8L23.4 25.6H16.6Z" fill="#4b4f6b" ${ln(.35)}/>`
   + `<circle cx="6.2" cy="14" r=".75" fill="#ff7a5c" class="beacon"/><circle cx="33.8" cy="14" r=".75" fill="#8ff0ff" class="beacon"/></svg>`;
 
+// The theme's raster sprites (theme.json scene.sprites), painted with the scene so they sit in it: a rover sheet of five views
+// across (driving toward the viewer, down-right, right, up-right, away) and a worker sheet of eight poses across (walking right
+// in three steps, carrying a crate in two, welding crouched in two, standing facing the viewer). Without them, the SVG rover
+// above and no crew.
+// Which of the rover's views faces a heading on screen (dx right, dy down, px): { cell, flip }, flip for the left-hand ones,
+// the right-hand views mirrored. The art looks down at about 35°, so a road running 45° across the ground shows at roughly
+// 25-35° on screen: a heading within 15° of level is driven side on, past 65° head-on or away, anything between a diagonal
+export const ROVER_VIEWS = [[0, false], [1, false], [2, false], [3, false], [4, false], [1, true], [2, true], [3, true]];
+export function headingView(dx, dy) {
+  const t = Math.atan2(Math.abs(dy), Math.abs(dx)) * 180 / Math.PI;
+  const cell = t < 15 ? 2 : t < 65 ? (dy > 0 ? 1 : 3) : (dy > 0 ? 0 : 4);
+  return ROVER_VIEWS.findIndex(([c, f]) => c === cell && f === (cell !== 0 && cell !== 4 && dx < 0));
+}
+// A site's crew, in its sprite's 80×100 box, by stage: the welder crouched at the work (facing: -1 to the left), the carrier
+// fetching crates from the crane's drop to the building, the walker pacing the ground in front, who stays out standing when the
+// site is quiet (a scaffold, a low building and a tower are still being built); the others go in. Seen while tokens pour or
+// trickle into it (mock.css .crew)
+export const CREW = [
+  { weld: [34, 90, 1], carry: [[48, 93], [30, 92]], walk: [[22, 94], [50, 95]] }, // survey: round the staked plot
+  { weld: [35, 67, 1], carry: [[66, 93], [50, 92.5]], walk: [[18, 94], [46, 95]] }, // scaffold: welding up on the scaffolding
+  { weld: [57, 91, -1], carry: [[72, 94], [59, 96]], walk: [[18, 94.5], [48, 95.5]] }, // low: at the module's side wall
+  { weld: [45, 93.5, -1], carry: [[72, 94], [58, 96]], walk: [[14, 94.5], [40, 95.5]] }, // tower: at the lower module
+  { weld: [25.5, 91.5, 1], carry: [[77, 94], [64, 96]], walk: [[30, 95.5], [54, 96]] }, // crowned: by the rig crane
+];
+export function crewHtml(stage) {
+  const c = CREW[stage], u = n => (n / 80).toFixed(4); // a box unit in --s (the box is 80 units wide)
+  // a pacer starts at the left end of its walk, facing right (mock.css crew-turn turns it round half way)
+  const man = (role, a, b = a, face = 1) => { const [[x, y], [x1, y1]] = b[0] < a[0] ? [b, a] : [a, b]; return `<i class="${role}" style="left:${(x / .8).toFixed(2)}%;top:${y}%;--dx:${u(x1 - x)};--dy:${u(y1 - y)}"><b class="crew-face${face < 0 ? ' left' : ''}"><b class="crew-reel"></b></b></i>`; };
+  return man('welder', c.weld, undefined, c.weld[2]) + man('carrier', ...c.carry) + man('walker', ...c.walk);
+}
+
 // The colony's controller. set: the room's art (.set, aria-hidden). art(): the scene's image (home.js sceneArt).
 // total: the corner readout (aria-hidden). source(): where the chat is, in the viewport ({ x, y }: the pour leaves from
 // there). update(colony-state) on every state, pourSoon() on a send (the form, or a tapped choice), layout() on a resize
@@ -242,6 +274,7 @@ export function createColony({ set, art, total, source = () => null }) {
     d.drawn = stage; // the stage its sprite shows (d.stage runs ahead of it while a rise waits for the pulse)
     d.el.dataset.stage = STAGES[stage].name;
     d.el.querySelector('.sprites').innerHTML = `${from == null || from < 0 ? '' : spriteSvg(from).replace('class="sprite"', 'class="sprite old"')}${spriteSvg(stage)}${rigSvg(stage)}`;
+    d.el.querySelector('.crew').innerHTML = scene()?.sprites?.worker ? crewHtml(stage) : ''; // painted workers, if the theme has them
     const [hx, hy] = HOT[stage];
     d.el.style.setProperty('--hx', `${hx / .8}%`);
     d.el.style.setProperty('--hy', `${hy}%`);
@@ -260,7 +293,7 @@ export function createColony({ set, art, total, source = () => null }) {
     // its work-light halo while tokens pour in, the sprites, a glowing scaffold band climbing it, welding flashes and sparks at
     // the work, the flare, ring and count when they land, steam over a site at work, a worker's trickle
     const sparks = Array.from({ length: 10 }, (_, k) => `<i style="--sx:${((Math.random() * 2 - 1) * .32).toFixed(2)};--sy:${(-.06 - Math.random() * .22).toFixed(2)};animation-delay:${(-k * .13 - Math.random() * .1).toFixed(2)}s"></i>`).join('');
-    el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="band"></i><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="gain"></b><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><i class="hit"></i>`;
+    el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="band"></i><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="gain"></b><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="crew"></span><i class="hit"></i>`;
     el.style.setProperty('--k', Math.random().toFixed(2)); // its beacons' phase
     const d = { el, name: p.name, stage: -1, tokens: 0 };
     const hit = el.querySelector('.hit');
@@ -280,6 +313,8 @@ export function createColony({ set, art, total, source = () => null }) {
       total.querySelector('.n').textContent = shortTokens(colony.total || 0);
       total.dataset.exact = exactTokens(colony.total || 0);
     }
+    const sprites = scene()?.sprites;
+    layer.style.setProperty('--worker-sheet', sprites?.worker ? `url("${sprites.worker}")` : 'none');
     const want = new Map();
     for (const p of at ? colony.byProject ?? [] : []) if (Number.isInteger(p.plot) && p.plot < at.length && stageOf(p.tokens) >= 0) want.set(p.plot, p);
     for (const [i, d] of shown) if (!want.has(i)) { d.el.remove(); shown.delete(i); hide(); } // its tip goes with it (no pointerleave comes)
@@ -306,6 +341,7 @@ export function createColony({ set, art, total, source = () => null }) {
         else { draw(d, stage, rise ? from : null); if (rise) replay(d.el, 'rise'); }
         d.stage = stage;
       }
+      if (!!d.el.querySelector('.crew').childElementCount !== !!sprites?.worker) d.el.querySelector('.crew').innerHTML = sprites?.worker ? crewHtml(d.drawn) : '';
       place(d, at[i]);
     }
     seen = !!at; // only districts drawn on plots count as had: a theme switched to plots stands its districts, never raises them
@@ -514,10 +550,10 @@ export function createColony({ set, art, total, source = () => null }) {
   // field, and now and then a shuttle landing on the pad and leaving. Transforms and opacity only (the rovers and the
   // shuttle by the Web Animations API, along keyframes made from the art's points), all paused while the tab is hidden,
   // none under reduced motion or on a phone. The beacons and windows blink in CSS (mock.css)
-  const rovers = []; // { el, anim }
+  const rovers = []; // { el, sheet, anims: its drive, then its views' }
   function ambient() {
     const img = art(), sc = scene(), p0 = img && sc?.plots && artPoint(img, set, [50, 50]);
-    if (!p0 || !moving()) { for (const r of rovers) { r.anim.cancel(); r.el.remove(); } rovers.length = 0; return; }
+    if (!p0 || !moving()) { for (const r of rovers) { for (const a of r.anims) a.cancel(); r.el.remove(); } rovers.length = 0; return; }
     const W = p0.nw * p0.k;
     // the haze: a mist along the horizon, a faint dust over the near field
     for (const [el, at, w] of [[hazeFar, [50, 17], .75], [hazeNear, [42, 68], .5]]) {
@@ -525,22 +561,44 @@ export function createColony({ set, art, total, source = () => null }) {
       el.style.cssText = `left:${p.x}px;top:${p.y}px;width:${(W * w).toFixed(0)}px`;
     }
     if (sc.pad) { const p = artPoint(img, set, sc.pad); padGlow.style.cssText = `left:${p.x}px;top:${p.y}px;width:${(W * .1).toFixed(0)}px`; }
+    const sheet = sc.sprites?.rover;
     (sc.paths ?? []).forEach((line, i) => {
-      const pts = line.map(at => artPoint(img, set, at));
+      // driven round a loop, or there and back along a line (so each way faces its own way)
+      const loop = line.length > 2 && line[0][0] === line.at(-1)[0] && line[0][1] === line.at(-1)[1];
+      const drive = loop ? line : [...line, ...line.slice(0, -1).reverse()];
+      const pts = drive.map(at => artPoint(img, set, at));
       let len = 0;
       const acc = pts.map((p, j) => (len += j ? Math.hypot(p.x - pts[j - 1].x, p.y - pts[j - 1].y) : 0));
       if (!len) return;
-      const loop = line.length > 2 && line[0][0] === line.at(-1)[0] && line[0][1] === line.at(-1)[1];
-      const frames = pts.map((p, j) => ({ offset: acc[j] / len, transform: `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -88%) scale(${depthAt(line[j][1]).toFixed(3)})` }));
+      const frames = pts.map((p, j) => ({ offset: acc[j] / len, transform: `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, ${sheet ? -80 : -88}%) scale(${depthAt(drive[j][1]).toFixed(3)})` }));
       const duration = len / (W * .007) * 1000; // slow: under one percent of the art's width a second
       let r = rovers[i];
-      if (!r) { const el = doc.createElement('div'); el.className = 'rover'; el.innerHTML = ROVER; layer.append(el); r = rovers[i] = { el, anim: null }; }
-      r.el.style.width = `${(W * .022).toFixed(1)}px`;
-      const at = r.anim ? r.anim.currentTime : Math.random() * duration * (loop ? 1 : 2); // where it was, or anywhere at first
-      r.anim?.cancel();
-      r.anim = r.el.animate(frames, { duration, iterations: Infinity, direction: loop ? 'normal' : 'alternate', easing: 'linear' });
-      r.anim.currentTime = at;
-      if (doc.hidden) r.anim.pause();
+      if (r && r.sheet !== sheet) { for (const a of r.anims) a.cancel(); r.el.remove(); r = null; } // the theme's sprites changed
+      if (!r) {
+        const el = doc.createElement('div');
+        el.className = sheet ? 'rover painted' : 'rover';
+        // painted: a view per heading, stacked, the one facing the way it drives shown
+        el.innerHTML = sheet ? `<i class="shadow"></i>${ROVER_VIEWS.map(([c, f]) => `<i class="view" style="background-image:url(&quot;${sheet}&quot;);background-position:${c * 25}% 0${f ? ';transform:scaleX(-1)' : ''}"></i>`).join('')}` : ROVER;
+        layer.append(el);
+        r = rovers[i] = { el, sheet, anims: [] };
+      }
+      r.el.style.width = `${(W * (sheet ? .021 : .022)).toFixed(1)}px`;
+      const at = r.anims[0] ? r.anims[0].currentTime % duration : Math.random() * duration; // where it was, or anywhere at first
+      for (const a of r.anims) a.cancel();
+      const opts = { duration, iterations: Infinity, easing: 'linear' };
+      r.anims = [r.el.animate(frames, opts)];
+      if (sheet) {
+        // each leg's view, from its heading on screen; at a bend the next view fades in over a moment (opacity only)
+        const legs = pts.slice(1).map((p, j) => headingView(p.x - pts[j].x, p.y - pts[j].y));
+        const fade = Math.min(.3 / (duration / 1000), ...acc.slice(1).map((a, j) => (a - acc[j]) / len / 3));
+        r.el.querySelectorAll('.view').forEach((v, k) => {
+          const kf = [{ offset: 0, opacity: +(legs[0] === k) }];
+          legs.forEach((leg, j) => { if (j && leg !== legs[j - 1]) { const b = acc[j] / len; kf.push({ offset: b - fade, opacity: +(legs[j - 1] === k) }, { offset: b + fade, opacity: +(leg === k) }); } });
+          kf.push({ offset: 1, opacity: +(legs.at(-1) === k) });
+          r.anims.push(v.animate(kf, opts));
+        });
+      }
+      for (const a of r.anims) { a.currentTime = at; if (doc.hidden) a.pause(); }
     });
   }
   // The shuttle: in from the sky over the pad, down onto it, a few seconds there with the pad lit, and up and away
@@ -581,7 +639,7 @@ export function createColony({ set, art, total, source = () => null }) {
     layer.classList.toggle('asleep', h);
     pourEl.classList.toggle('asleep', h);
     if (!h) run(); // the pour's frames go on (none come while hidden)
-    for (const a of [...rovers.map(r => r.anim), ...(flight ?? [])]) { if (h && a.playState === 'running') a.pause(); else if (!h && a.playState === 'paused') a.play(); }
+    for (const a of [...rovers.flatMap(r => r.anims), ...(flight ?? [])]) { if (h && a.playState === 'running') a.pause(); else if (!h && a.playState === 'paused') a.play(); }
   }
   doc.addEventListener('visibilitychange', sleep);
   // reduced motion asked for, or a phone's width: what moves stops at once, the sprites stand

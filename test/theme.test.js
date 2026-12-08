@@ -59,6 +59,9 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   // its roads, where the rovers drive: the lit road along the colony, and a loop out over the near field
   assert.equal(space.scene.paths.length, 2);
   assert.deepEqual(space.scene.paths[1][0], space.scene.paths[1].at(-1), 'the second is a loop');
+  // and the sprites painted with it for what moves on it: the rover's five views and the worker's eight poses (public/colony.js)
+  assert.match(space.scene.sprites.rover, /^\/themes\/space\/rover\.webp\?v=\d+$/);
+  assert.match(space.scene.sprites.worker, /^\/themes\/space\/worker\.webp\?v=\d+$/);
   assert.equal(library.scene, null);
   // the small avatar beside the box on a desktop: each drawn so its head and shoulders fill the frame
   assert.deepEqual([space, library].map(t => [t.vars['--t-av-h'], t.vars['--t-av-y']]), [['18rem', '-2.2rem'], ['18rem', '-1rem']]);
@@ -135,6 +138,9 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
       'bad-pad': [{ ...MINIMAL, scene: { file: 'bg.png', pad: [50, 140] } }, /scene\.pad: \[x, y\]/],
       'bad-plot': [{ ...MINIMAL, scene: { file: 'bg.png', plots: [[50, 50], [-1, 20]] } }, /scene\.plots: a list of 1 to 8/],
       'bad-path': [{ ...MINIMAL, scene: { file: 'bg.png', paths: [[[50, 50]]] } }, /scene\.paths: up to 4 lines/],
+      'odd-sprite': [{ ...MINIMAL, scene: { file: 'bg.png', sprites: { ship: 'bg.png' } } }, /scene\.sprites: an object of rover, worker/],
+      'svg-sprite': [{ ...MINIMAL, scene: { file: 'bg.png', sprites: { rover: 'car.svg' } } }, /scene\.sprites\.rover: car\.svg is a \.svg/],
+      'gone-sprite': [{ ...MINIMAL, scene: { file: 'bg.png', sprites: { worker: 'crew.png' } } }, /scene\.sprites\.worker: crew\.png is not in the folder/],
       'many-plots': [{ ...MINIMAL, scene: { file: 'bg.png', plots: Array.from({ length: 9 }, () => [50, 50]) } }, /scene\.plots: a list of 1 to 8/],
       'svg-plots': [{ ...MINIMAL, scene: { file: 'art.svg', plots: [[50, 50]] } }, /scene: art\.svg is a \.svg/],
       'bad-avatar': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { x: '10%' } } } }, /x is not set here/],

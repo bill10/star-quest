@@ -2312,7 +2312,7 @@ body.space { background: #0b0908; }
    total in the room's top right corner. On a send, and while Vega's turn for it runs, tokens pour from the chat into the district
    being worked on (.pour's streams; the district .pouring: its glow builds, its crane works, its lights flicker); when they land it
    pulses (.land), and a district that reaches a new stage rises behind a scaffold (.rise). A worker at work trickles into its repo's
-   site (.trickling). Ambient life: rovers on the roads, blinking beacons and windows, steam over the busy sites, drifting haze, a
+   site (.trickling), and its painted crew works (.crew). Ambient life: rovers on the roads, each facing the way it drives, blinking beacons and windows, steam over the busy sites, drifting haze, a
    shuttle now and then. Transforms and opacity only, paused in a hidden tab (.asleep). Never on a phone; nothing moves with
    reduced motion (the districts stand, a pour's target keeps its glow) ---------- */
 .colony, .colony-total, .colony-tip, .pour { display: none; }
@@ -2323,7 +2323,7 @@ body.space { background: #0b0908; }
   .colony .district { position: absolute; width: var(--s, 4rem); aspect-ratio: 4 / 5; translate: -50% -90%; }
   .colony .sprites, .colony .sprite { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   /* painted, not drawn: the vector's crisp edges softened to the art's, its colours a touch under the painting's */
-  .colony .sprite { filter: blur(.3px) saturate(.92); }
+  .colony .sprite { filter: blur(.35px) brightness(.92) saturate(.88); }
   .colony .hit { position: absolute; left: 18%; right: 18%; top: 30%; bottom: 4%; pointer-events: auto; }
   .colony .district:has(.hit:hover) { filter: brightness(1.12); }
   /* the info mark's pop (.tip-pop), small: a name, or the exact count */
@@ -2393,6 +2393,21 @@ body.space { background: #0b0908; }
   /* the scaffold band: a lit ring of scaffolding climbing the building and coming down again, glowing as it goes */
   .colony .district.pouring .band { display: block; position: absolute; left: 24%; right: 24%; height: 5%; border-radius: 1px; background: repeating-linear-gradient(90deg, #ffd27a 0 1px, transparent 1px 5px), linear-gradient(#ffe2a0, #ffe2a0) top / 100% 1px no-repeat, linear-gradient(#ffe2a0, #ffe2a0) bottom / 100% 1px no-repeat, rgb(255 190 100 / .18); box-shadow: 0 0 10px 3px rgb(255 190 100 / .55), 0 0 2px rgb(255 230 170 / .9); animation: band-climb 5.2s ease-in-out infinite; }
   @keyframes band-climb { 0%, 100% { bottom: 12%; opacity: .7; } 50% { bottom: calc(100% - var(--hy) - 2%); opacity: 1; } }
+  /* the crew at work: the walker paces the ground and back, the carrier fetches crates from the crane's drop, the welder's torch
+     flickers; each turns round at the end of its walk. Going in or coming out is a fade */
+  .colony .crew > i { transition: opacity .9s ease; }
+  .colony .district.busy .crew .walker { animation: crew-pace 9s ease-in-out infinite; }
+  .colony .district.busy .crew .carrier { animation: crew-pace 12s ease-in-out -4s infinite; }
+  .colony .district.busy .crew :is(.walker, .carrier) > .crew-face { animation: crew-turn 9s steps(1, end) infinite; }
+  .colony .district.busy .crew .carrier > .crew-face { animation-duration: 12s; animation-delay: -4s; }
+  .colony .district.busy .crew .walker .crew-reel { animation: crew-walk .72s steps(1, end) infinite; }
+  .colony .district.busy .crew .carrier .crew-reel { animation: crew-carry .6s steps(1, end) infinite; }
+  .colony .district.busy .crew .welder .crew-reel { animation: crew-weld 1.4s steps(1, end) infinite; }
+  @keyframes crew-pace { 0%, 6% { translate: 0 0; } 44%, 56% { translate: calc(var(--dx) * var(--s)) calc(var(--dy) * var(--s)); } 94%, 100% { translate: 0 0; } }
+  @keyframes crew-turn { 0% { scale: 1 1; } 50% { scale: -1 1; } }
+  @keyframes crew-walk { 0% { translate: 0 0; } 25% { translate: -12.5% 0; } 50% { translate: -25% 0; } 75% { translate: -12.5% 0; } }
+  @keyframes crew-carry { 0% { translate: -37.5% 0; } 50% { translate: -50% 0; } }
+  @keyframes crew-weld { 0% { translate: -62.5% 0; } 18% { translate: -75% 0; } 30% { translate: -62.5% 0; } 52% { translate: -75% 0; } 60% { translate: -62.5% 0; } 84% { translate: -75% 0; } }
   /* the tokens landed: a warm flare from the work, the building lifting a hair and settling */
   .colony .flare { display: block; position: absolute; left: var(--gx, var(--hx)); top: var(--gy, var(--hy)); width: 130%; aspect-ratio: 1; margin: -65% 0 0 -65%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 228 168 / .75), rgb(255 190 100 / .25) 45%, transparent); opacity: 0; pointer-events: none; }
   .colony .district.land .flare { animation: land 1.4s ease-out both; }
@@ -2429,6 +2444,24 @@ body.space { background: #0b0908; }
   .colony .rover { display: block; position: absolute; left: 0; top: 0; aspect-ratio: 24 / 16; will-change: transform; }
   .colony .rover svg, .colony .shuttle svg { display: block; width: 100%; height: 100%; overflow: visible; filter: blur(.25px) saturate(.92); }
   .colony .rover svg { filter: blur(.3px) brightness(.8) saturate(.88); } /* down to the night light the art's own hulls are in */
+  /* a painted rover (the theme's sheet, colony.js): a view per heading stacked, the one facing the way it drives shown, on a
+     soft contact shadow; a touch under the art's light, as the art's own vehicles are at this distance */
+  .colony .rover.painted { aspect-ratio: 5 / 4; }
+  .colony .rover.painted .view { position: absolute; inset: 0; background-size: 500% 100%; background-repeat: no-repeat; opacity: 0; filter: brightness(.86) saturate(.9); }
+  .colony .rover.painted .shadow { position: absolute; left: 12%; right: 12%; top: 66%; height: 24%; border-radius: 50%; background: radial-gradient(closest-side, rgb(8 9 22 / .6), rgb(8 9 22 / 0)); }
+  /* a site's crew (colony.js crewHtml): painted workers, about as tall as the art's own, at the work while tokens pour or
+     trickle into it; when it is quiet they go in, but on a site still being built one stays out, standing. A worker's frames
+     are its sheet's eight poses in a row, shown through its box one at a time (.frames moves by a pose: 12.5% of itself) */
+  .colony .crew { position: absolute; inset: 0; pointer-events: none; }
+  .colony .crew > i { position: absolute; height: 8%; aspect-ratio: 36 / 43; transform: translate(-50%, -97%); opacity: 0; }
+  .colony .crew > i::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: -5%; height: 16%; border-radius: 50%; background: radial-gradient(closest-side, rgb(8 9 22 / .6), rgb(8 9 22 / 0)); } /* its feet on the ground */
+  .colony .crew .crew-face { position: absolute; inset: 0; overflow: hidden; }
+  .colony .crew .crew-face.left { transform: scaleX(-1); }
+  .colony .crew .crew-reel { position: absolute; left: 0; top: 0; width: 800%; height: 100%; background: var(--worker-sheet) 0 0 / 100% 100% no-repeat; filter: brightness(1.12) saturate(.85); translate: -87.5% 0; }
+  .colony .crew .welder .crew-reel { translate: -75% 0; }
+  .colony .crew .carrier .crew-reel { translate: -37.5% 0; }
+  .colony .district.busy .crew > i, .colony .district:is([data-stage="scaffold"], [data-stage="low"], [data-stage="tower"]) .crew .walker { opacity: 1; }
+  .colony .district.busy .crew .walker .crew-reel { translate: 0 0; }
   .colony .shuttle.flying { display: block; position: absolute; left: 0; top: 0; aspect-ratio: 40 / 34; opacity: 0; will-change: transform, opacity; }
   .colony .shuttle .burn { position: absolute; left: 32%; right: 32%; top: 72%; height: 60%; border-radius: 50%; background: radial-gradient(ellipse 50% 60% at 50% 20%, #fff4d6, rgb(255 190 110 / .55) 35%, rgb(140 190 255 / .15) 65%, transparent); opacity: 0; }
   .colony .pad-glow { display: block; position: absolute; aspect-ratio: 3 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 128 / .45), transparent); opacity: 0; }
