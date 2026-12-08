@@ -208,7 +208,7 @@ async function turn(text, prompt) {
     if (tailMs) await sleep(tailMs);
   } finally {
     clearInterval(ticker); busy = false;
-    if (spend) appendFileSync(spend, `${JSON.stringify({ type: 'assistant', message: { id: `msg_${randomUUID()}`, role: 'assistant', content: [], usage: { input_tokens: 40, output_tokens: 1800 + Math.round(Math.random() * 600), cache_creation_input_tokens: 38000 + Math.round(Math.random() * 6000), cache_read_input_tokens: 120000 } } })}\n`);
+    if (spend) try { appendFileSync(spend, `${JSON.stringify({ type: 'assistant', message: { id: `msg_${randomUUID()}`, role: 'assistant', content: [], usage: { input_tokens: 40, output_tokens: 1800 + Math.round(Math.random() * 600), cache_creation_input_tokens: 38000 + Math.round(Math.random() * 6000), cache_read_input_tokens: 120000 } } })}\n`); } catch {} // a bad path spends nothing; the turn still ends
     if (closing) end.last_assistant_message = closing;
     await runHooks('Stop', closing === null ? {} : end);
   }

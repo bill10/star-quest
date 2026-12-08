@@ -239,6 +239,7 @@ export function createColony({ set, art, total, source = () => null }) {
     d.el.style.setProperty('--s', `${(p.nw * p.k * .095 * depthAt(at[1])).toFixed(1)}px`);
   }
   function draw(d, stage, from = null) {
+    d.drawn = stage; // the stage its sprite shows (d.stage runs ahead of it while a rise waits for the pulse)
     d.el.dataset.stage = STAGES[stage].name;
     d.el.querySelector('.sprites').innerHTML = `${from == null || from < 0 ? '' : spriteSvg(from).replace('class="sprite"', 'class="sprite old"')}${spriteSvg(stage)}${rigSvg(stage)}`;
     const [hx, hy] = HOT[stage];
@@ -287,12 +288,19 @@ export function createColony({ set, art, total, source = () => null }) {
       // new tokens landed on it (a turn's, once it ended and was counted; a worker's): it pulses, a ring runs out over its
       // ground and the count it gained floats up from the work and fades ("+42k")
       const landed = seen && d.tokens && p.tokens > d.tokens && moving();
-      if (landed) { d.el.querySelector('.gain').textContent = `+${shortTokens(p.tokens - d.tokens)}`; replay(d.el, 'land'); }
+      if (landed) {
+        // pinned to the work as drawn now, so a rise just after doesn't move the count or the flare mid-flight
+        const [gx, gy] = HOT[d.drawn ?? stage] ?? HOT[stage];
+        d.el.style.setProperty('--gx', `${gx / .8}%`);
+        d.el.style.setProperty('--gy', `${gy}%`);
+        d.el.querySelector('.gain').textContent = `+${shortTokens(p.tokens - d.tokens)}`;
+        replay(d.el, 'land');
+      }
       d.name = p.name; d.tokens = p.tokens;
       if (d.stage !== stage) {
         // a district that grew since the page had it rises to its new stage, just after the pulse when tokens landed; on the
         // first state everything just stands
-        const rise = seen && stage > d.stage && moving(), from = d.stage;
+        const rise = seen && stage > d.stage && moving(), from = d.drawn ?? d.stage; // from what is on screen, even with a rise still waiting
         clearTimeout(d.riseTimer);
         if (rise && landed) d.riseTimer = setTimeout(() => { draw(d, d.stage, from); replay(d.el, 'rise'); }, RISE_AFTER);
         else { draw(d, stage, rise ? from : null); if (rise) replay(d.el, 'rise'); }
@@ -327,7 +335,10 @@ export function createColony({ set, art, total, source = () => null }) {
     for (const plot of flowing) {
       const st = streams.get(plot);
       if (!st) streams.set(plot, { plot, born: clock, ending: null, motes: [], due: 0, rings: [], ringAt: 0, geo: null });
-      else if (st.ending != null) st.ending = null; // poured into again before it dried up: it flows on
+      else if (st.ending != null) { // poured into again before it dried up: it comes back up from as bright as it still is, with a new burst
+        st.born = clock - Math.max(0, 1 - (clock - st.ending) / FADE_OUT) * FADE_IN;
+        st.ending = null;
+      }
     }
     aim();
     run();
@@ -341,7 +352,7 @@ export function createColony({ set, art, total, source = () => null }) {
   const canvas = doc.createElement('canvas');
   pourEl.append(canvas);
   const ctx = canvas.getContext('2d');
-  let clock = 0, frame = 0, then = 0, unit = 8, box = { left: 0, top: 0 };
+  let clock = 0, frame = 0, then = 0, unit = 8, box = { left: 0, top: 0 }, ratio = 1;
   // a token's glow: a white-hot core in a warm gold halo, drawn once and stamped
   const dot = doc.createElement('canvas');
   dot.width = dot.height = 64;
@@ -360,7 +371,7 @@ export function createColony({ set, art, total, source = () => null }) {
   // Each stream from the chat to its district's work, where they are drawn now
   function aim() {
     const r = pourEl.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
-    box = r;
+    box = r; ratio = dpr;
     const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -370,7 +381,7 @@ export function createColony({ set, art, total, source = () => null }) {
     for (const st of streams.values()) {
       const d = shown.get(st.plot);
       if (!d || !from) { st.geo = null; continue; } // no chat to leave from (yet): none shows, rather than from a corner
-      const e = d.el.getBoundingClientRect(), [hx, hy] = HOT[d.stage];
+      const e = d.el.getBoundingClientRect(), [hx, hy] = HOT[d.drawn ?? d.stage];
       const x0 = from.x - r.left, y0 = from.y - r.top, x1 = e.left + hx / 80 * e.width - r.left, y1 = e.top + hy / 100 * e.height - r.top;
       // a gentle arc: its middle bowed up off the straight line, as a thrown stream falls into place
       const len = Math.hypot(x1 - x0, y1 - y0) || 1;
@@ -387,16 +398,20 @@ export function createColony({ set, art, total, source = () => null }) {
   }
   function tick(now) {
     frame = 0;
-    const dt = Math.min(.05, (now - then) / 1000); // a long gap (a hidden tab) picks up where it was
+    const gap = (now - then) / 1000, dt = gap > .25 ? .05 : gap; // a long gap (a hidden tab) picks up where it was; a slow frame keeps real time
     then = now;
     clock += dt;
+    if (Math.min(2, window.devicePixelRatio || 1) !== ratio) aim(); // moved to a screen of another density, or zoomed: redrawn sharp
     ctx.clearRect(0, 0, box.width, box.height);
     ctx.globalCompositeOperation = 'lighter';
     for (const [plot, st] of streams) {
       if (!step(st, dt)) streams.delete(plot);
     }
     ctx.globalCompositeOperation = 'source-over';
-    if (streams.size && !doc.hidden) frame = requestAnimationFrame(tick);
+    // on while a stream has somewhere to be drawn; a hidden tab keeps its last frame (held still), and a stream with no chat
+    // to leave from waits for the next layout or state to aim it and start the frames again
+    if (doc.hidden) return;
+    if ([...streams.values()].some(st => st.geo)) frame = requestAnimationFrame(tick);
     else ctx.clearRect(0, 0, box.width, box.height);
   }
   // A stream's frame: new tokens launched, each moved on and drawn with its trail, the ribbon, the spout and the splash. False
