@@ -2,7 +2,9 @@
 // a throwaway config dir seeded with a short thread: Home for manual checks and
 // screenshots, with no Claude usage.
 //   npm run demo [-- port]      then open http://localhost:<port>
-// Say "ask …" to have Vega put a question to you, "exit" to have it quit (Star Quest restarts it). The Bulletin opens on a
+// Say "ask …" to have Vega put a question to you, "exit" to have it quit (Star Quest restarts it). Name a project in a message
+// ("Finnamon: export the pantry list") and Vega reads one of its quests mid-turn, so Home's colony pours into Finnamon's site;
+// any other message pours into Vega's home. The scripted workers on the In progress quests trickle into their repos' sites. The Bulletin opens on a
 // morning bulletin: four open questions and two notes (one new since it), with thirty past ones folded under it. The Quests
 // open on the mock's board: throwaway git repos in a temp dir, scripted
 // workers (test/fake-worker.js) on the In progress quests, a made-up gh, and

@@ -79,8 +79,8 @@ export function readTheme(dir, id, builtin = false) {
     if (bg.menuVeil != null && !(typeof bg.menuVeil === 'number' && bg.menuVeil >= 0 && bg.menuVeil <= 1)) throw new Error('background.menuVeil: a number from 0 to 1');
     if (m.accent != null && !accentValue(m.accent)) throw new Error(`accent: a colour as a hex, like "#4fc3ff", or one of ${Object.keys(PRESETS).join(', ')}`);
     const thumb = m.thumbnail == null ? null : fileIn(dir, m.thumbnail, 'thumbnail', IMAGE);
-    // Home's scene on a desktop, where Vega is a small avatar beside the box: art of its own, and where in it a ship lifts off
-    // on each send (pad: [x, y], percent of the art's width and height). With none, Home shows the background
+    // Home's scene on a desktop, where Vega is a small avatar beside the box: art of its own, and where in it a shuttle lands
+    // now and then (pad: [x, y], percent of the art's width and height). With none, Home shows the background
     const sc = m.scene == null ? null : typeof m.scene === 'string' ? { file: m.scene } : m.scene;
     if (sc != null && (typeof sc !== 'object' || Array.isArray(sc))) throw new Error('scene: a file name, or { "file", "pad" }');
     // with a pad or plots, a raster: the ship and the districts are placed by the art's own size, which an SVG drawn from a
@@ -91,6 +91,8 @@ export function readTheme(dir, id, builtin = false) {
     // plots: where the colony's districts are built, one per project with tokens spent (server/tokens.js, public/colony.js),
     // the first for the project that spent the most: up to MAX_PLOTS points of open ground, as the pad's
     if (sc?.plots != null && !(Array.isArray(sc.plots) && sc.plots.length >= 1 && sc.plots.length <= MAX_PLOTS && sc.plots.every(point))) throw new Error(`scene.plots: a list of 1 to ${MAX_PLOTS} [x, y] points, each a percent from 0 to 100 of the art's width and height`);
+    // paths: the art's roads, where the colony's rovers drive slow loops (public/colony.js): up to 4 lines of 2 to 12 points
+    if (sc?.paths != null && !(Array.isArray(sc.paths) && sc.paths.length <= 4 && sc.paths.every(l => Array.isArray(l) && l.length >= 2 && l.length <= 12 && l.every(point)))) throw new Error('scene.paths: up to 4 lines, each a list of 2 to 12 [x, y] points, each a percent from 0 to 100 of the art\'s width and height');
     const ch = m.character;
     if (!ch || typeof ch !== 'object' || !ch.poses || typeof ch.poses !== 'object') throw new Error('character.poses: at least the idle pose is needed');
     if (ch.alt != null && !str(ch.alt, 400)) throw new Error('character.alt: a sentence describing the character (up to 400 characters)');
@@ -122,7 +124,7 @@ export function readTheme(dir, id, builtin = false) {
     const theme = {
       id, builtin, name: m.name.trim(), description: m.description?.trim() ?? '',
       background: url(bgFile), veil: veilOf(bg.veil ?? '#14110e'), menuVeil: bg.menuVeil ?? 0,
-      scene: sceneFile ? { src: url(sceneFile), pad: sc.pad ?? null, plots: sc.plots ?? null } : null,
+      scene: sceneFile ? { src: url(sceneFile), pad: sc.pad ?? null, plots: sc.plots ?? null, paths: sc.paths ?? null } : null,
       accent: accentValue(m.accent) ?? DEFAULT_ACCENT, thumbnail: thumb && url(thumb),
       alt: ch.alt?.trim() || 'Vega', poses, vars, motion: ch.motion ?? 'none',
     };

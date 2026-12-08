@@ -5,9 +5,16 @@
 //
 // - Each project takes a plot of the theme's scene (theme.json scene.plots), the one the server gave it (most tokens
 //   first, then kept), and is drawn at its stage: STAGES, by the log of its tokens.
-// - On a send, the crane on the district being worked on (colony-state's active: the latest worker's project, else
-//   Vega's) swings and a few sparks fly (work()). When new counts come in (after a turn ends) a district that crossed a
-//   threshold rises to its new stage behind a scaffold; a new one rises from its plot.
+// - The pour (owner 12/7: "It doesn't need to send a rocket for every message I send... if I send a message for project
+//   A, then A's site starts building with tokens 'pour' into it"): on a send, and while Vega's turn for it runs, a stream
+//   of small glowing motes flows from the chat up into the district the turn works on (colony-state's pour: the
+//   projects its Star Quest calls name, server/pour.js; Vega's home until one does), and that district works: its crane
+//   swings, its lights flicker, a soft glow builds under it. When the turn's tokens land (the next count after its Stop)
+//   the district pulses, and if it crossed a threshold it rises to its new stage behind a scaffold; a new one rises from
+//   its plot. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
+// - Ambient life, so it is never a still picture: rovers on the art's roads, beacons and windows blinking on their own
+//   clocks, steam over the sites at work, haze drifting, and every minute or two a shuttle landing on the pad and leaving.
+//   No rocket per send any more (#25's ship): the shuttle is the colony's own traffic.
 // - Quiet: no labels, a district's name shows on hover; one small readout of the total in the room's corner, the exact
 //   number on hover. Decoration only (aria-hidden), never on a phone, nothing moves under prefers-reduced-motion (the
 //   districts still show at their stage). mock.css "the colony" draws it.
@@ -51,12 +58,12 @@ const ln = (w = .45) => `stroke="${OUT}" stroke-opacity=".55" stroke-width="${w}
 // worked ground under a district, wider than it, and its soft shadow
 const ground = (rx = 30) => `<ellipse cx="40" cy="89.5" rx="${rx}" ry="${rx * .3}" fill="url(#cq-ground)"/>`;
 const shadow = (w = 20) => `<ellipse cx="44" cy="90.2" rx="${w}" ry="${w * .2}" fill="#0b0d1d" opacity=".5" filter="url(#cq-soft)"/>`;
-const lamp = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="1.8" fill="${WIN}" opacity=".35" filter="url(#cq-bloom)"/><line x1="${x}" y1="${y}" x2="${x}" y2="${y - 4}" stroke="#2f3247" stroke-width=".55"/><circle cx="${x}" cy="${y - 4.3}" r="2.4" fill="url(#cq-glow)"/><circle cx="${x}" cy="${y - 4.3}" r=".65" fill="${WIN_HOT}"/>`;
+const lamp = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="1.8" fill="${WIN}" opacity=".35" filter="url(#cq-bloom)"/><line x1="${x}" y1="${y}" x2="${x}" y2="${y - 4}" stroke="#2f3247" stroke-width=".55"/><g class="lamp"><circle cx="${x}" cy="${y - 4.3}" r="2.4" fill="url(#cq-glow)"/><circle cx="${x}" cy="${y - 4.3}" r=".65" fill="${WIN_HOT}"/></g>`;
 // lit windows in a row (op(i): how lit each is), a faint warm glow behind them
 const windows = (x, y, n, w = 2.6, h = 2.2, gap = 1.6, op = () => 1) => {
   const span = n * w + (n - 1) * gap;
   return `<rect x="${x - 1}" y="${y - .8}" width="${span + 2}" height="${h + 1.6}" fill="${WIN}" opacity=".55" filter="url(#cq-bloom)"/>`
-    + Array.from({ length: n }, (_, i) => `<rect x="${x + i * (w + gap)}" y="${y}" width="${w}" height="${h}" rx=".3" fill="${op(i) ? WIN : DARK_WIN}"/>`).join('');
+    + Array.from({ length: n }, (_, i) => `<rect x="${x + i * (w + gap)}" y="${y}" width="${w}" height="${h}" rx=".3" fill="${op(i) ? WIN : DARK_WIN}"${op(i) ? ' class="w"' : ''}/>`).join('');
 };
 // a habitat module seen from above and in front, rounded as the art's are: its front wall with lit windows and a door, its
 // right side in shade and its curved roof running back (cx: its middle, w its width, h its wall's height, d how deep it is)
@@ -80,7 +87,7 @@ function tower(cx, w, top, base, lit) {
   let wins = '';
   for (let r = 0; r < rows; r++) for (const [c, col] of [[.18, 0], [.48, 1]]) {
     const on = lit[(r * 2 + col) % lit.length];
-    wins += `<rect x="${x + w * c}" y="${top + ry + 2.5 + r * 4.2}" width="${w * .18}" height="2.2" rx=".3" fill="${on ? WIN : DARK_WIN}"/>`;
+    wins += `<rect x="${x + w * c}" y="${top + ry + 2.5 + r * 4.2}" width="${w * .18}" height="2.2" rx=".3" fill="${on ? WIN : DARK_WIN}"${on ? ' class="w"' : ''}/>`;
   }
   return `<path d="M${x} ${top}V${base}A${w / 2} ${ry} 0 0 0 ${x + w} ${base}V${top}Z" fill="url(#cq-tower)" ${ln()}/>`
     + `<rect x="${x + w * .12}" y="${top + ry + 2}" width="${w * .6}" height="${base - top - ry - 5}" fill="${WIN}" opacity=".3" filter="url(#cq-bloom)"/>${wins}`
@@ -100,7 +107,7 @@ function crane(x, top, reach = 26, load = 18) {
     + `<rect x="${x + 5.5}" y="${top - .6}" width="4.5" height="3.4" fill="#4b4f6b" ${ln(.35)}/>`
     + `<g class="load"><line x1="${x - reach + 5}" y1="${top + 1.5}" x2="${x - reach + 5}" y2="${top + load}" stroke="#20243a" stroke-width=".35"/><rect x="${x - reach + 2.7}" y="${top + load}" width="4.6" height="3.2" fill="#9297b3" ${ln(.35)}/></g></g>`
     + `<rect x="${x - 2.1}" y="${top + 1.2}" width="4.2" height="3.4" rx=".5" fill="${CRANE_D}"/><rect x="${x - 1.3}" y="${top + 1.9}" width="2.6" height="1.3" fill="${WIN}"/>`
-    + `<circle cx="${x}" cy="${top - 5.6}" r=".7" fill="#ff7a5c"/></g>`;
+    + `<circle cx="${x}" cy="${top - 5.6}" r=".7" fill="#ff7a5c" class="beacon"/></g>`;
 }
 function scaffold(x0, x1, y0, y1, cols = 3) {
   const xs = Array.from({ length: cols + 1 }, (_, i) => x0 + (x1 - x0) * i / cols), ys = [];
@@ -133,7 +140,7 @@ const SPRITES = [
     + `<line x1="40" y1="18.4" x2="40" y2="11.5" stroke="#c9ccd6" stroke-width=".55"/><circle cx="40" cy="11" r="3" fill="url(#cq-glow)" class="beacon"/><circle cx="40" cy="11" r=".85" fill="${WIN_HOT}" class="beacon"/>`
     + `${lamp(6, 92)}${lamp(74, 92)}`,
 ];
-// Where a send's sparks fly from (the work), per stage, in the sprite's box
+// Where the work is, per stage, in the sprite's box: the pour lands there, steam rises and a worker's trickle falls to it
 const HOT = [[40, 86], [40, 64], [46, 70], [39, 34], [40, 25]];
 export const spriteSvg = stage => `<svg viewBox="0 0 80 100" class="sprite" data-stage="${STAGES[stage].name}" focusable="false">${SPRITES[stage]()}</svg>`;
 
@@ -148,10 +155,36 @@ export function artPoint(img, set, [px, py]) {
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wide = () => matchMedia('(min-width: 761px)').matches;
+const moving = () => wide() && !reduced();
+// farther up the art is farther off: smaller (the plots run from the horizon's foot down to the near ground)
+const depthAt = y => Math.min(1.05, Math.max(.55, .55 + (y - 28) / 32 * .45));
+
+// --- Ambient life, in the sprites' palette and light. A rover seen from above and in front: a lavender hull on three dark
+// wheels, a glass cab, warm lamps at each end and a beacon on its roof (the same either way it drives)
+const ROVER = `<svg viewBox="0 0 24 16" focusable="false"><ellipse cx="12" cy="14.6" rx="10.5" ry="1.7" fill="#0b0d1d" opacity=".5" filter="url(#cq-soft)"/>`
+  + `<path d="M3 12.8V8.6Q3 6.8 4.8 6.8H19.2Q21 6.8 21 8.6V12.8Z" fill="url(#cq-front)" ${ln()}/>`
+  + `<path d="M4.2 6.8L6.2 5H17.8L19.8 6.8Z" fill="url(#cq-roof)" ${ln(.35)}/>`
+  + `<path d="M8 6.8Q8.3 3.6 11 3.4H13Q15.7 3.6 16 6.8Z" fill="url(#cq-glass)" ${ln(.35)}/>`
+  + `<rect x="3.4" y="7.9" width="3" height="2.6" fill="${WIN}" opacity=".5" filter="url(#cq-bloom)"/><rect x="17.6" y="7.9" width="3" height="2.6" fill="${WIN}" opacity=".5" filter="url(#cq-bloom)"/>`
+  + `<rect x="4" y="8.4" width="2" height="1.4" rx=".3" fill="${WIN}"/><rect x="18" y="8.4" width="2" height="1.4" rx=".3" fill="${WIN}"/>`
+  + [5.8, 12, 18.2].map(x => `<circle cx="${x}" cy="13.2" r="1.9" fill="#2b2e45"/><circle cx="${x}" cy="13.2" r=".7" fill="#7d81a0"/>`).join('')
+  + `<circle cx="12" cy="2.4" r="2.6" fill="url(#cq-glow)" class="beacon"/><circle cx="12" cy="2.4" r=".55" fill="${WIN_HOT}" class="beacon"/></svg>`;
+// A shuttle seen from in front and a little above, as the art's own ship: a lavender hull with side pods and legs, a glass
+// cockpit, a lit window strip, nav lights; its burn is drawn under it (mock.css .burn) while it flies
+const SHUTTLE = `<svg viewBox="0 0 40 34" focusable="false">`
+  + `<path d="M10 22L6 29.5M30 22L34 29.5M4.2 29.7H7.8M32.2 29.7H35.8" stroke="#5b5f80" stroke-width="1.1" stroke-linecap="round" fill="none"/>`
+  + `<path d="M5 15.5Q5 12 8.5 12H11V22H8.5Q5 22 5 18.5Z" fill="url(#cq-side)" ${ln()}/><path d="M35 15.5Q35 12 31.5 12H29V22H31.5Q35 22 35 18.5Z" fill="url(#cq-side)" ${ln()}/>`
+  + `<path d="M10 22.5V13Q10 6.2 20 4.4Q30 6.2 30 13V22.5Q20 25 10 22.5Z" fill="url(#cq-tower)" ${ln()}/>`
+  + `<path d="M13 9.2Q20 5.6 27 9.2" stroke="#fff" stroke-opacity=".45" stroke-width=".6" fill="none"/>`
+  + `<path d="M14.4 11.4Q20 8.2 25.6 11.4L24.6 14.4Q20 13.1 15.4 14.4Z" fill="url(#cq-glass)" ${ln(.35)}/>`
+  + windows(14.3, 17.2, 4, 2.1, 1.6, 1.3)
+  + `<path d="M15.2 23.2H24.8L23.4 25.6H16.6Z" fill="#4b4f6b" ${ln(.35)}/>`
+  + `<circle cx="6.2" cy="14" r=".75" fill="#ff7a5c" class="beacon"/><circle cx="33.8" cy="14" r=".75" fill="#8ff0ff" class="beacon"/></svg>`;
 
 // The colony's controller. set: the room's art (.set, aria-hidden). art(): the scene's image (home.js sceneArt).
-// total: the corner readout (aria-hidden). update(colony-state) on every state, work() on a send, layout() on a resize
-export function createColony({ set, art, total }) {
+// total: the corner readout (aria-hidden). source(): where the chat is, in the viewport ({ x, y }: the pour leaves from
+// there). update(colony-state) on every state, pourSoon() on a send (the form, or a tapped choice), layout() on a resize
+export function createColony({ set, art, total, source = () => null }) {
   const doc = set.ownerDocument;
   const layer = doc.createElement('div');
   layer.className = 'colony';
@@ -159,13 +192,23 @@ export function createColony({ set, art, total }) {
   tip.className = 'colony-tip';
   tip.hidden = true;
   tip.setAttribute('aria-hidden', 'true');
-  layer.innerHTML = DEFS;
+  // the pour's streams: over the veil and under the box (mock.css .pour), so a stream is seen leaving the chat
+  const pourEl = doc.createElement('div');
+  pourEl.className = 'pour';
+  pourEl.setAttribute('aria-hidden', 'true');
+  layer.innerHTML = `${DEFS}<i class="haze far"></i><i class="haze near"></i><i class="pad-glow"></i><div class="shuttle">${SHUTTLE}<i class="burn"></i></div>`;
+  const [hazeFar, hazeNear] = layer.querySelectorAll('.haze'), padGlow = layer.querySelector('.pad-glow'), ship = layer.querySelector('.shuttle'), burn = ship.querySelector('.burn');
   set.append(layer);
   set.after(tip);
-  const shown = new Map(); // plot index -> { el, name, stage }
+  set.after(pourEl);
+  const shown = new Map(); // plot index -> { el, name, stage, tokens }
   let last = null, lastPlots = null, seen = false;
+  let serverPour = null, trickle = new Set(); // colony-state's pour.plots (a user's turn running) and trickle (workers at work)
+  let soon = null; // a send's pour before Vega's turn has begun: { plot, until, saw (a turn's pour seen since) }
+  const streams = new Map(); // plot -> its stream
 
-  const plots = () => window.starQuestTheme?.theme?.scene?.plots ?? null;
+  const scene = () => window.starQuestTheme?.theme?.scene ?? null;
+  const plots = () => scene()?.plots ?? null;
   const show = (el, text) => {
     tip.textContent = text;
     tip.hidden = false;
@@ -181,18 +224,31 @@ export function createColony({ set, art, total }) {
   function place(d, at) {
     const img = art(), p = img && artPoint(img, set, at);
     if (!p) { img?.addEventListener('load', layout, { once: true }); return; } // placed once the scene has loaded
-    // farther up the art is farther off: smaller (the plots run from the horizon's foot down to the near ground)
-    const depth = Math.min(1.05, Math.max(.55, .55 + (at[1] - 28) / 32 * .45));
-    d.el.style.cssText = `left:${p.x}px;top:${p.y}px;--s:${(p.nw * p.k * .095 * depth).toFixed(1)}px`;
+    d.el.style.left = `${p.x}px`;
+    d.el.style.top = `${p.y}px`;
+    d.el.style.setProperty('--s', `${(p.nw * p.k * .095 * depthAt(at[1])).toFixed(1)}px`);
   }
   function draw(d, stage, from = null) {
     d.el.dataset.stage = STAGES[stage].name;
     d.el.querySelector('.sprites').innerHTML = `${from == null || from < 0 ? '' : spriteSvg(from).replace('class="sprite"', 'class="sprite old"')}${spriteSvg(stage)}`;
+    const [hx, hy] = HOT[stage];
+    d.el.style.setProperty('--hx', `${hx / .8}%`);
+    d.el.style.setProperty('--hy', `${hy}%`);
+    // a few of its lit windows go dark now and then, each on its own slow clock (mock.css .w.blink)
+    const lit = [...d.el.querySelectorAll('.sprite:not(.old) .w')];
+    for (let k = 0; k < 3 && lit.length; k++) {
+      const w = lit.splice(Math.floor(Math.random() * lit.length), 1)[0];
+      w.classList.add('blink');
+      w.style.setProperty('--bd', `${(7 + Math.random() * 14).toFixed(1)}s`);
+      w.style.setProperty('--bl', `${(-Math.random() * 20).toFixed(1)}s`);
+    }
   }
   function make(i, p) {
     const el = doc.createElement('div');
     el.className = 'district';
-    el.innerHTML = '<div class="sprites"></div><i class="hit"></i>';
+    // its glow while tokens pour in, the sprites, the flare when they land, steam over a site at work, a worker's trickle
+    el.innerHTML = '<i class="glow"></i><div class="sprites"></div><i class="flare"></i><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i></span><i class="hit"></i>';
+    el.style.setProperty('--k', Math.random().toFixed(2)); // its beacons' phase
     const d = { el, name: p.name, stage: -1, tokens: 0 };
     const hit = el.querySelector('.hit');
     hit.addEventListener('pointerenter', () => show(el, d.name));
@@ -216,10 +272,12 @@ export function createColony({ set, art, total }) {
     for (const [i, d] of shown) if (!want.has(i)) { d.el.remove(); shown.delete(i); hide(); } // its tip goes with it (no pointerleave comes)
     for (const [i, p] of want) {
       const d = shown.get(i) ?? make(i, p), stage = stageOf(p.tokens);
+      // new tokens landed on it (a turn's, once it ended and was counted; a worker's): it pulses
+      if (seen && d.tokens && p.tokens > d.tokens && moving()) replay(d.el, 'land');
       d.name = p.name; d.tokens = p.tokens;
       if (d.stage !== stage) {
         // a district that grew since the page had it rises to its new stage; on the first state everything just stands
-        const rise = seen && stage > d.stage && wide() && !reduced();
+        const rise = seen && stage > d.stage && moving();
         draw(d, stage, rise ? d.stage : null);
         if (rise) replay(d.el, 'rise');
         d.stage = stage;
@@ -227,11 +285,77 @@ export function createColony({ set, art, total }) {
       place(d, at[i]);
     }
     seen = !!at; // only districts drawn on plots count as had: a theme switched to plots stands its districts, never raises them
+    serverPour = Array.isArray(colony.pour?.plots) ? colony.pour.plots : null;
+    trickle = new Set(at ? colony.trickle ?? [] : []);
+    syncPour();
+    ambient();
   }
 
-  // a class that plays once: added again from the start, taken off when it has played (mock.css: work 1.9 s, rise 1.6 s). A
-  // timer per class, so a swing and a rise at once never end each other
-  const SPAN = { work: 1900, rise: 1600 }, timers = new WeakMap();
+  // Where tokens pour now: the turn's districts (colony-state's pour), else a send's, at Vega's home, until its turn begins
+  // (the message may wait in the queue a moment) or 8 s pass; a turn's pour seen since the send ends it when it ends
+  function pourPlots() {
+    if (serverPour) { if (soon) soon.saw = true; return serverPour; }
+    if (soon && (soon.saw || Date.now() > soon.until)) soon = null;
+    return soon && Number.isInteger(soon.plot) ? [soon.plot] : [];
+  }
+  function syncPour() {
+    const target = new Set(pourPlots().filter(p => shown.has(p)));
+    for (const [i, d] of shown) {
+      d.el.classList.toggle('pouring', target.has(i)); // its glow builds, its crane works, its lights flicker
+      d.el.classList.toggle('trickling', trickle.has(i));
+      d.el.classList.toggle('busy', target.has(i) || trickle.has(i)); // steam over the site
+    }
+    const flowing = moving() ? target : new Set(); // nothing flows under reduced motion: the glow alone says where
+    for (const [plot, el] of streams) {
+      if (flowing.has(plot)) continue;
+      streams.delete(plot);
+      el.classList.add('ending'); // fades out (mock.css), the motes in flight with it
+      setTimeout(() => el.remove(), 1000);
+    }
+    for (const plot of flowing) if (!streams.has(plot)) streams.set(plot, stream());
+    aim();
+  }
+  // A stream of small glowing motes, each launched in turn from the chat and curving up into the district (mock.css .mote:
+  // the outer element moves across, the inner one up, on different easings, so each flies an arc)
+  const MOTES = 26, FLIGHT = 2.6;
+  function stream() {
+    const el = doc.createElement('div');
+    el.className = 'stream';
+    for (let i = 0; i < MOTES; i++) {
+      const m = doc.createElement('i');
+      m.className = 'mote';
+      m.style.cssText = `--t:${(FLIGHT * (.85 + Math.random() * .3)).toFixed(2)}s;--d:${(i * FLIGHT / MOTES).toFixed(2)}s;--j:${(Math.random() * 2 - 1).toFixed(2)};--z:${(.7 + Math.random() * .6).toFixed(2)}`;
+      m.append(doc.createElement('b'));
+      el.append(m);
+    }
+    pourEl.append(el);
+    return el;
+  }
+  // Each stream from the chat to its district's work, where they are drawn now
+  function aim() {
+    if (!streams.size) return;
+    const from = source(), s = set.getBoundingClientRect();
+    for (const [plot, el] of streams) {
+      const d = shown.get(plot);
+      if (!d || !from) { el.style.visibility = 'hidden'; continue; } // no chat to leave from (yet): none shows, rather than from a corner
+      const r = d.el.getBoundingClientRect(), [hx, hy] = HOT[d.stage];
+      const x0 = from.x - s.left, y0 = from.y - s.top, x1 = r.left + hx / 80 * r.width - s.left, y1 = r.top + hy / 100 * r.height - s.top;
+      el.style.cssText = `left:${x0.toFixed(1)}px;top:${y0.toFixed(1)}px;--dx:${(x1 - x0).toFixed(1)}px;--dy:${(y1 - y0).toFixed(1)}px`;
+    }
+  }
+  // A send (the form, or a tapped choice): the pour starts now, at Vega's home, and goes where the turn's work takes it
+  function pourSoon() {
+    if (!last) return;
+    soon = { plot: last.homePlot, until: Date.now() + 8000, saw: !!serverPour };
+    syncPour();
+    setTimeout(syncPour, 8100);
+  }
+  // The send didn't go after all (an answer the server refused): its pour stops, unless a turn's is under way
+  function pourOff() { soon = null; syncPour(); }
+
+  // a class that plays once: added again from the start, taken off when it has played (mock.css: rise 1.6 s, land 1.4 s). A
+  // timer per class, so a pulse and a rise at once never end each other
+  const SPAN = { rise: 1600, land: 1400 }, timers = new WeakMap();
   function replay(el, cls) {
     el.classList.remove(cls);
     void el.offsetWidth;
@@ -242,31 +366,101 @@ export function createColony({ set, art, total }) {
     timers.set(el, t);
   }
 
-  // A send: the crane on the district being worked on swings, and a few sparks fly from the work
-  function work() {
-    if (!wide() || reduced() || !last) return;
-    const d = Number.isInteger(last.activePlot) ? shown.get(last.activePlot) : [...shown.values()].find(x => x.name === last.active);
-    if (!d) return;
-    d.el.querySelectorAll('.spark').forEach(s => s.remove());
-    const [hx, hy] = HOT[d.stage];
-    for (let i = 0; i < 6; i++) {
-      const s = doc.createElement('i');
-      s.className = 'spark';
-      const a = -Math.PI / 2 + (i - 2.5) * .45 + (Math.random() - .5) * .3, r = .32 + Math.random() * .25;
-      s.style.cssText = `left:${hx / .8}%;top:${hy}%;--dx:${(Math.cos(a) * r).toFixed(3)};--dy:${(Math.sin(a) * r).toFixed(3)};animation-delay:${(.25 + i * .07).toFixed(2)}s`;
-      s.addEventListener('animationend', () => s.remove());
-      d.el.append(s);
+  // --- Ambient life, so the colony is never a still picture: rovers on the art's roads (theme.json scene.paths: a line
+  // whose last point is its first is a loop, any other is driven there and back), haze drifting over the horizon and the
+  // field, and now and then a shuttle landing on the pad and leaving. Transforms and opacity only (the rovers and the
+  // shuttle by the Web Animations API, along keyframes made from the art's points), all paused while the tab is hidden,
+  // none under reduced motion or on a phone. The beacons and windows blink in CSS (mock.css)
+  const rovers = []; // { el, anim }
+  function ambient() {
+    const img = art(), sc = scene(), p0 = img && sc?.plots && artPoint(img, set, [50, 50]);
+    if (!p0 || !moving()) { for (const r of rovers) { r.anim.cancel(); r.el.remove(); } rovers.length = 0; return; }
+    const W = p0.nw * p0.k;
+    // the haze: a mist along the horizon, a faint dust over the near field
+    for (const [el, at, w] of [[hazeFar, [50, 17], .75], [hazeNear, [42, 68], .5]]) {
+      const p = artPoint(img, set, at);
+      el.style.cssText = `left:${p.x}px;top:${p.y}px;width:${(W * w).toFixed(0)}px`;
     }
-    replay(d.el, 'work');
+    if (sc.pad) { const p = artPoint(img, set, sc.pad); padGlow.style.cssText = `left:${p.x}px;top:${p.y}px;width:${(W * .1).toFixed(0)}px`; }
+    (sc.paths ?? []).forEach((line, i) => {
+      const pts = line.map(at => artPoint(img, set, at));
+      let len = 0;
+      const acc = pts.map((p, j) => (len += j ? Math.hypot(p.x - pts[j - 1].x, p.y - pts[j - 1].y) : 0));
+      if (!len) return;
+      const loop = line.length > 2 && line[0][0] === line.at(-1)[0] && line[0][1] === line.at(-1)[1];
+      const frames = pts.map((p, j) => ({ offset: acc[j] / len, transform: `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -88%) scale(${depthAt(line[j][1]).toFixed(3)})` }));
+      const duration = len / (W * .007) * 1000; // slow: under one percent of the art's width a second
+      let r = rovers[i];
+      if (!r) { const el = doc.createElement('div'); el.className = 'rover'; el.innerHTML = ROVER; layer.append(el); r = rovers[i] = { el, anim: null }; }
+      r.el.style.width = `${(W * .022).toFixed(1)}px`;
+      const at = r.anim ? r.anim.currentTime : Math.random() * duration * (loop ? 1 : 2); // where it was, or anywhere at first
+      r.anim?.cancel();
+      r.anim = r.el.animate(frames, { duration, iterations: Infinity, direction: loop ? 'normal' : 'alternate', easing: 'linear' });
+      r.anim.currentTime = at;
+      if (doc.hidden) r.anim.pause();
+    });
   }
+  // The shuttle: in from the sky over the pad, down onto it, a few seconds there with the pad lit, and up and away
+  let flight = null, shuttleTimer = null;
+  function shuttle() {
+    const img = art(), pad = scene()?.pad, p = pad && img && artPoint(img, set, pad);
+    if (!p || !moving() || doc.hidden) return false;
+    const W = p.nw * p.k, D = 24000;
+    ship.style.width = `${(W * .045).toFixed(1)}px`;
+    const at = (dx, dy, sc) => `translate(${(p.x + dx * W).toFixed(1)}px, ${(p.y + dy * W).toFixed(1)}px) translate(-50%, -86%) scale(${sc})`;
+    for (const a of flight ?? []) a.cancel();
+    flight = [
+      ship.animate([
+        { transform: at(.2, -.3, .5), opacity: 0, easing: 'cubic-bezier(.2, .6, .35, 1)' },
+        { transform: at(.13, -.2, .62), opacity: 1, offset: .06, easing: 'cubic-bezier(.25, .6, .4, 1)' },
+        { transform: at(0, -.035, .95), offset: .36, easing: 'cubic-bezier(.4, 0, .3, 1)' },
+        { transform: at(0, 0, 1), offset: .46 },
+        { transform: at(0, 0, 1), offset: .74, easing: 'cubic-bezier(.5, 0, .8, .4)' },
+        { transform: at(0, -.04, .98), offset: .82, easing: 'cubic-bezier(.4, 0, .9, .6)' },
+        { transform: at(-.04, -.32, .6), opacity: 1, offset: .97 },
+        { transform: at(-.045, -.34, .58), opacity: 0 },
+      ], { duration: D }),
+      burn.animate([{ opacity: .9 }, { opacity: .9, offset: .38 }, { opacity: .2, offset: .46 }, { opacity: 0, offset: .5 }, { opacity: 0, offset: .73 }, { opacity: 1, offset: .79 }, { opacity: .8 }], { duration: D }),
+      padGlow.animate([{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: .85, offset: .46 }, { opacity: .55, offset: .74 }, { opacity: .9, offset: .8 }, { opacity: 0, offset: .9 }, { opacity: 0 }], { duration: D }),
+    ];
+    ship.classList.add('flying');
+    const mine = flight;
+    mine[0].finished.then(() => { if (flight === mine) { ship.classList.remove('flying'); flight = null; } }, () => {});
+    return true;
+  }
+  // every minute or two, on its own
+  const plan = (ms = 60e3 + Math.random() * 60e3) => { clearTimeout(shuttleTimer); shuttleTimer = setTimeout(() => { shuttle(); plan(); }, ms); };
+  plan(20e3 + Math.random() * 25e3);
+
+  // A hidden tab: everything holds still where it is, and goes on when it is shown again
+  function sleep() {
+    const h = doc.hidden;
+    layer.classList.toggle('asleep', h);
+    pourEl.classList.toggle('asleep', h);
+    for (const a of [...rovers.map(r => r.anim), ...(flight ?? [])]) { if (h && a.playState === 'running') a.pause(); else if (!h && a.playState === 'paused') a.play(); }
+  }
+  doc.addEventListener('visibilitychange', sleep);
+  // reduced motion asked for, or a phone's width: what moves stops at once, the sprites stand
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => {
+    if (!moving()) { for (const a of flight ?? []) a.cancel(); flight = null; ship.classList.remove('flying'); }
+    syncPour(); ambient();
+  });
 
   function layout() {
     const at = plots();
     if (!at) return;
     for (const [i, d] of shown) if (at[i]) place(d, at[i]);
+    ambient();
+    syncPour(); // a window widened to a desktop's mid-turn starts its stream; then each is aimed from where the chat is now
   }
   // the readout's exact number shows the same quiet way
   total?.addEventListener('pointerenter', () => { tip.textContent = total.dataset.exact; tip.hidden = false; const r = total.getBoundingClientRect(), s = set.getBoundingClientRect(); tip.style.left = `${r.left + r.width / 2 - s.left}px`; tip.style.top = `${r.bottom - s.top}px`; tip.classList.add('below'); });
   total?.addEventListener('pointerleave', () => { hide(); tip.classList.remove('below'); });
-  return { update, work, layout, districts: () => [...shown.entries()].map(([plot, d]) => ({ plot, name: d.name, stage: STAGES[d.stage].name })) };
+  const api = {
+    update, pourSoon, pourOff, shuttle, layout,
+    districts: () => [...shown.entries()].map(([plot, d]) => ({ plot, name: d.name, stage: STAGES[d.stage].name, pouring: d.el.classList.contains('pouring'), trickling: d.el.classList.contains('trickling') })),
+    streams: () => [...streams.keys()],
+  };
+  set.colony = api; // for the tests and the demo's screenshots: call a shuttle in, read what is drawn
+  return api;
 }

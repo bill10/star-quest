@@ -20,7 +20,7 @@ import { terminal, restartIn } from './term.js';
 import { render as md } from './md.js';
 import { dictation, readVoiceSetup } from './voice.js';
 import * as aloud from './readaloud.js';
-import { artPoint, createColony } from './colony.js';
+import { createColony } from './colony.js';
 
 const $ = s => document.querySelector(s);
 const room = $('.room'), dlg = $('.dlg'), plate = $('.plate'), yours = $('.yours'), say = $('.say'), msgEl = $('.say .msg'), hint = $('.say .next');
@@ -292,7 +292,9 @@ function controls(m) {
       box.classList.add('sent');
       if (replyTo === q.id) unreply();
       undoAnswer = { id: q.id, undo: onSend({ text: c, note: `Your answer to Q${q.n}` }) }; // an answer is a send
-      if (q.email) { const text = draftText(); keepEdit(q, null); server.answer(q.id, c, text); editing = false; } else server.answer(q.id, c);
+      let went;
+      if (q.email) { const text = draftText(); keepEdit(q, null); went = server.answer(q.id, c, text); editing = false; } else went = server.answer(q.id, c);
+      if (went) colony?.pourSoon(); // and pours as one, once it has gone: a choice, or an email draft's Send or Not now
     };
     box.append(b);
   });
@@ -446,32 +448,28 @@ const setUnsent = u => { unsent = u; try { if (u) sessionStorage.setItem(UNSENT,
 let encoding = false; // the files are being read: a second Enter must not send them twice
 let lastSaid = null; // the words of your last send, for the step paper until the thread has them
 let expecting = null; // { nonce, at }: you said it here and it hasn't settled yet (the server has it and Vega is on it, it waits, or Vega answered)
-// A send gets an answer in the world: on a desktop, a ship lifts off the landing pad of the theme's scene and flies up out of view
-// (mock.css .ship). The pad is a point of the art (theme.json scene.pad), found where the art is drawn now: covering the room, at
-// its background-position. Decoration only; never on a phone, never with reduced motion, and none if the scene names no pad
-const set = room.querySelector('.set'), ship = set?.querySelector('.ship');
+// A send gets an answer in the world: on a desktop, over a theme's scene with plots, tokens pour from the chat into the site of
+// the project Vega works on for it (public/colony.js; #25's ship per send is gone: owner 12/7, "It doesn't need to send a
+// rocket for every message I send"). Decoration only; never on a phone, and nothing moves with reduced motion
+const set = room.querySelector('.set');
 let art = null; // { src, img }: the scene, loaded for its size
 const sceneArt = () => {
   const src = window.starQuestTheme?.theme?.scene?.src;
   if (src && art?.src !== src) { art = { src, img: new Image() }; art.img.src = src; }
   return src ? art.img : null;
 };
-if (matchMedia('(min-width: 761px)').matches) sceneArt(); // its size ready for the first send; a phone never shows it
-// The colony on the scene's plots: a district per project, built up as its tokens are spent (public/colony.js)
-const colony = set && createColony({ set, art: () => (matchMedia('(min-width: 761px)').matches ? sceneArt() : null), total: room.querySelector('.colony-total') });
-if (colony) new ResizeObserver(() => colony.layout()).observe(set);
-function launch() {
-  const pad = window.starQuestTheme?.theme?.scene?.pad, img = sceneArt();
-  if (!ship || !pad || !img || matchMedia('(max-width: 760px), (prefers-reduced-motion: reduce)').matches) return;
-  const at = artPoint(img, set, pad);
-  if (!at) return; // not loaded yet: this send goes without
-  const { x, y } = at, size = Math.max(16, at.nw * at.k * .028);
-  ship.style.cssText = `--x: ${x}px; --y: ${y}px; --s: ${size}px; --rise: ${y + size * 3}px`;
-  ship.classList.remove('go');
-  void ship.offsetWidth; // a send mid-flight starts it again from the pad
-  ship.classList.add('go');
-}
-ship?.addEventListener('animationend', e => { if (e.animationName === 'liftoff') ship.classList.remove('go'); });
+if (matchMedia('(min-width: 761px)').matches) sceneArt(); // its size ready for the colony; a phone never shows it
+// The colony on the scene's plots: a district per project, built up as its tokens are spent. The pour leaves from the box's
+// top edge where Vega sits beside its tag (or the box's middle while Vega steps out of a tall box)
+const pourFrom = () => {
+  const plate = room.querySelector('.plate')?.getBoundingClientRect(), av = room.querySelector('.avatar');
+  if (!plate?.width) return null;
+  const a = av && getComputedStyle(av).visibility !== 'hidden' ? av.getBoundingClientRect() : null;
+  return { x: a?.width ? a.left + a.width / 2 : plate.left + plate.width / 2, y: plate.top };
+};
+const colony = set && createColony({ set, art: () => (matchMedia('(min-width: 761px)').matches ? sceneArt() : null), total: room.querySelector('.colony-total'), source: pourFrom });
+// the art resized, or the box grew or shrank (the pour leaves from its top edge)
+if (colony) { const ro = new ResizeObserver(() => colony.layout()); ro.observe(set); const plate = room.querySelector('.plate'); if (plate) ro.observe(plate); }
 form.addEventListener('submit', async e => {
   e.preventDefault();
   const text = input.value.trim(), sending = [...picked];
@@ -500,7 +498,7 @@ form.addEventListener('submit', async e => {
   const undo = onSend({ text, note: q ? `Your answer to Q${q.n}` : '', files: sending, nonce });
   render();
   const r = await sent;
-  if (!r.error) { launch(); colony?.work(); keepPicked(picked); return; } // gone through (the ship flies, the crane swings): only what was picked since is kept
+  if (!r.error) { colony?.pourSoon(); keepPicked(picked); return; } // gone through (tokens start to pour): only what was picked since is kept
   // The connection died under it: it may have arrived, so it goes once more, with its nonce, when the socket is back
   const again = !!r.dropped && !answers;
   setUnsent({ key, nonce, again });
@@ -983,7 +981,7 @@ function render() {
   if (err) {
     server.state.error = '';
     oops(err.text);
-    if (err.id && undoAnswer?.id === err.id) { undoAnswer.undo(); undoAnswer = null; } // the box goes back to the question
+    if (err.id && undoAnswer?.id === err.id) { undoAnswer.undo(); undoAnswer = null; colony?.pourOff(); } // the box goes back to the question, and no pour
     if (err.id) msgEl.querySelectorAll('.picks.sent').forEach(g => g.classList.remove('sent')); // its choices come back
   }
 }
