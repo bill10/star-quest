@@ -15,9 +15,9 @@
 //   and scaffold are the open ground's (lookOf: a stage may draw from another sheet, at another size and spot), and only a
 //   crowned one fills its whole painted site; its box is its stage's size, so its hover, crew and the pour follow. The first three are the art's three painted
 //   sites, one project each (owner 12/8: "3 projects are squeezed into one site... There is already three sites on the
-//   ground - they are not used"): the city, the central base round the landing pad, the construction yard, each a whole
-//   complex on one sheet, hovered anywhere on it (span) and worked at the art's size (--u). A theme with plots but no
-//   sites gets the colony's own SVG sprites (spriteSvg).
+//   ground - they are not used"): the city, the central base behind the landing pad (owner 12/8: open ground between, so the
+//   pad is no project's), the construction yard, each a whole complex on one sheet, hovered anywhere on it (span) and
+//   worked at the art's size (--u). A theme with plots but no sites gets the colony's own SVG sprites (spriteSvg).
 // - The pour (owner 12/7: "It doesn't need to send a rocket for every message I send... if I send a message for project
 //   A, then A's site starts building with tokens 'pour' into it"; Vega 12/7: "must be obvious at a glance"): on a send, a
 //   bright stream (a ribbon of light, dozens of glowing tokens with short trails) arcs from the chat up into the district
