@@ -9,7 +9,9 @@
 // fails_when: on a desktop the avatar is taller than 128px or not standing on the box's top edge, it covers the box's words, tools,
 //   input or the VEGA tag, Space's scene isn't behind Home, a send still launches a rocket; on a phone Vega isn't the big figure it
 //   was; the projects' districts aren't on their plots at their stages above the box, a name shows without a hover, a send doesn't
-//   pour from the chat (into Vega's home at once, then into the project the turn reads), the stream is a few faint dots rather than
+//   pour from the chat (onto the landing pad at once, then into the project the turn reads), Vega has a building or a site
+//   looks busy for a turn that names no project (owner 12/8: "Why does VEGA have a building on the site? It is not a project
+//   and it is always on forever."), the stream is a few faint dots rather than
 //   a bright ribbon of dozens of tokens, the target district doesn't plainly work while it pours (halo, crane, welding),
 //   the stream stays up for the whole turn rather than a short burst (or the site stops working when the stream does, or a
 //   send mid-turn pours nothing), the pour outlives the turn, landed tokens don't float their count up, a tapped choice doesn't pour, a worker's site doesn't trickle, landed tokens don't pulse, a
@@ -100,7 +102,7 @@ test('phone Home keeps the big Vega over the theme\'s own art, and no colony or 
   }
 });
 
-test('desktop Home: a long turn pours a short burst, then its site works on with no stream; a send mid-turn bursts again', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+test('desktop Home: a send that names no project pours a short burst onto the pad, no site looks busy for it; a send mid-turn bursts again', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const dir = seededDir(), claudeDir = mkdtempSync(join(tmpdir(), 'sq-claude-'));
   seedQuests(dir);
   seedColony(dir, claudeDir);
@@ -115,21 +117,29 @@ test('desktop Home: a long turn pours a short burst, then its site works on with
     await page.until('(() => { const i = new Image(); i.src = starQuestTheme.theme.scene.src; return i.complete; })()');
     const send = words => page.evaluate(`(i => { i.value = ${JSON.stringify(words)}; i.closest("form").requestSubmit(); })(document.querySelector("#say"))`);
     const pouring = '[...document.querySelectorAll(".colony .district.pouring")].map(d => d.dataset.stage).join()';
+    assert.equal(await page.evaluate('document.querySelector(".set").colony.districts().some(d => d.name === "Vega")'), false, 'Vega has no building');
+    const padGlowing = `document.querySelector(".colony .pad-glow").getAnimations().length > 0`;
     await send('Water the plants on Sunday');
-    await page.until('document.querySelector(".set").colony.streams().length === 1', 2000);
+    await page.until('document.querySelector(".set").colony.streams().join() === "pad"', 2000);
+    // it lands on the pad and the pad glows a moment
+    const aim = await page.evaluate(`(() => { const [s] = document.querySelector(".set").colony.pour(), g = document.querySelector(".colony .pad-glow").getBoundingClientRect(); return { to: s.to, pad: { x: g.left + g.width / 2, y: g.top + g.height / 2 } }; })()`);
+    assert.ok(Math.hypot(aim.to.x - aim.pad.x, aim.to.y - aim.pad.y) < 3, `onto the pad (${JSON.stringify(aim)})`);
+    assert.ok(await page.evaluate(padGlowing), 'the pad glows');
+    assert.equal(await page.evaluate(pouring), '', 'no site works for it');
     await page.until('!document.querySelector(".set").colony.pour().length', 9000);
     await new Promise(r => setTimeout(r, 1000));
     assert.equal(await page.evaluate('document.querySelector(".set").colony.pour().length'), 0, 'no stream comes back while the turn goes on');
-    assert.equal(await page.evaluate(pouring), 'crowned', 'the site is still at work');
+    assert.equal(await page.evaluate(pouring), '', 'and nothing looks busy the whole turn');
+    assert.equal(await page.evaluate('document.querySelectorAll(".colony .district.busy:not(.trickling)").length'), 0);
     await send('And the balcony ones');
-    await page.until('document.querySelector(".set").colony.streams().length === 1', 2000);
-    // refused after all: its burst stops, the running turn's site works on
+    await page.until('document.querySelector(".set").colony.streams().join() === "pad"', 2000);
+    // refused after all: its burst stops
     await page.evaluate('document.querySelector(".set").colony.pourOff(), 1');
     await page.until('!document.querySelector(".set").colony.streams().length', 500);
-    assert.equal(await page.evaluate(pouring), 'crowned');
+    assert.equal(await page.evaluate(pouring), '');
     await page.until('!document.querySelector(".set").colony.pour().length', 6000);
-    // another turn takes the open one's place (an interrupt, then a message from another window): it bursts too
-    await page.evaluate('(c => { const s = c.colony, d = s.districts().find(d => d.pouring); const st = at => ({ type: "colony-state", total: 1, byProject: s.districts().map(x => ({ name: x.name, plot: x.plot, tokens: 3e7 })), homePlot: d.plot, trickle: [], pour: { plots: [d.plot], at } }); s.update(st(1)); s.update(st(2)); })(document.querySelector(".set")), 1');
+    // another turn takes the open one's place (an interrupt, then a message from another window), on a project: it bursts too
+    await page.evaluate('(c => { const s = c.colony, d = s.districts()[0]; const st = at => ({ type: "colony-state", total: 1, byProject: s.districts().map(x => ({ name: x.name, plot: x.plot, tokens: 3e7 })), trickle: [], pour: { plots: [d.plot], at } }); s.update(st(1)); s.update(st(2)); })(document.querySelector(".set")), 1');
     assert.equal(await page.evaluate('document.querySelector(".set").colony.streams().length'), 1, 'a new turn bursts');
   } finally {
     if (was == null) delete process.env.FAKE_STEP_MS; else process.env.FAKE_STEP_MS = was;
@@ -151,18 +161,19 @@ test('desktop Home: a district per project at its stage; a send pours into the p
   try {
     await app.colony.refresh();
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1440, height: 900 });
-    await page.until('document.querySelector(".say .msg:not(:empty)") && document.querySelectorAll(".colony .district").length === 5 && document.querySelector(".colony .district").style.left');
+    await page.until('document.querySelector(".say .msg:not(:empty)") && document.querySelectorAll(".colony .district").length === 4 && document.querySelector(".colony .district").style.left');
     const plate = await page.evaluate('document.querySelector(".plate").getBoundingClientRect().top');
     const ds = await page.evaluate(DISTRICTS);
-    // most tokens first: Vega's home crowned, finnamon a tower, agent-007 low, life-admin a scaffold, star-quest a survey, on the
-    // plots in that order; drawn back to front, so a nearer building overlaps (and takes the hover from) one further off
+    // most tokens first: finnamon a tower, agent-007 low, life-admin a scaffold, star-quest a survey, on the plots in that
+    // order, and no building for Vega's own 26M (owner 12/8: it is no project), though the total counts them; drawn back to front, so a nearer building overlaps (and takes the hover from) one further off
     const plotOrder = await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.stage)');
-    assert.deepEqual(plotOrder, ['crowned', 'tower', 'low', 'scaffold', 'survey']);
-    assert.deepEqual(ds.map(d => d.stage), ['tower', 'scaffold', 'crowned', 'low', 'survey'], 'in the page back to front');
+    assert.deepEqual(plotOrder, ['tower', 'low', 'scaffold', 'survey']);
+    assert.deepEqual(await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.plot)'), [0, 1, 2, 3], 'the plots from the first');
+    assert.deepEqual(ds.map(d => d.stage), ['low', 'survey', 'tower', 'scaffold'], 'in the page back to front');
     assert.ok(ds.every((d, k) => !k || d.y >= ds[k - 1].y - 1), 'each further down the art than the one before');
     // each one a building painted in the art, at its stage: its frame of the building's sheet (owner 12/8)
     assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".colony .district")].map(d => [d.classList.contains("painted"), (s => s && s.dataset.stage + " " + /sites\\/[a-z]+\\.webp/.test(s.style.backgroundImage))(d.querySelector(".sprite.raster"))])'),
-      [[true, 'tower true'], [true, 'scaffold true'], [true, 'crowned true'], [true, 'low true'], [true, 'survey true']]);
+      [[true, 'low true'], [true, 'survey true'], [true, 'tower true'], [true, 'scaffold true']]);
     assert.equal(await page.evaluate('document.querySelectorAll(".colony svg.sprite").length'), 0, 'no drawn sprite left');
     for (const d of ds) {
       assert.ok(d.shown && d.hidden, 'shown, decoration only');
@@ -171,9 +182,9 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     }
     // quiet: no names until a hover; the total small in the corner, its exact count on hover
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony-tip")).display'), 'none');
-    await page.evaluate('document.querySelector(".colony .district[data-stage=crowned] .hit").dispatchEvent(new PointerEvent("pointerenter")), 1');
-    assert.equal(await page.evaluate('(t => getComputedStyle(t).display !== "none" && t.textContent)(document.querySelector(".colony-tip"))'), 'Vega');
-    await page.evaluate('document.querySelector(".colony .district[data-stage=crowned] .hit").dispatchEvent(new PointerEvent("pointerleave")), 1');
+    await page.evaluate('document.querySelector(".colony .district[data-stage=tower] .hit").dispatchEvent(new PointerEvent("pointerenter")), 1');
+    assert.equal(await page.evaluate('(t => getComputedStyle(t).display !== "none" && t.textContent)(document.querySelector(".colony-tip"))'), 'finnamon');
+    await page.evaluate('document.querySelector(".colony .district[data-stage=tower] .hit").dispatchEvent(new PointerEvent("pointerleave")), 1');
     assert.equal(await page.evaluate('document.querySelector(".colony-total .n").textContent'), '35M');
     assert.equal(await page.evaluate('document.querySelector(".colony-total").dataset.exact'), '34,882,000 tokens spent');
     assert.equal(await page.evaluate('document.querySelector(".colony-total").getAttribute("aria-hidden")'), 'true');
@@ -208,18 +219,13 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .sprite .beacon")).animationName'), 'beacon');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .haze")).animationName'), 'haze-drift');
 
-    // a worker at work on finnamon: a thin trickle into its site (its tower)
-    app.quests.post({ title: 'Export the pantry list', repo: repos.finnamon, detail: 'FAKE:wait' });
-    await page.until('document.querySelector(".colony .district.trickling")', 5000);
-    assert.equal(await page.evaluate('document.querySelector(".colony .district.trickling").dataset.stage'), 'tower');
-    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.trickling .trickle i")).animationName'), 'trickle');
-
-    // a send naming finnamon: the pour starts from the chat at once, into Vega's home (crowned), and once the turn reads a finnamon
+    // a send naming finnamon: the pour starts from the chat at once, onto the landing pad (no site busy for it), and once the turn reads a finnamon
     // quest (mid-turn) a fresh burst goes into finnamon's tower, which works; the turn over, the tower stops working
     await page.until('(() => { const i = new Image(); i.src = starQuestTheme.theme.scene.src; return i.complete; })()');
     const pouring = '[...document.querySelectorAll(".colony .district.pouring")].map(d => d.dataset.stage).join()';
     await page.evaluate('(i => { i.value = "Finnamon: export the pantry list"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
-    await page.until(`${pouring} === "crowned"`, 2000);
+    await page.until('document.querySelector(".set").colony.streams().join() === "pad"', 2000);
+    assert.equal(await page.evaluate(pouring), '', 'no site works until the turn names one');
     await new Promise(r => setTimeout(r, 600));
     // dozens of tokens in flight half a second in, and the canvas lit along the way: a ribbon, not a few dots
     const stream = await page.evaluate(`(() => { const [s] = document.querySelector(".set").colony.pour(), p = document.querySelector(".plate").getBoundingClientRect(), c = document.querySelector(".pour canvas");
@@ -244,6 +250,12 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await page.until('document.querySelector(".colony .district.winding")', 15000); // the work stops: the crew fades out still at it
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.winding:not(.busy) .crew .walker")).animationName'), 'crew-pace');
     await page.until(`${pouring} === "" && !document.querySelector(".set").colony.pour().length && !document.querySelector(".colony .district.winding")`, 15000);
+
+    // a worker at work on finnamon: a thin trickle into its site (its tower)
+    app.quests.post({ title: 'Export the pantry list', repo: repos.finnamon, detail: 'FAKE:wait' });
+    await page.until('document.querySelector(".colony .district.trickling")', 5000);
+    assert.equal(await page.evaluate('document.querySelector(".colony .district.trickling").dataset.stage'), 'tower');
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.trickling .trickle i")).animationName'), 'trickle');
 
     // a tapped choice is a send too: a question, then its button
     await page.evaluate('(i => { i.value = "ask about the merge"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
@@ -280,11 +292,18 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.ok((await page.evaluate(DISTRICTS)).every(d => d.shown));
     assert.equal(await page.evaluate('document.querySelectorAll(".colony .rover").length'), 0, 'no rovers');
     await page.evaluate('(i => { i.value = "And the balcony ones"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
-    await page.until('document.querySelector(".colony .district.pouring")', 3000);
+    // no project named: the pad's glow alone, still, says it went
+    await page.until('document.querySelector(".colony .pad-glow.lit")', 3000);
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .pad-glow")).opacity'), '0.85');
+    assert.equal(await page.evaluate('document.querySelector(".set").colony.pour().length'), 0, 'no stream');
+    assert.equal(await page.evaluate(`document.getAnimations().filter(a => a.effect?.target?.closest?.('.colony, .pour')).length`), 0, 'nothing animates');
+    assert.equal(await page.evaluate(`document.querySelectorAll(".colony .district.pouring").length`), 0, 'no site works for it');
+    assert.equal(await page.evaluate('[...document.querySelectorAll(".district[data-stage=low]:not(.busy) .crew > i")].map(w => getComputedStyle(w).opacity).join()'), '0,0,1', 'a quiet site still being built keeps one standing, still');
+    // a turn on a project: its site's glow, still
+    await page.evaluate('(c => { const s = c.colony, d = s.districts()[0]; s.update({ type: "colony-state", total: 1, byProject: s.districts().map(x => ({ name: x.name, plot: x.plot, tokens: 3e7 })), trickle: [], pour: { plots: [d.plot], at: 99 } }); })(document.querySelector(".set")), 1');
     assert.equal(await page.evaluate('document.querySelector(".set").colony.pour().length'), 0, 'no stream');
     assert.equal(await page.evaluate(`document.getAnimations().filter(a => a.effect?.target?.closest?.('.colony, .pour')).length`), 0, 'nothing animates');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.pouring .glow")).opacity'), '1', 'the glow stands still where it pours');
-    assert.equal(await page.evaluate('[...document.querySelectorAll(".district[data-stage=low]:not(.busy) .crew > i")].map(w => getComputedStyle(w).opacity).join()'), '0,0,1', 'a quiet site still being built keeps one standing, still');
 
     // a phone: none of it
     await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });

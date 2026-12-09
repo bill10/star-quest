@@ -2,7 +2,11 @@
 // <claude dir>/projects/<the session's cwd with every character but a letter or digit turned into "-">/*.jsonl (and the
 // subagents' files in the folders beside them). Home's Space theme builds a district per project from it (public/colony.js).
 //
-// - Vega's own sessions (cwd: <config dir>/billion) are the "Vega" district.
+// - Vega's own sessions (cwd: <config dir>/billion) are not a district (owner 12/8: "Why does VEGA have a building on the
+//   site? It is not a project and it is always on forever."). What they spend outside a project is kept under VEGA, so the
+//   total in the corner counts it, but it never takes a plot, never shows in byProject, and never looks busy. A colony.json
+//   from before keeps a plot for VEGA: it is let go on load (every other project keeps its plot), and the next project
+//   waiting takes the first free one.
 // - A worker's sessions (cwd: its worktree, <config dir>/worktrees/<quest id>-<suffix>) count toward its quest's repo
 //   (quests.js's card). A finished quest's worktree may be gone, but its transcripts stay, and colony.json remembers each
 //   quest's repo while its card is there (quests.json keeps only the last finished ones), so the folder's name alone is
@@ -22,12 +26,13 @@
 // - The pour (owner 12/7: "if I send a message for project A, then A's site starts building with tokens 'pour' into
 //   it"): while a user's turn of Vega's runs (turn(at), from its UserPromptSubmit to its Stop: server/turns.js), the view
 //   carries pour: { plots, names, at }: the districts of the projects the turn works on (target(keys), from the Star
-//   Quest calls it makes: server/pour.js), else Vega's home. A project with no district yet (no tokens) is none of the
-//   plots until it has one. homePlot: Vega's home's plot (a send's pour starts there). trickle: the plots of the repos a worker is on now (an in-progress card), a thin steady pour.
+//   Quest calls it makes: server/pour.js); plots: [] while it names none (the page pours a send onto the landing pad then,
+//   public/colony.js). A project with no district yet (no tokens) is none of the plots until it has one. trickle: the plots
+//   of the repos a worker is on now (an in-progress card), a thin steady pour.
 // - A turn's own tokens: Vega's transcripts are one folder, so while a user's turn runs (and until the first count a
 //   second after its Stop, the one nudge() makes, which reads its last lines) what Vega's sessions spend is held
 //   (colony.json's hold), not counted to any district yet. Then it lands: split evenly over the projects the turn worked
-//   on, or at Vega's home if it touched none, so a project Vega works on for the user grows with that work and rises as
+//   on, or under VEGA if it touched none (the total only: no district grows for it), so a project Vega works on for the user grows with that work and rises as
 //   it crosses a stage, and no district ever loses tokens. Honest within one count: a background turn's tokens counted
 //   in that window go with it. The hold is kept in colony.json, so a restart lands it at the first count after.
 // - A turn that never tells its end (an interrupt fires no Stop, a crash) pours for POUR_MAX_MS at most.
@@ -36,7 +41,7 @@ import { open } from 'fs/promises';
 import { homedir } from 'os';
 import { basename, dirname, join, relative, resolve } from 'path';
 
-export const VEGA = '@vega'; // the key of Vega's own district; a repo's key is its path
+export const VEGA = '@vega'; // the key Vega's own spend is kept under (never a district); a repo's key is its path
 export const MAX_PLOTS = 8; // plots a theme can name; a project past the eighth waits for a free one
 export const INTERVAL_MS = 30_000;
 export const NUDGE_GAP_MS = 5_000;
@@ -119,9 +124,11 @@ function transcripts(dir, depth = 0) {
 
 // Each project with tokens keeps the plot it was given; a new one takes the first free plot, most tokens first.
 // totals: { key: tokens }, plots: { key: index } (changed in place). Returns plots
+// VEGA never takes one, and a plot it held is let go (no other project's plot moves).
 export function assignPlots(totals, plots, max = MAX_PLOTS) {
+  delete plots[VEGA];
   const taken = new Set(Object.values(plots));
-  const waiting = Object.keys(totals).filter(k => totals[k] > 0 && plots[k] == null).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));
+  const waiting = Object.keys(totals).filter(k => k !== VEGA && totals[k] > 0 && plots[k] == null).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));
   for (const k of waiting) {
     let i = 0;
     while (taken.has(i)) i++;
@@ -139,6 +146,10 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
   // hold: a user's turn's tokens not landed yet ({ n, keys: the projects it worked on, ended: when, null while it runs })
   let data = { files: {}, totals: {}, plots: {}, grew: {}, quests: {}, hold: null };
   try { const d = JSON.parse(readFileSync(file, 'utf8')); if (d && typeof d === 'object') for (const k of Object.keys(data)) if (d[k] && typeof d[k] === 'object') data[k] = d[k]; } catch {}
+  // from when Vega had a district: its plot is let go and colony.json saved so now (no other plot moves; the next project
+  // waiting takes the free one at the first count)
+  const save = () => { try { writeFileSync(`${file}.tmp`, JSON.stringify(data)); renameSync(`${file}.tmp`, file); } catch (err) { console.warn(`colony.json not saved: ${err.message}`); } };
+  if (data.plots[VEGA] != null) { delete data.plots[VEGA]; save(); }
   const projects = join(claudeDir, 'projects');
   const vegaDir = join(configDir, 'billion');
   const nameOf = key => (key === VEGA ? 'Vega' : basename(key));
@@ -154,26 +165,28 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     return null;
   }
 
-  const keyFor = k => (k === vegaDir ? VEGA : k); // a quest on Vega's own desk is its home
+  const keyFor = k => (k === vegaDir ? VEGA : k); // a quest on Vega's own desk: Vega's, so no district
   let turn = null; // the user's turn of Vega's now: { at, cap: the timer that ends its pour at POUR_MAX_MS }; its projects are data.hold.keys
   if (data.hold && data.hold.ended == null) data.hold.ended = 0; // open when the server stopped: it lands at the first count
   let dirty = false; // the hold landed outside a count: colony.json is written at the next
 
   let last = '';
   function view() {
-    const byProject = Object.entries(data.totals).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    const byProject = Object.entries(data.totals).filter(([k, n]) => k !== VEGA && n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([key, tokens]) => ({ name: nameOf(key), tokens, plot: data.plots[key] ?? null }));
     const t = now(), recent = Object.entries(data.grew).filter(([k, at]) => k !== VEGA && data.totals[k] > 0 && t - at < ACTIVE_MS).sort((a, b) => b[1] - a[1])[0];
-    const activeKey = recent ? recent[0] : data.totals[VEGA] > 0 ? VEGA : null;
+    const activeKey = recent ? recent[0] : null;
     // active: its name; activePlot: which district it is (two repos may share a folder name)
     const plotOf = k => (Number.isInteger(data.plots[k]) ? data.plots[k] : null);
     let pour = null;
     if (turn) {
-      const keys = data.hold?.keys ?? [], plots = [...new Set(keys.map(plotOf).filter(p => p != null))];
-      pour = { plots: plots.length ? plots : plotOf(VEGA) != null ? [plotOf(VEGA)] : [], names: keys.length ? keys.map(nameOf) : ['Vega'], at: turn.at };
+      const keys = data.hold?.keys ?? [], plots = [...new Set(keys.filter(k => k !== VEGA).map(plotOf).filter(p => p != null))];
+      pour = { plots, names: keys.filter(k => k !== VEGA).map(nameOf), at: turn.at };
     }
     const trickle = [...new Set(cards().filter(c => c?.state === 'in-progress' && !c.gone && typeof c.repo === 'string').map(c => plotOf(keyFor(c.repo))).filter(p => p != null))].sort((a, b) => a - b);
-    return { type: 'colony-state', total: byProject.reduce((s, p) => s + p.tokens, 0), byProject, active: activeKey && nameOf(activeKey), activePlot: activeKey ? data.plots[activeKey] ?? null : null, homePlot: plotOf(VEGA), pour, trickle };
+    // total: every token spent, Vega's own too (the corner's readout); byProject: the districts only
+    const total = Object.values(data.totals).reduce((s, n) => s + (Number.isFinite(n) && n > 0 ? n : 0), 0);
+    return { type: 'colony-state', total, byProject, active: activeKey && nameOf(activeKey), activePlot: activeKey ? data.plots[activeKey] ?? null : null, pour, trickle };
   }
   // Tell the pages now if what they show changed (a turn began or ended, it touched a project, a worker started)
   function announce() {
@@ -182,7 +195,7 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     return v;
   }
 
-  // Land the held tokens: split over the projects the turn worked on, else at Vega's home. Returns whether any landed
+  // Land the held tokens: split over the projects the turn worked on, else under VEGA (the total, no district). Returns whether any landed
   function land() {
     const h = data.hold;
     data.hold = null;
@@ -222,7 +235,7 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     const plots = JSON.stringify(data.plots);
     assignPlots(data.totals, data.plots);
     if (JSON.stringify(data.plots) !== plots) changed = true;
-    if (changed && !closed) { try { writeFileSync(`${file}.tmp`, JSON.stringify(data)); renameSync(`${file}.tmp`, file); } catch (err) { console.warn(`colony.json not saved: ${err.message}`); } }
+    if (changed && !closed) save();
     return changed;
   }
 
@@ -273,7 +286,7 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     return added;
   }
   // Every key a project's name may match (server/pour.js named): the districts there are
-  const named = () => Object.keys(data.totals).map(key => ({ key, name: nameOf(key) }));
+  const named = () => Object.keys(data.totals).filter(k => k !== VEGA).map(key => ({ key, name: nameOf(key) }));
 
   let closed = false;
   const timer = intervalMs > 0 ? setInterval(refresh, intervalMs) : null;

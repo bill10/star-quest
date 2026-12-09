@@ -12,12 +12,18 @@
 // - The pour (owner 12/7: "It doesn't need to send a rocket for every message I send... if I send a message for project
 //   A, then A's site starts building with tokens 'pour' into it"; Vega 12/7: "must be obvious at a glance"): on a send, a
 //   bright stream (a ribbon of light, dozens of glowing tokens with short trails) arcs from the chat up into the district
-//   the turn works on (colony-state's pour: the projects its Star Quest calls name, server/pour.js; Vega's home until one
-//   does), splashing where it lands. A short burst (POUR_S; owner: the stream "doesn't need to be there for a super long
-//   time"), then it dries up; a fresh one goes to each further district the turn moves to. That district plainly works for
-//   the whole turn: a work-light halo, its crane swinging round with its load, welding sparks. When the turn's tokens land
+//   the turn works on (colony-state's pour: the projects its Star Quest calls name, server/pour.js), splashing where it
+//   lands. A short burst (POUR_S; owner: the stream "doesn't need to be there for a super long time"), then it dries up; a
+//   fresh one goes to each further district the turn moves to. That district plainly works for the whole turn: a work-light
+//   halo, its crane swinging round with its load, welding sparks.
+// - Vega is no district (owner 12/8: "Why does VEGA have a building on the site? It is not a project and it is always on
+//   forever."), and every send still shows (owner 12/6). So a send whose turn names no project yet pours its burst onto the
+//   landing pad (theme.json scene.pad: PAD), splashing there while the pad glows a moment, and
+//   no district looks busy for it: only a turn or a worker on a project lights a site. Once the turn names a project, a
+//   fresh burst goes to that district. When a turn's tokens land
 //   (the next count after its Stop) the district pulses, the count it gained floats up ("+42k"), and if it crossed a
-//   threshold it then rises to its new stage from the ground; a new one rises from its plot. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
+//   threshold it then rises to its new stage from the ground; a new one rises from its plot. A turn that touched no
+//   project lands on no district: only the corner's total ticks up. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
 // - Ambient life, so it is never a still picture: rovers on the art's roads (painted with the art, theme.json scene.sprites, each
 //   facing the way it drives), a painted crew at each site at work (owner 12/8: "The people on the construction sites don't move"), beacons and windows blinking on their own
 //   clocks, steam over the sites at work, haze drifting. No craft flies in: no rocket per send (owner 12/7), none on its own (12/8).
@@ -26,7 +32,7 @@
 //   districts still show at their stage). mock.css "the colony" draws it.
 
 // The stages, by tokens spent (input + output + cache writes; server/tokens.js). Roughly a decade apart, so a district
-// keeps growing for months: a single quest is a scaffold, a busy repo a tower, Vega's own home a crowned one in time
+// keeps growing for months: a single quest is a scaffold, a busy repo a tower, a years-long one crowned in time
 export const STAGES = [
   { at: 1, name: 'survey' }, // a marked plot with lamps and a flag: work has begun
   { at: 100e3, name: 'scaffold' }, // a slab, scaffolding and a crane
@@ -184,6 +190,7 @@ export function artPoint(img, set, [px, py]) {
   return { x: (w - nw * k) / 2 + px / 100 * nw * k, y: (h - nh * k) * posY + py / 100 * nh * k, k, nw };
 }
 
+export const PAD = 'pad'; // a stream's target when it is the landing pad, not a district's plot
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wide = () => matchMedia('(min-width: 761px)').matches;
 const moving = () => wide() && !reduced();
@@ -258,8 +265,8 @@ export function createColony({ set, art, total, source = () => null }) {
   const shown = new Map(); // plot index -> { el, name, stage, tokens }
   let last = null, lastPlots = null, seen = false;
   let serverPour = null, trickle = new Set(); // colony-state's pour.plots (a user's turn running) and trickle (workers at work)
-  let soon = null; // a send's pour before Vega's turn has begun: { plot, until, saw (a turn's pour seen since) }
-  const streams = new Map(); // plot -> its stream: { born, until, ending (when it began to dry up), motes, rings, geo (its arc now) }
+  let soon = null; // a send's pour onto the pad until its turn names a project: { until, saw (a turn's pour seen since) }
+  const streams = new Map(); // plot (or PAD) -> its stream: { born, until, ending (when it began to dry up), motes, rings, geo (its arc now) }
   let poured = new Set(), turnAt = null; // the plots that have had their burst (only one newly worked on, a send or a new turn gets another), and the turn's pour.at
 
   const scene = () => window.starQuestTheme?.theme?.scene ?? null;
@@ -389,15 +396,16 @@ export function createColony({ set, art, total, source = () => null }) {
     ambient();
   }
 
-  // Where tokens pour now: the turn's districts (colony-state's pour), else a send's, at Vega's home, until its turn begins
-  // (the message may wait in the queue a moment) or 8 s pass; a turn's pour seen since the send ends it when it ends
+  // Where tokens pour now: the districts of the projects the turn names (colony-state's pour), else a send's, onto the pad,
+  // until its turn names a project or ends, or 8 s pass (the message may wait in the queue a moment)
   function pourPlots() {
-    if (serverPour) { if (soon) soon.saw = true; return serverPour; }
-    if (soon && (soon.saw || Date.now() > soon.until)) soon = null;
-    return soon && Number.isInteger(soon.plot) ? [soon.plot] : [];
+    if (serverPour?.length) { soon = null; return serverPour; }
+    if (serverPour && soon) soon.saw = true;
+    if (soon && ((soon.saw && !serverPour) || Date.now() > soon.until)) soon = null;
+    return soon && scene()?.pad ? [PAD] : [];
   }
   function syncPour() {
-    const target = new Set(pourPlots().filter(p => shown.has(p)));
+    const aims = pourPlots(), target = new Set(aims.filter(p => shown.has(p)));
     for (const [i, d] of shown) {
       d.el.classList.toggle('pouring', target.has(i)); // its halo builds, its crane works, sparks fly
       d.el.classList.toggle('trickling', trickle.has(i));
@@ -407,12 +415,14 @@ export function createColony({ set, art, total, source = () => null }) {
       if (busy) { clearTimeout(d.windTimer); d.el.classList.remove('winding'); }
       d.el.classList.toggle('busy', busy); // steam over the site, its crew at work
     }
-    const flowing = moving() ? target : new Set(); // nothing flows under reduced motion: the halo alone says where
+    padGlow.classList.toggle('lit', aims.includes(PAD) && !moving()); // under reduced motion the pad's glow alone, still, says it went
+    const flowing = moving() ? new Set([...target, ...aims.filter(p => p === PAD)]) : new Set(); // nothing flows under reduced motion: the halo alone says where
     if (!moving() && streams.size) { streams.clear(); cancelAnimationFrame(frame); frame = 0; ctx.clearRect(0, 0, box.width, box.height); } // gone at once, not faded
     for (const [plot, st] of streams) if (!flowing.has(plot) && st.ending == null) st.ending = clock; // it dries up, the tokens in flight land
     for (const plot of flowing) {
       if (poured.has(plot)) continue;
       const st = streams.get(plot), until = clock + POUR_S;
+      if (plot === PAD) padPulse(); // the pad lights up under the splash
       if (!st) streams.set(plot, { plot, born: clock, until, ending: null, motes: [], due: 0, rings: [], ringAt: 0, geo: null });
       else {
         if (st.ending != null) { // poured into again before it dried up: it comes back up from as bright as it still is, with a new burst
@@ -462,11 +472,14 @@ export function createColony({ set, art, total, source = () => null }) {
     const img = art(), p = img && artPoint(img, set, [50, 50]);
     if (p) unit = p.nw * p.k * .0056; // a token about 8px across on a 1440 wide window, scaled with the art
     const from = source();
+    const s = set.getBoundingClientRect(), pad = img && scene()?.pad && artPoint(img, set, scene().pad);
     for (const st of streams.values()) {
       const d = shown.get(st.plot);
-      if (!d || !from) { st.geo = null; continue; } // no chat to leave from (yet): none shows, rather than from a corner
-      const e = d.el.getBoundingClientRect(), [hx, hy] = hotOf(siteOf(st.plot), d.drawn ?? d.stage);
-      const x0 = from.x - r.left, y0 = from.y - r.top, x1 = e.left + hx / 80 * e.width - r.left, y1 = e.top + hy / 100 * e.height - r.top;
+      if ((!d && !(st.plot === PAD && pad)) || !from) { st.geo = null; continue; } // no chat to leave from (yet): none shows, rather than from a corner
+      let x1, y1;
+      if (d) { const e = d.el.getBoundingClientRect(), [hx, hy] = hotOf(siteOf(st.plot), d.drawn ?? d.stage); x1 = e.left + hx / 80 * e.width - r.left; y1 = e.top + hy / 100 * e.height - r.top; }
+      else { x1 = s.left + pad.x - r.left; y1 = s.top + pad.y - r.top; } // the pad's middle
+      const x0 = from.x - r.left, y0 = from.y - r.top;
       // a gentle arc: its middle bowed up off the straight line, as a thrown stream falls into place
       const len = Math.hypot(x1 - x0, y1 - y0) || 1;
       let nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
@@ -571,11 +584,23 @@ export function createColony({ set, art, total, source = () => null }) {
     return st.ending == null || a > 0 || st.motes.length > 0 || st.rings.length > 0;
   }
   const stamp = (x, y, size, alpha) => { ctx.globalAlpha = alpha; ctx.drawImage(dot, x - size / 2, y - size / 2, size, size); ctx.globalAlpha = 1; };
-  // A send (the form, or a tapped choice): a burst now, at Vega's home (the site a running turn works on), and one more at
-  // each other site the turn's work takes it to
+  // The pad's glow over the art's landing pad (a send poured onto it lights it). Placed under reduced
+  // motion too: a send's pour onto the pad shows there as the glow alone, still (mock.css .pad-glow.lit)
+  function placePad() {
+    const img = art(), pad = scene()?.plots && scene().pad, p = img && pad && artPoint(img, set, pad);
+    if (p) padGlow.style.cssText = `left:${p.x}px;top:${p.y}px;width:${(p.nw * p.k * .1).toFixed(0)}px`;
+  }
+  // The pad's glow, a short pulse while a send's burst splashes onto it
+  function padPulse() {
+    if (!scene()?.pad || !moving()) return;
+    // it swells out a little as it lights, a ripple over the pad's ring, then settles and fades (opacity and transform only)
+    padGlow.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.15)', offset: .2 }, { opacity: .7, transform: 'scale(1)', offset: .55 }, { opacity: 0, transform: 'scale(1)' }], { duration: (POUR_S + FADE_OUT + .6) * 1000, easing: 'ease-out' });
+  }
+  // A send (the form, or a tapped choice): a burst now, into the site a running turn works on, else onto the landing pad,
+  // and one more at each site the turn's work takes it to
   function pourSoon() {
     if (!last) return;
-    soon = { plot: last.homePlot, until: Date.now() + 8000, saw: !!serverPour };
+    soon = { until: Date.now() + 8000, saw: !!serverPour };
     poured = new Set(); // each send pours, even into a site already at work
     syncPour();
     setTimeout(syncPour, 8100);
@@ -606,6 +631,7 @@ export function createColony({ set, art, total, source = () => null }) {
   // all paused while the tab is hidden, none under reduced motion or on a phone. The beacons and windows blink in CSS (mock.css)
   const rovers = []; // { el, sheet, anims: its drive, then its views' }
   function ambient() {
+    placePad();
     const img = art(), sc = scene(), p0 = img && sc?.plots && artPoint(img, set, [50, 50]);
     if (!p0 || !moving()) { for (const r of rovers.filter(Boolean)) { for (const a of r.anims) a.cancel(); r.el.remove(); } rovers.length = 0; return; }
     const W = p0.nw * p0.k;
@@ -614,7 +640,6 @@ export function createColony({ set, art, total, source = () => null }) {
       const p = artPoint(img, set, at);
       el.style.cssText = `left:${p.x}px;top:${p.y}px;width:${(W * w).toFixed(0)}px`;
     }
-    if (sc.pad) { const p = artPoint(img, set, sc.pad); padGlow.style.cssText = `left:${p.x}px;top:${p.y}px;width:${(W * .1).toFixed(0)}px`; }
     const sheet = sc.sprites?.rover;
     const driven = new Set(); // the roads that have a rover now
     (sc.paths ?? []).forEach((line, i) => {

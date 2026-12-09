@@ -3,7 +3,7 @@
 // fails_when: a stage's threshold moves without its docs, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CREW, crewHtml, exactTokens, headingView, rasterSprite, rigSvg, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
+import { CREW, crewHtml, exactTokens, headingView, PAD, rasterSprite, rigSvg, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
 
 test('five stages by the log of the tokens: survey, scaffold, low building, tower, crowned', () => {
   assert.deepEqual(STAGES.map(s => [s.name, s.at]), [['survey', 1], ['scaffold', 100e3], ['low', 1e6], ['tower', 5e6], ['crowned', 20e6]]);
@@ -69,4 +69,11 @@ test('every stage has a crew of three on its ground: a welder at the work, a car
     assert.equal(html.includes('crew-face left'), CREW[i].weld[2] < 0, 'the welder faces its work');
     assert.equal(html.includes('aloft'), i === 1, 'only the scaffold\'s welder works up off the ground (and casts no shadow there)');
   }
+});
+
+// protects: "Why does VEGA have a building on the site? It is not a project and it is always on forever." (owner 12/8)
+// fails_when: the landing pad's stream key could be taken for a district's plot (a send with no project would light a site)
+test('a send with no project aims at the landing pad, a key no plot can be', () => {
+  assert.equal(typeof PAD, 'string');
+  assert.equal(Number.isInteger(PAD), false);
 });
