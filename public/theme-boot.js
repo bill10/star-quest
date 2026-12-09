@@ -73,11 +73,12 @@
     s.setProperty('--veil', t.veil);
     s.setProperty('--menu-veil', String(t.menuVeil));
     // Home's scene on a desktop (mock.css: data-scene; "pad" when it marks a landing pad: public/colony.js)
-    s.removeProperty('--scene'); s.removeProperty('--scene-x'); s.removeProperty('--scene-y');
+    s.removeProperty('--scene'); s.removeProperty('--scene-x'); s.removeProperty('--scene-y'); s.removeProperty('--scene-zoom');
     delete html.dataset.scene;
     if (t.scene) {
       s.setProperty('--scene', `url("${t.scene.src}")`);
       if (t.scene.focus) { s.setProperty('--scene-x', t.scene.focus[0] + '%'); s.setProperty('--scene-y', t.scene.focus[1] + '%'); }
+      if (t.scene.zoom) s.setProperty('--scene-zoom', String(t.scene.zoom));
       html.dataset.scene = t.scene.pad ? 'pad' : 'art';
     }
     for (const v of [...s]) if (v.startsWith('--t-')) s.removeProperty(v);

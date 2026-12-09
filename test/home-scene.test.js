@@ -181,13 +181,13 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     const ds = await page.evaluate(DISTRICTS);
     // most tokens first: finnamon a tower, agent-007 low, life-admin a scaffold, star-quest an empty lot (no tokens since the colony began), on the
     // plots in that order: finnamon on the city, agent-007 on the central base, life-admin on the construction yard (owner 12/8: one
-    // project per painted site), star-quest on open ground in front; no building for Vega's own 44M (owner 12/8: it is no project),
+    // project per painted site), star-quest on open ground behind the landing pad; no building for Vega's own 44M (owner 12/8: it is no project),
     // though the total counts them; drawn back to front, so a nearer building overlaps (and takes the hover from) one further off
     const plotOrder = await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.stage)');
     assert.deepEqual(plotOrder, ['tower', 'low', 'scaffold', 'lot']);
     assert.deepEqual(await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.plot)'), [0, 1, 2, 3], 'the plots from the first');
-    // the yard's scaffold, small where its buildings will rise, then the base, then the city a little nearer, then the open ground in front
-    const BACK_TO_FRONT = ['scaffold', 'low', 'tower', 'lot'];
+    // the open lot behind the pad, the yard's scaffold, small where its buildings will rise, then the base, then the city a little nearer
+    const BACK_TO_FRONT = ['lot', 'scaffold', 'low', 'tower'];
     assert.deepEqual(ds.map(d => d.stage), BACK_TO_FRONT, 'in the page back to front');
     assert.ok(ds.every((d, k) => !k || d.y >= ds[k - 1].y - 1), 'each further down the art than the one before');
     // each one a building painted in the art, at its stage: its frame of the building's sheet (owner 12/8)
@@ -205,10 +205,16 @@ test('desktop Home: a district per project at its stage; a send pours into the p
       return { sheet: d.querySelector('.sprite.raster').style.backgroundImage, w: r.width, inside: h.left >= r.left - 1 && h.right <= r.right + 1 && h.bottom <= r.bottom + 1 }; })(document.querySelector('.colony .district[data-stage=scaffold]'))`);
     assert.match(yard.sheet, /sites\/lot\.webp/);
     assert.ok(yard.w < city.w / 3.5 && yard.inside, `the scaffold ${yard.w.toFixed(0)}px wide to the city's ${city.w.toFixed(0)}px, hovered on itself`);
+    // owner 12/8: "the pad stays where it is, but it will be close to the bottom instead of center", and "New sites should appear
+    // above the pad, so it is more likely to be visible" (the box and your message cover the room's bottom): the pad below the
+    // room's middle, and what starts small (an open lot, a site's lot and scaffold) higher on the screen than it
+    const padY = await page.evaluate('(r => r.top + r.height / 2)(document.querySelector(".colony .pad-glow").getBoundingClientRect())');
+    assert.ok(padY > 900 * .52 && padY < plate, `the pad low in the room (${padY.toFixed(0)}px of 900, the box at ${plate.toFixed(0)})`);
+    for (const d of ds.filter(d => d.stage === 'lot' || d.stage === 'scaffold')) assert.ok(d.y < padY - 20, `a ${d.stage} behind the pad (${d.y} over ${padY.toFixed(0)})`);
     for (const d of ds) {
       assert.ok(d.shown && d.hidden, 'shown, decoration only');
       assert.ok(d.y > 200 && d.y < plate && d.x > 0 && d.x < 1440, `on the art above the box (${d.x}, ${d.y})`);
-      assert.ok(d.w > 40 && d.w < 620, `at the art's scale (${d.w}px)`);
+      assert.ok(d.w > 40 && d.w < 700, `at the art's scale (${d.w}px)`);
     }
     // quiet: no names until a hover; the total small in the corner, its exact count on hover
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony-tip")).display'), 'none');
