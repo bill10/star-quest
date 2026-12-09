@@ -244,13 +244,14 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     return v;
   }
 
-  // Land the held tokens: split over the projects the turn worked on, else under VEGA (the total, no district). Returns whether any landed
+  // Land the held tokens: split over the projects the turn worked on (a call about Vega's own desk keeps its share under VEGA:
+  // the total, no district), else all under VEGA. Returns whether any landed
   function land() {
     const h = data.hold;
     data.hold = null;
     if (!h) return false;
     dirty = true;
-    const keys = (h.keys ?? []).filter(k => k !== VEGA), n = Number.isFinite(h.n) && h.n > 0 ? h.n : 0;
+    const keys = h.keys ?? [], n = Number.isFinite(h.n) && h.n > 0 ? h.n : 0;
     if (!n) return false;
     if (!keys.length) { data.totals[VEGA] = (data.totals[VEGA] || 0) + n; return true; }
     const share = Math.floor(n / keys.length);

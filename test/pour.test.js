@@ -111,11 +111,13 @@ test('a user\'s turn aims at no district until it touches a project (the page po
     w.clock.add(SETTLE_MS);
     const v1 = await tokens.refresh();
     const tok = name => v1.byProject.find(p => p.name === name)?.tokens;
-    assert.equal(vegaOf(w), 50_000, 'the turn\'s 60k never landed with Vega');
-    assert.equal(tok('garden-planner'), 330_000, 'half to garden-planner');
-    assert.equal(tok('recipe-box-api'), 30_000, 'half to recipe-box-api, its empty lot built on');
+    // split three ways: the call about Vega's own desk keeps its third with Vega (the total, no district), so no district
+    // grows from spend that wasn't for it
+    assert.equal(vegaOf(w), 70_000, 'a third with Vega');
+    assert.equal(tok('garden-planner'), 320_000, 'a third to garden-planner');
+    assert.equal(tok('recipe-box-api'), 20_000, 'a third to recipe-box-api, its empty lot built on');
     assert.ok(Number.isInteger(v1.byProject.find(p => p.name === 'recipe-box-api').plot));
-    assert.equal(v1.total, 50_000 + 330_000 + 2_000 + 30_000, 'nothing counted twice or lost');
+    assert.equal(v1.total, 70_000 + 320_000 + 2_000 + 20_000, 'nothing counted twice or lost');
   } finally {
     await tokens.close();
     rmSync(w.root, { recursive: true, force: true });

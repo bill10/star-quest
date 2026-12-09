@@ -591,6 +591,7 @@ export function createColony({ set, art, total, source = () => null }) {
   function placePad() {
     const img = art(), pad = padAt(), p = img && pad && artPoint(img, set, pad);
     if (p) padGlow.style.cssText = `left:${p.x}px;top:${p.y}px;width:${(p.nw * p.k * .1).toFixed(0)}px`;
+    else if (img && pad) img.addEventListener('load', layout, { once: true }); // placed once the scene has loaded (with no district to place, nothing else would)
   }
   // The pad's glow, a short pulse while a send's burst splashes onto it
   function padPulse() {
