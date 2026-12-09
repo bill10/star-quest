@@ -23,6 +23,7 @@ import { forPage, moveSkill, scanSkills } from './skills.js';
 import { createSkillPackages } from './skill-packages.js';
 import { readPlaces } from './map.js';
 import { createWake } from './wake.js';
+import { deskSizeNote } from './desk-size.js';
 import { createUpdater } from './update.js';
 import { cliCommand, installKind } from './install.js';
 import { createWatcher } from './agent-watch.js';
@@ -189,7 +190,8 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   bulletin = createBulletin({ configDir, chat, billion: () => billion, broadcast, times: bulletinTimes(readConfig(configDir).bulletinTimes), now: clock, routine });
   // Vega's heartbeat: an operating cycle every 30 minutes, every 3 while its quests move
   const wake = createWake({ configDir, billion: () => billion, busy: since => quests.busy(since), now: clock,
-    lastUserAt: () => Date.parse(chat.messages().findLast(m => m.from === 'owner')?.at) || 0, replyOwed: () => chat.status().pending.length > 0, held: () => watcher.holding() });
+    lastUserAt: () => Date.parse(chat.messages().findLast(m => m.from === 'owner')?.at) || 0, replyOwed: () => chat.status().pending.length > 0, held: () => watcher.holding(),
+    notice: () => deskSizeNote({ configDir, now: clock() }) });
   // Settings' Update: the checkout this server runs from, how far behind origin/main, and Update (it restarts this server)
   updater = createUpdater({ dir: root, configDir, running: () => quests.running(), broadcast, token, updatedFrom, service, now: clock, ...updateOpts });
   // Vega stuck on a Claude Code dialog for over a minute: a blocking notice, at once on the Bulletin and its badge.

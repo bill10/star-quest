@@ -21,8 +21,9 @@ const MIN = 60_000;
 // billion(): startBillion's or null. busy(since): whether the quests earn the short pace.
 // lastUserAt(): ms of the user's last message, or 0. replyOwed(): a message of the user's that Vega
 // has been given still waits for its reply (a cycle's tell_user would answer it). held(): a usage limit or a
-// logout (server/agent-watch.js): no cycle until it clears. now: the clock, for the tests.
-export function createWake({ configDir, billion = () => null, busy = () => false, lastUserAt = () => 0, replyOwed = () => false, held = () => false, now = Date.now }) {
+// logout (server/agent-watch.js): no cycle until it clears. notice(): a line added to this cycle's prompt, or ''
+// (server/desk-size.js: a desk file over its limit). now: the clock, for the tests.
+export function createWake({ configDir, billion = () => null, busy = () => false, lastUserAt = () => 0, replyOwed = () => false, held = () => false, notice = () => '', now = Date.now }) {
   const file = join(configDir, 'wake.json');
   let saved = {};
   try { saved = JSON.parse(readFileSync(file, 'utf8')) || {}; } catch {}
@@ -51,7 +52,9 @@ export function createWake({ configDir, billion = () => null, busy = () => false
       startedAt = endedAt = t;
       cycling = true;
       if (wakeAt) { wakeAt = null; save(); }
-      return b.send(WAKE_PROMPT, { reason: REASON_CYCLE });
+      let extra = '';
+      try { extra = notice() || ''; } catch (err) { console.error('Could not check the desk files:', err.message); }
+      return b.send(extra ? `${WAKE_PROMPT} ${extra}` : WAKE_PROMPT, { reason: REASON_CYCLE });
     },
     // set_next_wake: the next cycle only; after it the server's own pace returns.
     setNext(minutes) {
