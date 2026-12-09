@@ -68,15 +68,21 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
     assert.ok(site.stages.every(st => st.hot.length === 2 && st.top >= 0 && st.top < 90 && Array.isArray(st.lights)));
   }
   // owner 12/8: "3 projects are squeezed into one site... There is already three sites on the ground - they are not used": the
-  // first three plots are the art's three painted sites, one project each, the busiest on the city, then the central base round
+  // first three plots are the art's three painted sites, one project each, the busiest on the city, then the central base behind
   // the landing pad, then the construction yard, each sheet the whole site, hovered anywhere on it
   assert.deepEqual(space.scene.sites.slice(0, 3).map(s => s.sheet.match(/sites\/([a-z]+)\.webp/)[1]), ['city', 'base', 'yard']);
   const [cityX, baseX, yardX] = space.scene.plots.slice(0, 3).map(([x]) => x);
   assert.ok(cityX < 30 && baseX > 40 && baseX < 55 && yardX > 62 && yardX < 80, 'left to right as painted');
   assert.ok(space.scene.sites.slice(0, 3).every(s => s.w > 15 && s.span && s.span[1] - s.span[0] > 70), 'each a whole complex, hovered anywhere on it');
-  // the landing pad is the base's: inside its frame
-  const [bx, by] = space.scene.plots[1], bw = space.scene.sites[1].w, frameH = bw * 1.25 * 1672 / 941;
-  assert.ok(Math.abs(space.scene.pad[0] - bx) < bw / 2 && space.scene.pad[1] < by && space.scene.pad[1] > by - frameH * .9, 'the pad within the base');
+  // the landing pad is no project's (owner 12/8: the base "sits right against the pad, which make it look like the pad is part
+  // of" it): every stage of the base stands back from it, its foot (what is built ends there) above the pad's back rim with open
+  // ground between, the pad in front of the base, at the art's centre
+  const [px, py] = space.scene.pad, PAD_DEPTH = 3.5; // the pad's back rim, in percent of the art's height above its middle
+  assert.ok(Math.abs(px - 50) < 2, 'the pad at the centre');
+  space.scene.sites[1].stages.forEach((st, k) => {
+    const [, y] = st.at ?? space.scene.plots[1], frameH = st.w * 1.25 * 1672 / 941, foot = y - frameH * (90 - (st.foot ?? 96)) / 100;
+    assert.ok(foot < py - PAD_DEPTH - .5, `the base's stage ${k} ends at ${foot.toFixed(2)}%, behind the pad's back rim (${(py - PAD_DEPTH).toFixed(2)}%)`);
+  });
   // every plot on its own ground: well apart from each other (a tenth of the art's width at least), none inside another's site
   const ASPECT = 941 / 1672; // planet.webp's height over its width
   const frame = (i, [x, y] = space.scene.plots[i], s = space.scene.sites[i]) => {
