@@ -2,7 +2,7 @@
 // protects: "each project is a place on the planet that workers build up" (owner, 12/6-12/7); "why not just use the site already there?" (owner, 12/8);
 //   "All projects should start an empty lot, right? Then as I work on them, they develop into more complete buildings" (owner, 12/8)
 //   "your hand drawn crane looks bad compared to the crane in the image. Please don't draw your toy stuff" (owner, 12/8)
-// fails_when: a stage's threshold moves without its docs, a painted site gets anything drawn in SVG over it (a work crane or any other prop), a project with no tokens yet shows anything but an empty lot, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
+// fails_when: the pour is not shorter for a short message or exceeds its cap, a district gets more than one top-up per turn, a stage's threshold moves without its docs, a painted site gets anything drawn in SVG over it (a work crane or any other prop), a project with no tokens yet shows anything but an empty lot, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boxMap, CREW, POUR_FULL, POUR_MIN, POUR_CAP, pourDensity, pourSeconds, topUpSeconds, crewHtml, exactTokens, headingView, lookOf, PAD, rasterSprite, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';

@@ -309,7 +309,7 @@ export function createColony({ set, art, total, source = () => null }) {
   let serverPour = null, trickle = new Set(); // colony-state's pour.plots (a user's turn running) and trickle (workers at work)
   let soon = null; // a send's pour onto the pad until its turn names a project: { until, saw (a turn's pour seen since) }
   const streams = new Map(); // plot (or PAD) -> its stream: { born, until, ending (when it began to dry up), motes, rings, geo (its arc now) }
-  let lastPour = { s: POUR_MIN, k: .6 }, pending = null, topped = new Set(); // a send's pour not yet given to a plot ({ s, k }), and the plots topped up this turn
+  let pendingTimer = 0, lastPour = { s: POUR_MIN, k: .6 }, pending = null, topped = new Set(); // a send's pour not yet given to a plot ({ s, k }), and the plots topped up this turn
   let poured = new Set(), turnAt = null; // the plots that have had their burst (only one newly worked on, a send or a new turn gets another), and the turn's pour.at
 
   const scene = () => window.starQuestTheme?.theme?.scene ?? null;
@@ -466,7 +466,7 @@ export function createColony({ set, art, total, source = () => null }) {
     seen = !!at; // only districts drawn on plots count as had: a theme switched to plots stands its districts, never raises them
     serverPour = Array.isArray(colony.pour?.plots) ? colony.pour.plots : null;
     const at0 = serverPour ? colony.pour.at : null;
-    if (turnAt != null && at0 != null && at0 !== turnAt) { poured = new Set(); topped = new Set(); } // another turn took an open one's place (no Stop came): it pours too
+    if (turnAt != null && at0 != null && at0 !== turnAt) { poured = new Set(); topped = new Set(); pending ??= { s: pourSeconds(80), k: pourDensity(80) }; } // a turn not from this page's send: a typical pour // another turn took an open one's place (no Stop came): it pours too
     turnAt = at0;
     trickle = new Set(at ? colony.trickle ?? [] : []);
     syncPour();
@@ -497,11 +497,12 @@ export function createColony({ set, art, total, source = () => null }) {
     const flowing = moving() ? new Set([...target, ...aims.filter(p => p === PAD)]) : new Set(); // nothing flows under reduced motion: the halo alone says where
     if (!moving() && streams.size) { streams.clear(); cancelAnimationFrame(frame); frame = 0; ctx.clearRect(0, 0, box.width, box.height); } // gone at once, not faded
     for (const [plot, st] of streams) if (!flowing.has(plot) && st.ending == null) st.ending = clock; // it dries up, the tokens in flight land
+    let gaveProject = false;
     for (const plot of flowing) {
       if (poured.has(plot)) continue;
       // the send's own pour (its length and density from the message), else a brief top-up for a district added mid-turn, once
-      let pour = pending, up = false;
-      if (pending) pending = null;
+      let pour = pending, up = false; // the send's pour goes to every district newly flowing until a project's has had it (the pad may come first)
+      if (pending) { if (plot !== PAD) gaveProject = true; }
       else {
         const secs = topUpSeconds(lastPour.s, plot, topped);
         if (!secs) continue;
@@ -519,6 +520,7 @@ export function createColony({ set, art, total, source = () => null }) {
         st.k = pour.k;
       }
     }
+    if (gaveProject) pending = null;
     poured = flowing;
     aim();
     run();
@@ -692,7 +694,9 @@ export function createColony({ set, art, total, source = () => null }) {
     lastPour = { s: pourSeconds(chars), k: pourDensity(chars) };
     pending = lastPour;
     syncPour();
-    setTimeout(() => { pending = null; syncPour(); }, 8100);
+    clearTimeout(pendingTimer);
+    const mine = pending;
+    pendingTimer = setTimeout(() => { if (pending === mine) pending = null; syncPour(); }, 8100);
   }
   // The send didn't go after all (an answer the server refused): its burst stops; a running turn's site works on
   function pourOff() {

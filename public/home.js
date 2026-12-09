@@ -292,9 +292,9 @@ function controls(m) {
       box.classList.add('sent');
       if (replyTo === q.id) unreply();
       undoAnswer = { id: q.id, undo: onSend({ text: c, note: `Your answer to Q${q.n}` }) }; // an answer is a send
-      let went;
-      if (q.email) { const text = draftText(); keepEdit(q, null); went = server.answer(q.id, c, text); editing = false; } else went = server.answer(q.id, c);
-      if (went) colony?.pourSoon(c.length); // and pours as one, once it has gone: a choice, or an email draft's Send or Not now
+      let went, len = c.length; // the pour's size: the length of what is sent (the draft, for an email's Send)
+      if (q.email) { const text = draftText(); len = text.length; keepEdit(q, null); went = server.answer(q.id, c, text); editing = false; } else went = server.answer(q.id, c);
+      if (went) colony?.pourSoon(len); // and pours as one, once it has gone: a choice, or an email draft's Send or Not now
     };
     box.append(b);
   });
