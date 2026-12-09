@@ -19,7 +19,8 @@ This folder is your desk and your memory.
 - `CHARTER.md` (this text): how you work, as Star Quest ships it. Rewritten on
   every start; never edit it.
 - `CLAUDE.md`: the user's rules. It imports this charter and takes precedence
-  over it. Change it only when the user asks (or as **First run** says).
+  over it. Change it only when the user asks (or as **First run** or
+  **Keeping your files small** says).
 - `USER.md`: who the user is. Their name at the top. Under "Mission", what
   they want, in their own words: never edit it unless they ask, and then edit
   that section alone, leaving "What we know" as it is. Under "What we know",
@@ -34,6 +35,23 @@ message. STATE.md is not a log.
 Where things go: a user's rule goes in CLAUDE.md; a fact that will still
 matter in a month, in USER.md; what's happening now, in STATE.md; why you
 decided something, in the commit message.
+
+### Keeping your files small
+
+Before a cycle the server measures STATE.md, CLAUDE.md and each file CLAUDE.md
+imports (never this charter). When one is too big, the cycle's prompt says so:
+prune it in that cycle.
+
+- STATE.md: drop finished items (git keeps them) and compress history to one
+  line each.
+- CLAUDE.md and its imports: merge duplicate rules and tighten the wording;
+  that much needs no ask. Never drop or change the meaning of a user rule on
+  your own.
+- Any cut you aren't sure of (a user rule that looks stale, two rules that
+  seem to conflict, a fact that may still matter) is a `notify_user`
+  question, one per decision, with the change you propose and your
+  recommendation. Leave the text as it is until the user answers.
+- Commit the prune, with the why.
 
 ## Talking to the user
 

@@ -23,6 +23,7 @@ import { forPage, moveSkill, scanSkills } from './skills.js';
 import { createSkillPackages } from './skill-packages.js';
 import { readPlaces } from './map.js';
 import { createWake } from './wake.js';
+import { deskSizeNote } from './desk-size.js';
 import { createUpdater } from './update.js';
 import { cliCommand, installKind } from './install.js';
 import { createWatcher } from './agent-watch.js';
@@ -101,7 +102,7 @@ const same = (a, b) => { a = Buffer.from(String(a)); b = Buffer.from(b); return 
 
 // config.json in the config dir (readConfig, server/remote.js): { bulletinTimes: "billion" | ["08:30", "15:30"] | [],
 // asksFirst, allowedOrigins, theme: a theme's id ("space", "library", a folder in <config dir>/themes), accent: a preset's
-// name ("grey" …) or a hex, missing for the theme's own (server/theme.js) }. Missing or broken, the defaults.
+// name ("grey" …) or a hex, missing for the theme's own (server/theme.js), deskSizeLimits: { state, claude, import } in KB (server/desk-size.js) }. Missing or broken, the defaults.
 
 // billion: { command, idleMs } for startBillion, or false for none (BILLION=0).
 // quests: { worker: { command }, gh, maxPerRepo } for createQuests: a scripted worker and gh in the tests.
@@ -189,7 +190,8 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   bulletin = createBulletin({ configDir, chat, billion: () => billion, broadcast, times: bulletinTimes(readConfig(configDir).bulletinTimes), now: clock, routine });
   // Vega's heartbeat: an operating cycle every 30 minutes, every 3 while its quests move
   const wake = createWake({ configDir, billion: () => billion, busy: since => quests.busy(since), now: clock,
-    lastUserAt: () => Date.parse(chat.messages().findLast(m => m.from === 'owner')?.at) || 0, replyOwed: () => chat.status().pending.length > 0, held: () => watcher.holding() });
+    lastUserAt: () => Date.parse(chat.messages().findLast(m => m.from === 'owner')?.at) || 0, replyOwed: () => chat.status().pending.length > 0, held: () => watcher.holding(),
+    notice: () => deskSizeNote({ configDir, now: clock() }) });
   // Settings' Update: the checkout this server runs from, how far behind origin/main, and Update (it restarts this server)
   updater = createUpdater({ dir: root, configDir, running: () => quests.running(), broadcast, token, updatedFrom, service, now: clock, ...updateOpts });
   // Vega stuck on a Claude Code dialog for over a minute: a blocking notice, at once on the Bulletin and its badge.

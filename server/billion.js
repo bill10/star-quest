@@ -21,6 +21,7 @@ import { syncFinanceSkill } from './money/skill.js';
 import { REASON_RESTART, REASON_SETUP } from './reasons.js';
 import { whisperSetup } from './voice.js';
 import { kokoroSetup } from './tts.js';
+import { deskSizeCheck } from './desk-size.js';
 
 const CHARTER = fileURLToPath(new URL('../templates/billion/charter.md', import.meta.url));
 const USER_RULES = fileURLToPath(new URL('../templates/billion/rules.md', import.meta.url));
@@ -165,19 +166,21 @@ function hasConversation(dir) {
 // a new desk, so it resumes too; hasConversation still guards it, as --continue with no transcript exits at once.
 // For First run's last setup message, which says once what Vega can use: voice is the one thing it can't see itself
 // (the Google connectors are among its tools, gh it checks with gh auth status). desk is in the config dir.
+const note = f => { try { const n = f(); return n ? ` ${n}` : ''; } catch (err) { console.error('Could not check the desk files:', err.message); return ''; } };
 export function voiceLine(configDir, env = process.env) {
   const ok = f => { try { return !f().missing; } catch { return false; } };
   const mic = ok(() => whisperSetup({ configDir, env })), read = ok(() => kokoroSetup({ configDir }));
   return `Voice on this computer: Home's mic ${mic ? 'is' : 'is not'} set up, Read aloud ${read ? 'is' : 'is not'}.`;
 }
-export function claudeCommand({ dir, mcpConfig, settings, created, model = process.env.BILLION_MODEL, env = process.env }) {
+// sizeNote(): a line for the restart prompt when a desk file is over its limit (server/desk-size.js), or ''.
+export function claudeCommand({ dir, mcpConfig, settings, created, model = process.env.BILLION_MODEL, env = process.env, sizeNote = () => '' }) {
   const resumed = !created && hasConversation(dir);
   // Setup is done when Vega's STATE.md says so (the charter's First run section), not when the desk was made
   let setupDone = false;
   try { setupDone = /^Status: introduction done/m.test(readFileSync(join(dir, 'STATE.md'), 'utf8')); } catch {}
   const prompt = !setupDone
     ? 'This is your first run in Star Quest' + (resumed ? ', and the setup is not finished (you may already have greeted the user: do not greet again)' : '') + '. Read CHARTER.md and do what its "First run" section says: introduce yourself (unless you already have) and ask the first setup question with tell_user. ' + voiceLine(dirname(dir), env)
-    : 'You were restarted. Read CHARTER.md, then run one operating cycle (its "Operating loop"); the server wakes you for the next.';
+    : 'You were restarted. Read CHARTER.md, then run one operating cycle (its "Operating loop"); the server wakes you for the next.' + note(sizeNote);
   return {
     file: 'claude',
     // --mcp-config takes every value up to the next flag (<configs...>): first, as Agent 007 has it, or it eats the prompt
@@ -265,6 +268,7 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
   let typedAt = 0, held = ''; // the user's keys in Party's terminal: when last, and those that came while a turn was being typed
   let stopped = false, launches = 0, attempt = 0, restartTimer = null, down = null; // down: { since, restartAt, attempt, why? }
   let why = null, toldWhy = null; // why the last launch couldn't start (CANT_START's key), and the last one the log was told
+  let sized = null; // the desk size check whose line the last command's prompt carries (server/desk-size.js)
   let checking = null; // a preflight still answering (a promise): the down state stays as it was meanwhile
   // One run's: its pty and tokens, its screen, its turns, the dialog on it
   let pty = null, token = null, hookToken = null, hooks = false, screen = null, trust = () => {};
@@ -300,7 +304,10 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
     chmodSync(settings, 0o600);
 
     const restarted = launches > 0;
-    const cmd = command({ dir, mcpConfig, settings, created: created && !restarted, restarted });
+    // The size check's line on the restart prompt, saved as flagged only once Vega has started with it (begin)
+    sized = null;
+    const size = deskSizeCheck({ configDir, dir });
+    const cmd = command({ dir, mcpConfig, settings, created: created && !restarted, restarted, sizeNote: () => { sized = size; return size.note; } });
     // No Claude Code, or one never signed in: not started, Home says what to do, and it is tried again on the backoff
     // (so installing it or signing in is picked up without a restart). The log says it once, not every minute.
     // Checked after the files above are written, since a command may read them.
@@ -347,6 +354,7 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
     }
     pty = p;
     exited = false;
+    sized?.record(); sized = null;
     trust = trustAnswerer(p);
     const s = screen = createScreen(); // Party's terminal reads it; the emulator's own replies never reach the pty
     s.onChange(gone => {
