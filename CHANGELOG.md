@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.12.0] - 2026-12-09
+
+### Changed
+
+- **Space's colony: the planet's three painted sites are three projects' sites.** The city, the central base round the landing pad and the construction yard are now plots 1 to 3, one project each, busiest first, each hovered anywhere on it and growing through five stages cut from and painted to match the art. Before, the top three projects shared the central base's three domes and the city and yard belonged to nobody. The other plots sit on open ground well apart. Saved plots move to the new ones in token order once, at the next start, and then stay.
+
 ## [0.11.1] - 2026-12-09
 
 ### Changed
