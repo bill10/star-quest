@@ -2344,7 +2344,7 @@ body.space { background: #0b0908; }
   .colony .district .glow { position: absolute; left: -45%; right: -45%; top: 18%; bottom: -22%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 214 140 / .8), rgb(255 180 90 / .38) 45%, rgb(255 160 70 / .1) 75%, transparent); mix-blend-mode: screen; opacity: 0; transform: scale(.7); }
   .colony .district .halo { position: absolute; left: -38%; right: -38%; top: 78%; aspect-ratio: 3.2 / 1; translate: 0 -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 200 120 / .12) 30%, rgb(255 222 150 / .5) 64%, rgb(255 200 110 / .22) 80%, transparent); mix-blend-mode: screen; opacity: 0; transform: scale(.6); }
   .colony .district.pouring .glow, .colony .district.pouring .halo { opacity: 1; transform: none; }
-  .colony .flare, .colony .ring, .colony .gain, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .rover, .colony .haze, .colony .pad-glow { display: none; }
+  .colony .flare, .colony .ring, .colony .spend, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .rover, .colony .haze, .colony .pad-glow { display: none; }
   /* a send that names no project pours onto the landing pad (colony.js PAD); under reduced motion its glow alone shows, still */
   .colony .pad-glow.lit { display: block; position: absolute; aspect-ratio: 3 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 128 / .45), transparent); opacity: .85; }
   .colony-total:hover { opacity: 1; color: var(--ink); }
@@ -2414,11 +2414,11 @@ body.space { background: #0b0908; }
   .colony .flare { display: block; position: absolute; left: var(--gx, var(--hx)); top: var(--gy, var(--hy)); width: 130%; aspect-ratio: 1; margin: -65% 0 0 -65%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 228 168 / .75), rgb(255 190 100 / .25) 45%, transparent); opacity: 0; pointer-events: none; }
   .colony .district.land .flare { animation: land 1.4s ease-out both; }
   .colony .district.land .sprites { animation: land-lift 1.4s cubic-bezier(.3, 0, .2, 1) both; }
-  /* and a ring runs out over its ground, and what it gained floats up from the work and fades (colony.js: "+42k") */
+  /* and a ring runs out over its ground, and what it spent floats up from the work and fades (colony.js: "−42k") */
   .colony .district.land .ring { display: block; position: absolute; left: -30%; right: -30%; top: 90%; aspect-ratio: 3.2 / 1; translate: 0 -50%; border-radius: 50%; border: max(2px, calc(var(--s) * .018)) solid rgb(255 228 168 / .95); box-shadow: 0 0 12px rgb(255 200 110 / .7), inset 0 0 10px rgb(255 200 110 / .5); animation: ring-out 1.2s cubic-bezier(.2, .6, .3, 1) both; }
   @keyframes ring-out { 0% { opacity: 1; transform: scale(.25); } 100% { opacity: 0; transform: scale(1.35); } }
-  .colony .district.land .gain { display: block; position: absolute; left: var(--gx, var(--hx)); top: var(--gy, var(--hy)); translate: -50% -100%; color: #ffe8b4; font: 600 max(1.1rem, calc(var(--s) * .17)) / 1 var(--mono); letter-spacing: .02em; white-space: nowrap; text-shadow: 0 0 6px rgb(255 190 90 / .9), 0 0 16px rgb(255 170 70 / .6), 0 1px 2px rgb(0 0 0 / .6); animation: gain-up 1.5s cubic-bezier(.2, .7, .3, 1) both; }
-  @keyframes gain-up { 0% { opacity: 0; transform: translateY(10%) scale(.8); } 14% { opacity: 1; transform: translateY(-40%) scale(1.08); } 30% { transform: translateY(-80%) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-260%); } }
+  .colony .district.land .spend { display: block; position: absolute; left: var(--gx, var(--hx)); top: var(--gy, var(--hy)); translate: -50% -100%; color: #ffb866; font: 600 max(1.1rem, calc(var(--s) * .17)) / 1 var(--mono); letter-spacing: .02em; white-space: nowrap; text-shadow: 0 0 6px rgb(255 190 90 / .9), 0 0 16px rgb(255 170 70 / .6), 0 1px 2px rgb(0 0 0 / .6); animation: spend-up 1.5s cubic-bezier(.2, .7, .3, 1) both; }
+  @keyframes spend-up { 0% { opacity: 0; transform: translateY(10%) scale(.8); } 14% { opacity: 1; transform: translateY(-40%) scale(1.08); } 30% { transform: translateY(-80%) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-260%); } }
   @keyframes land { 0% { opacity: 0; transform: scale(.3); } 22% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
   @keyframes land-lift { 30% { transform: translateY(-1.5%); } 100% { transform: none; } }
   /* steam over a site at work (pour or a worker): soft puffs rising from the work, spreading and fading */

@@ -24,7 +24,7 @@
 //   landing pad (theme.json scene.pad, the art's landing pad: PAD), splashing there while the pad glows a moment, and
 //   no district looks busy for it: only a turn or a worker on a project lights a site. Once the turn names a project, a
 //   fresh burst goes to that district. When a turn's tokens land
-//   (the next count after its Stop) the district pulses, the count it gained floats up ("+42k"), and if it crossed a
+//   (the next count after its Stop) the district pulses, the count it spent floats up ("−42k"), and if it crossed a
 //   threshold it then rises to its new stage from the ground; a new one rises from its plot. A turn that touched no
 //   project lands on no district: only the corner's total ticks up. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
 // - Ambient life, so it is never a still picture: rovers on the art's roads (painted with the art, theme.json scene.sprites, each
@@ -335,7 +335,7 @@ export function createColony({ set, art, total, source = () => null }) {
     // its work-light halo while tokens pour in, the sprites, welding flashes and sparks at
     // the work, the flare, ring and count when they land, steam over a site at work, a worker's trickle
     const sparks = Array.from({ length: 10 }, (_, k) => `<i style="--sx:${((Math.random() * 2 - 1) * .32).toFixed(2)};--sy:${(-.06 - Math.random() * .22).toFixed(2)};animation-delay:${(-k * .13 - Math.random() * .1).toFixed(2)}s"></i>`).join('');
-    el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="gain"></b><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="crew"></span><i class="hit"></i>`;
+    el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="spend"></b><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="crew"></span><i class="hit"></i>`;
     el.style.setProperty('--k', Math.random().toFixed(2)); // its beacons' phase
     const d = { el, plot: i, name: p.name, stage: -1, tokens: 0 };
     const hit = el.querySelector('.hit');
@@ -363,14 +363,14 @@ export function createColony({ set, art, total, source = () => null }) {
     for (const [i, p] of want) {
       const had = shown.get(i), d = had ?? make(i, p), stage = stageOf(p.tokens);
       // new tokens landed on it (a turn's, once it ended and was counted; a worker's), an empty lot's first too: it pulses, a
-      // ring runs out over its ground and the count it gained floats up from the work and fades ("+42k")
+      // ring runs out over its ground and the count it spent floats up from the work and fades ("−42k")
       const landed = seen && !!had && p.tokens > d.tokens && moving();
       if (landed) {
         // pinned to the work as drawn now, so a rise just after doesn't move the count or the flare mid-flight
         const [gx, gy] = hotOf(siteOf(i), d.drawn ?? stage);
         d.el.style.setProperty('--gx', `${gx / .8}%`);
         d.el.style.setProperty('--gy', `${gy}%`);
-        d.el.querySelector('.gain').textContent = `+${shortTokens(p.tokens - d.tokens)}`;
+        d.el.querySelector('.spend').textContent = `−${shortTokens(p.tokens - d.tokens)}`;
         replay(d.el, 'land');
       }
       d.name = p.name; d.tokens = p.tokens;
