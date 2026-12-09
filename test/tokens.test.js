@@ -3,7 +3,8 @@
 // protects: "tokens are the resource; each project is a place on the planet that workers build up" (owner, 12/6-12/7)
 // fails_when: cache reads count, a line is counted twice (a second scan, a repeated message id), a half-written line
 //   counts before it ends, message text is parsed, a finished quest's tokens are lost with its worktree, or a district's
-//   plot moves once given
+//   plot moves once given, Vega's own spend takes a plot or shows as a district (owner 12/8: "Why does VEGA have a
+//   building on the site? It is not a project and it is always on forever."), or a saved Vega plot moves anyone else's
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs';
@@ -36,6 +37,32 @@ test('assignPlots: most tokens first into the free plots, and a plot once given 
   // past the last plot, a project waits
   const full = assignPlots({ x: 3, y: 2, z: 1 }, {}, 2);
   assert.deepEqual(full, { x: 0, y: 1 });
+  // Vega's own spend never takes a plot, however big; a plot it held is let go and the next project takes it, nobody moves
+  assert.deepEqual(assignPlots({ [VEGA]: 9e9, a: 1 }, {}), { a: 0 });
+  assert.deepEqual(assignPlots({ [VEGA]: 9e9, a: 5, b: 3, c: 1 }, { a: 0, [VEGA]: 1, b: 2 }), { a: 0, b: 2, c: 1 });
+});
+
+test('a colony.json from when Vega had a district: its plot is let go and saved so, every other plot stays, its tokens still in the total', async () => {
+  const w = world();
+  try {
+    mkdirSync(w.configDir, { recursive: true });
+    const tg = '/Users/alex/code/garden-planner', tr = '/Users/alex/code/recipe-box';
+    writeFileSync(join(w.configDir, 'colony.json'), JSON.stringify({ files: {}, totals: { [VEGA]: 26e6, [tg]: 4e6, [tr]: 2e5 }, plots: { [VEGA]: 0, [tg]: 1, [tr]: 2 }, grew: {}, quests: {}, hold: null }));
+    const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, intervalMs: 0 });
+    const v = await t.refresh();
+    assert.deepEqual(v.byProject, [{ name: 'garden-planner', tokens: 4e6, plot: 1 }, { name: 'recipe-box', tokens: 2e5, plot: 2 }], 'no Vega district; nobody moved');
+    assert.equal(v.total, 26e6 + 4e6 + 2e5, 'Vega\'s spend still counts in the corner');
+    assert.equal('homePlot' in v, false, 'no home to aim at');
+    await t.close();
+    const kept = JSON.parse(readFileSync(join(w.configDir, 'colony.json'), 'utf8'));
+    assert.deepEqual(kept.plots, { [tg]: 1, [tr]: 2 }, 'saved without it, though no transcript changed');
+    assert.equal(kept.totals[VEGA], 26e6);
+    // the freed plot goes to the next project with tokens
+    writeFileSync(join(w.folder(w.tree('qaaaa0005')), 'n.jsonl'), line('msg_n', U(5, 5)));
+    const again = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => [...w.cards, { id: 'qaaaa0005', repo: '/Users/alex/code/bird-log' }], intervalMs: 0 });
+    assert.deepEqual((await again.refresh()).byProject.map(p => [p.name, p.plot]), [['garden-planner', 1], ['recipe-box', 2], ['bird-log', 0]]);
+    await again.close();
+  } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
 
 function world() {
@@ -52,7 +79,7 @@ function world() {
   return { root, configDir, claudeDir, folder, cards, tree: id => join(configDir, 'worktrees', `${id}-1a2b3c`) };
 }
 
-test('per project: Vega\'s sessions, each worker\'s toward its quest\'s repo (gone worktrees too), read once, kept in colony.json', async () => {
+test('per project: each worker\'s toward its quest\'s repo (gone worktrees too), read once, kept in colony.json; Vega\'s own sessions in the total only', async () => {
   const w = world();
   const seen = [];
   try {
@@ -74,10 +101,9 @@ test('per project: Vega\'s sessions, each worker\'s toward its quest\'s repo (go
     let v = await t.refresh();
     assert.deepEqual(v.byProject, [
       { name: 'garden-planner', tokens: 30000, plot: 0 },
-      { name: 'Vega', tokens: 2200, plot: 1 },
-      { name: 'recipe-box', tokens: 6, plot: 2 },
-    ]);
-    assert.equal(v.total, 32206);
+      { name: 'recipe-box', tokens: 6, plot: 1 },
+    ], 'Vega\'s desk (and a quest filed under it) is no district');
+    assert.equal(v.total, 32206, 'its 2,200 still counted in the total');
     assert.equal(seen.length, 1);
 
     // a streamed message: its second line repeats the id with more output, and only the growth counts; a half line waits
@@ -86,10 +112,11 @@ test('per project: Vega\'s sessions, each worker\'s toward its quest\'s repo (go
     const half = line('msg_v5', U(0, 400));
     appendFileSync(vegaFile, half.slice(0, 30));
     v = await t.refresh();
-    assert.equal(v.byProject.find(p => p.name === 'Vega').tokens, 2235);
+    assert.equal(v.total, 32241);
     appendFileSync(vegaFile, half.slice(30));
     v = await t.refresh();
-    assert.equal(v.byProject.find(p => p.name === 'Vega').tokens, 2635);
+    assert.equal(v.total, 32641);
+    assert.equal(v.byProject.some(p => p.name === 'Vega'), false);
     assert.equal(seen.length, 3);
     await t.refresh();
     assert.equal(seen.length, 3, 'nothing new, nothing sent');
@@ -98,12 +125,13 @@ test('per project: Vega\'s sessions, each worker\'s toward its quest\'s repo (go
     // a new start reads only what is new: the totals and plots come from colony.json, the old lines are not read again
     const kept = JSON.parse(readFileSync(join(w.configDir, 'colony.json'), 'utf8'));
     assert.equal(kept.totals[VEGA], 2635);
+    assert.equal(kept.plots[VEGA], undefined, 'never given a plot');
     assert.ok(!JSON.stringify(kept).includes('Hello'), 'no message text kept');
     // garden-planner's quest is gone from the cards, recipe-box's transcripts are deleted: their totals stay
     rmSync(join(w.claudeDir, 'projects', projectKey(w.tree('qaaaa0003'))), { recursive: true });
     const again = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards.slice(2), intervalMs: 0 });
     v = await again.refresh();
-    assert.deepEqual(v.byProject.map(p => [p.name, p.tokens, p.plot]), [['garden-planner', 30000, 0], ['Vega', 2635, 1], ['recipe-box', 6, 2]]);
+    assert.deepEqual(v.byProject.map(p => [p.name, p.tokens, p.plot]), [['garden-planner', 30000, 0], ['recipe-box', 6, 1]]);
     // and a pruned quest's transcript still counts toward its repo: colony.json remembered it while its card was there
     appendFileSync(join(w.folder(w.tree('qaaaa0001')), 'a.jsonl'), line('msg_g3', U(0, 500)));
     v = await again.refresh();
@@ -112,19 +140,20 @@ test('per project: Vega\'s sessions, each worker\'s toward its quest\'s repo (go
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
 
-test('the district being worked on: the worker\'s whose transcript grew last, else Vega\'s', async () => {
+test('the district being worked on: the worker\'s whose transcript grew last, else none (Vega at work is no district)', async () => {
   const w = world();
   try {
     let clock = Date.now();
     writeFileSync(join(w.folder(join(w.configDir, 'billion')), 's.jsonl'), line('msg_v', U(1, 1)));
     const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, intervalMs: 0, now: () => clock });
-    assert.equal((await t.refresh()).active, 'Vega');
+    assert.equal((await t.refresh()).active, null);
     writeFileSync(join(w.folder(w.tree('qaaaa0003')), 'c.jsonl'), line('msg_r', U(1, 1)));
     const v = await t.refresh();
     assert.equal(v.active, 'recipe-box');
     assert.equal(v.activePlot, v.byProject.find(p => p.name === 'recipe-box').plot, 'its district, by plot');
-    clock += 11 * 60_000; // quiet for a while: back to Vega
-    assert.equal((await t.refresh()).active, 'Vega');
+    clock += 11 * 60_000; // quiet for a while: none
+    const quiet = await t.refresh();
+    assert.deepEqual([quiet.active, quiet.activePlot], [null, null]);
     await t.close();
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
@@ -145,7 +174,7 @@ test('no Claude folder: an empty colony, and nothing breaks', async () => {
   const w = world();
   try {
     const t = createTokens({ configDir: w.configDir, claudeDir: join(w.root, 'nothing'), cards: () => w.cards, intervalMs: 0 });
-    assert.deepEqual(await t.refresh(), { type: 'colony-state', total: 0, byProject: [], active: null, activePlot: null, homePlot: null, pour: null, trickle: [] });
+    assert.deepEqual(await t.refresh(), { type: 'colony-state', total: 0, byProject: [], active: null, activePlot: null, pour: null, trickle: [] });
     await t.close();
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
