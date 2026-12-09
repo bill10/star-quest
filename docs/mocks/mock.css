@@ -2312,8 +2312,8 @@ body.space { background: #0b0908; }
    total in the room's top right corner. On a send, and while Vega's turn for it runs, tokens pour from the chat into the district
    being worked on (.pour's streams; the district .pouring: its glow builds, its crane works, its lights flicker); when they land it
    pulses (.land), and a district that reaches a new stage rises from the ground (.rise). A worker at work trickles into its repo's
-   site (.trickling), and its painted crew works (.crew). Ambient life: rovers on the roads, each facing the way it drives, blinking beacons and windows, steam over the busy sites, drifting haze, a
-   shuttle now and then. Transforms and opacity only, paused in a hidden tab (.asleep). Never on a phone; nothing moves with
+   site (.trickling), and its painted crew works (.crew). Ambient life: rovers on the roads, each facing the way it drives, blinking beacons and windows, steam over the busy sites, drifting haze.
+   Transforms and opacity only, paused in a hidden tab (.asleep). Never on a phone; nothing moves with
    reduced motion (the districts stand, a pour's target keeps its glow) ---------- */
 .colony, .colony-total, .colony-tip, .pour { display: none; }
 @media (min-width: 761px) {
@@ -2348,7 +2348,7 @@ body.space { background: #0b0908; }
   .colony .district.pouring .rig { opacity: 1; }
   .colony .beam { opacity: 0; }
   .colony .district.pouring .beam { opacity: 1; }
-  .colony .flare, .colony .ring, .colony .gain, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .rover, .colony .shuttle, .colony .haze, .colony .pad-glow { display: none; }
+  .colony .flare, .colony .ring, .colony .gain, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .rover, .colony .haze, .colony .pad-glow { display: none; }
   .colony-total:hover { opacity: 1; color: var(--ink); }
   /* a site's crew (colony.js crewHtml): painted workers, about as tall as the art's own, at the work while tokens pour or
      trickle into it; when it is quiet they go in, but on a site still being built one stays out, standing. A worker's frames
@@ -2453,21 +2453,18 @@ body.space { background: #0b0908; }
   @keyframes trickle { 0% { opacity: 0; transform: translateY(calc(var(--s) * -1.1)); } 20% { opacity: .9; } 88% { opacity: .9; } 100% { opacity: 0; transform: translateY(calc(var(--s) * -.1)); } }
   /* ambient: a few windows go dark now and then on their own clocks (colony.js draw()), the beacons breathe */
   .colony .sprite .w.blink { animation: win-blink var(--bd, 11s) var(--bl, 0s) infinite; }
-  .colony .sprite .beacon, .colony .rover .beacon, .colony .shuttle .beacon { animation: beacon 2.8s ease-in-out infinite; animation-delay: calc(var(--k, .5) * -2.8s); }
+  .colony .sprite .beacon, .colony .rover .beacon { animation: beacon 2.8s ease-in-out infinite; animation-delay: calc(var(--k, .5) * -2.8s); }
   @keyframes win-blink { 0%, 86%, 100% { opacity: 1; } 89%, 95% { opacity: .2; } }
   @keyframes beacon { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
   .colony .district.pouring .sprite .w.blink:nth-of-type(n) { animation: win-busy 1s steps(1) infinite; } /* the work outranks the idle blink */
-  /* the rovers and the shuttle (colony.js: the Web Animations API moves them), painted soft as the sprites are */
+  /* the rovers (colony.js: the Web Animations API moves them), painted soft as the sprites are */
   .colony .rover { display: block; position: absolute; left: 0; top: 0; aspect-ratio: 24 / 16; will-change: transform; }
-  .colony .rover svg, .colony .shuttle svg { display: block; width: 100%; height: 100%; overflow: visible; filter: blur(.25px) saturate(.92); }
-  .colony .rover svg { filter: blur(.3px) brightness(.8) saturate(.88); } /* down to the night light the art's own hulls are in */
+  .colony .rover svg { display: block; width: 100%; height: 100%; overflow: visible; filter: blur(.3px) brightness(.8) saturate(.88); } /* down to the night light the art's own hulls are in */
   /* a painted rover (the theme's sheet, colony.js): a view per heading stacked, the one facing the way it drives shown, on a
      soft contact shadow; a touch under the art's light, as the art's own vehicles are at this distance */
   .colony .rover.painted { aspect-ratio: 5 / 4; }
   .colony .rover.painted .view { position: absolute; inset: 0; background-size: 500% 100%; background-repeat: no-repeat; opacity: 0; filter: brightness(.86) saturate(.9); }
   .colony .rover.painted .shadow { position: absolute; left: 12%; right: 12%; top: 66%; height: 24%; border-radius: 50%; background: radial-gradient(closest-side, rgb(8 9 22 / .6), rgb(8 9 22 / 0)); }
-  .colony .shuttle.flying { display: block; position: absolute; left: 0; top: 0; aspect-ratio: 40 / 34; opacity: 0; will-change: transform, opacity; }
-  .colony .shuttle .burn { position: absolute; left: 32%; right: 32%; top: 72%; height: 60%; border-radius: 50%; background: radial-gradient(ellipse 50% 60% at 50% 20%, #fff4d6, rgb(255 190 110 / .55) 35%, rgb(140 190 255 / .15) 65%, transparent); opacity: 0; }
   .colony .pad-glow { display: block; position: absolute; aspect-ratio: 3 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 128 / .45), transparent); opacity: 0; }
   /* the haze: a mist along the horizon and a faint dust over the field, drifting slowly either way */
   .colony .haze { display: block; position: absolute; aspect-ratio: 5 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(168 180 222 / .2), transparent); animation: haze-drift 150s ease-in-out infinite alternate; }

@@ -13,7 +13,7 @@
 //   a bright ribbon of dozens of tokens, the target district doesn't plainly work while it pours (halo, crane, welding),
 //   the stream stays up for the whole turn rather than a short burst (or the site stops working when the stream does, or a
 //   send mid-turn pours nothing), the pour outlives the turn, landed tokens don't float their count up, a tapped choice doesn't pour, a worker's site doesn't trickle, landed tokens don't pulse, a
-//   stage crossed doesn't rise, the colony has no rovers, blinking lights, haze or shuttle, any of it keeps moving in a hidden tab
+//   stage crossed doesn't rise, the colony has no rovers, blinking lights or haze, any of it keeps moving in a hidden tab
 //   or moves under reduced motion, or anything of it shows on a phone; a painted rover faces another way than it drives, or a
 //   site being worked on has no moving crew (owner 12/8: "The rovers only face one way even when they drive diagonally" / "The
 //   people on the construction sites don't move")
@@ -178,7 +178,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.equal(await page.evaluate('document.querySelector(".colony-total").dataset.exact'), '34,882,000 tokens spent');
     assert.equal(await page.evaluate('document.querySelector(".colony-total").getAttribute("aria-hidden")'), 'true');
 
-    // ambient life: two rovers driving the art's roads, windows and beacons blinking, haze drifting; a shuttle when called in
+    // ambient life: two rovers driving the art's roads, windows and beacons blinking, haze drifting
     const moving = sel => `document.getAnimations().filter(a => a.playState === 'running' && a.effect?.target?.matches?.('${sel}')).length`;
     await page.until(`${moving('.colony .rover')} === 2`, 3000);
     const rover = '(r => new DOMMatrix(getComputedStyle(r).transform).m41)(document.querySelector(".colony .rover"))';
@@ -207,8 +207,6 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.ok(await page.evaluate('[...document.querySelectorAll(".colony .sprite .w.blink")].filter(w => getComputedStyle(w).animationName === "win-blink").length') >= 6, 'windows blink on their own clocks');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .sprite .beacon")).animationName'), 'beacon');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .haze")).animationName'), 'haze-drift');
-    assert.equal(await page.evaluate('document.querySelector(".set").colony.shuttle()'), true);
-    assert.ok(await page.evaluate(`!!document.querySelector(".colony .shuttle.flying") && ${moving('.colony .shuttle, .colony .shuttle .burn, .colony .pad-glow')} === 3`), 'the shuttle flies in');
 
     // a worker at work on finnamon: a thin trickle into its site (its tower)
     app.quests.post({ title: 'Export the pantry list', repo: repos.finnamon, detail: 'FAKE:wait' });
@@ -261,7 +259,6 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.equal(await page.evaluate(moving('.colony .rover')), 0, 'the rovers stop');
     assert.equal(await page.evaluate(`document.getAnimations().filter(a => a.playState === 'running' && a.effect?.target?.closest?.('.colony .rover')).length`), 0, 'their views hold too');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony .sprite .beacon")).animationPlayState'), 'paused');
-    assert.equal(await page.evaluate('document.querySelector(".set").colony.shuttle()'), false, 'no shuttle while hidden');
     await page.evaluate('delete document.hidden, document.dispatchEvent(new Event("visibilitychange")), 1');
     assert.equal(await page.evaluate(moving('.colony .rover')), 2, 'and go on when shown');
 
@@ -282,7 +279,6 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await new Promise(r => setTimeout(r, 300));
     assert.ok((await page.evaluate(DISTRICTS)).every(d => d.shown));
     assert.equal(await page.evaluate('document.querySelectorAll(".colony .rover").length'), 0, 'no rovers');
-    assert.equal(await page.evaluate('document.querySelector(".set").colony.shuttle()'), false, 'no shuttle');
     await page.evaluate('(i => { i.value = "And the balcony ones"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
     await page.until('document.querySelector(".colony .district.pouring")', 3000);
     assert.equal(await page.evaluate('document.querySelector(".set").colony.pour().length'), 0, 'no stream');

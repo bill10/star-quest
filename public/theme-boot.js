@@ -2,7 +2,7 @@
 // is this file and then starQuestTheme.start(theme, accent), in every page's <head>, so <html> has them before the first
 // paint. public/billion.js calls the same functions when Settings changes either on any device (theme-state, accent-state).
 //
-// The theme: --set (the room's art), --scene (Home's on a desktop, if it has one: data-scene "pad" when a shuttle lands on it now and then), --veil (the vignette's tint), --menu-veil (the even layer menu screens add over it)
+// The theme: --set (the room's art), --scene (Home's on a desktop, if it has one: data-scene "pad" when it marks a landing pad), --veil (the vignette's tint), --menu-veil (the even layer menu screens add over it)
 // and the character's placement (--t-desk-h …, mock.css) as style on <html>, and its id on data-theme-art.
 // The character: every <img> of Vega the HTML names billion.svg (billion.svg#talk …: the fragment is the pose) becomes the
 // theme's pose as the parser adds it, marked data-pose so a later change finds it. A pose that is a video (webm, mp4)
@@ -72,7 +72,7 @@
     s.setProperty('--set', `url("${t.background}")`);
     s.setProperty('--veil', t.veil);
     s.setProperty('--menu-veil', String(t.menuVeil));
-    // Home's scene on a desktop (mock.css: data-scene; "pad" when it has a pad, where the colony's shuttle lands: public/colony.js)
+    // Home's scene on a desktop (mock.css: data-scene; "pad" when it marks a landing pad: public/colony.js)
     s.removeProperty('--scene');
     delete html.dataset.scene;
     if (t.scene) {

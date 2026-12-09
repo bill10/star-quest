@@ -81,11 +81,11 @@ export function readTheme(dir, id, builtin = false) {
     if (bg.menuVeil != null && !(typeof bg.menuVeil === 'number' && bg.menuVeil >= 0 && bg.menuVeil <= 1)) throw new Error('background.menuVeil: a number from 0 to 1');
     if (m.accent != null && !accentValue(m.accent)) throw new Error(`accent: a colour as a hex, like "#4fc3ff", or one of ${Object.keys(PRESETS).join(', ')}`);
     const thumb = m.thumbnail == null ? null : fileIn(dir, m.thumbnail, 'thumbnail', IMAGE);
-    // Home's scene on a desktop, where Vega is a small avatar beside the box: art of its own, and where in it a shuttle lands
-    // now and then (pad: [x, y], percent of the art's width and height). With none, Home shows the background
+    // Home's scene on a desktop, where Vega is a small avatar beside the box: art of its own, and where in it the landing pad is
+    // (pad: [x, y], percent of the art's width and height). With none, Home shows the background
     const sc = m.scene == null ? null : typeof m.scene === 'string' ? { file: m.scene } : m.scene;
     if (sc != null && (typeof sc !== 'object' || Array.isArray(sc))) throw new Error('scene: a file name, or { "file", "pad" }');
-    // with a pad or plots, a raster: the ship and the districts are placed by the art's own size, which an SVG drawn from a
+    // with a pad or plots, a raster: the pad's glow and the districts are placed by the art's own size, which an SVG drawn from a
     // viewBox doesn't have
     const sceneFile = sc && fileIn(dir, sc.file, 'scene', sc.pad == null && sc.plots == null ? IMAGE : Object.fromEntries(Object.entries(IMAGE).filter(([e]) => e !== '.svg')));
     const point = p => Array.isArray(p) && p.length === 2 && p.every(n => typeof n === 'number' && n >= 0 && n <= 100);
