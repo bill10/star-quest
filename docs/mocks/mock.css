@@ -2311,7 +2311,7 @@ body.space { background: #0b0908; }
    project, built up by the tokens it has spent. Small and painted to sit in the art: no labels, a district's name on hover, the
    total in the room's top right corner. On a send, and while Vega's turn for it runs, tokens pour from the chat into the district
    being worked on (.pour's streams; the district .pouring: its glow builds, its crane works, its lights flicker); when they land it
-   pulses (.land), and a district that reaches a new stage rises behind a scaffold (.rise). A worker at work trickles into its repo's
+   pulses (.land), and a district that reaches a new stage rises from the ground (.rise). A worker at work trickles into its repo's
    site (.trickling), and its painted crew works (.crew). Ambient life: rovers on the roads, each facing the way it drives, blinking beacons and windows, steam over the busy sites, drifting haze, a
    shuttle now and then. Transforms and opacity only, paused in a hidden tab (.asleep). Never on a phone; nothing moves with
    reduced motion (the districts stand, a pour's target keeps its glow) ---------- */
@@ -2348,7 +2348,7 @@ body.space { background: #0b0908; }
   .colony .district.pouring .rig { opacity: 1; }
   .colony .beam { opacity: 0; }
   .colony .district.pouring .beam { opacity: 1; }
-  .colony .flare, .colony .ring, .colony .gain, .colony .band, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .rover, .colony .shuttle, .colony .haze, .colony .pad-glow { display: none; }
+  .colony .flare, .colony .ring, .colony .gain, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .rover, .colony .shuttle, .colony .haze, .colony .pad-glow { display: none; }
   .colony-total:hover { opacity: 1; color: var(--ink); }
   /* a site's crew (colony.js crewHtml): painted workers, about as tall as the art's own, at the work while tokens pour or
      trickle into it; when it is quiet they go in, but on a site still being built one stays out, standing. A worker's frames
@@ -2365,27 +2365,21 @@ body.space { background: #0b0908; }
   .colony .district:is(.busy, .winding) .crew .walker .crew-reel { translate: 0 0; }
 }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
-  /* a new stage: it rises from the ground behind a band of scaffold, the old one fading under it */
+  /* a new stage: it rises from the ground, the old one fading under it */
   .colony .district.rise .sprite:not(.old) { animation: rise-up 1.6s cubic-bezier(.4, 0, .2, 1) both; }
   .colony .district.rise .old { animation: rise-old 1.6s both; }
-  .colony .district.rise::before { content: ""; position: absolute; left: 22%; right: 22%; height: 6%; bottom: 10%; background: repeating-linear-gradient(90deg, #8f6a26 0 1px, transparent 1px 6px), linear-gradient(#d9a23a, #d9a23a) top / 100% 1px no-repeat, linear-gradient(#d9a23a, #d9a23a) bottom / 100% 1px no-repeat; animation: rise-band 1.6s cubic-bezier(.4, 0, .2, 1) both; }
-  /* the band rides the reveal's edge: the sprite shows from 90% (its ground) up, and the band's foot is at 100% minus that */
   @keyframes rise-up { 0% { clip-path: inset(90% -30% -10% -30%); } 100% { clip-path: inset(-5% -30% -10% -30%); } }
   /* a painted site's new stage fades in over the old as it rises: the frames are the same building, so it reads as one growing */
   .colony .district.rise .sprite.raster:not(.old) { animation-name: rise-up, rise-in; }
   @keyframes rise-in { 0% { opacity: .35; } 100% { opacity: 1; } }
-  /* and its band stops at the building's top, not in the frame's headroom over its neighbours */
-  .colony .district.painted.rise::before { animation-name: rise-band-top; }
-  @keyframes rise-band-top { 0% { bottom: 10%; opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { bottom: calc(100% - var(--top, 30%)); opacity: 0; } }
   @keyframes rise-old { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
-  @keyframes rise-band { 0% { bottom: 10%; opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { bottom: 105%; opacity: 0; } }
   /* ---- the pour: a ribbon of light and the tokens flowing along it from the chat to the district, drawn on .pour's canvas
      (colony.js step()), over the veil and under the box */
   [data-scene] [data-view="home"] .pour { display: block; position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: clip; }
   .pour canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   /* the district it pours into works, plain at a glance: the halo comes up and breathes, the crane swings right round (the jib
      through its mast to the other side and back) with its trolley running out and its load hoisting, the work light under it on,
-     welding flashes and sparks at the work, a glowing scaffold band climbing the building, the lamps and windows flickering */
+     welding flashes and sparks at the work, the lamps and windows flickering */
   .colony .district .glow, .colony .district .halo, .colony .rig { transition: opacity 1.2s ease, transform 1.2s cubic-bezier(.2, .7, .3, 1); }
   .colony .rig { transform-origin: 80% 90%; transform: scaleY(.2); }
   .colony .district.pouring .rig { transform: none; }
@@ -2415,9 +2409,6 @@ body.space { background: #0b0908; }
   .colony .district.pouring .sparks { display: block; position: absolute; left: var(--hx); top: var(--hy); width: 0; height: 0; }
   .colony .sparks i { position: absolute; width: max(3.5px, calc(var(--s) * .034)); aspect-ratio: 1; margin: calc(max(3.5px, calc(var(--s) * .034)) / -2); border-radius: 50%; background: #fffbea; box-shadow: 0 0 5px 2px rgb(255 214 130 / .95), 0 0 12px 3px rgb(255 170 80 / .45); opacity: 0; animation: spark 1.1s cubic-bezier(.2, .6, .5, 1) infinite; }
   @keyframes spark { 0% { opacity: 1; translate: 0 0; } 55% { opacity: 1; translate: calc(var(--sx) * var(--s)) calc(var(--sy) * var(--s)); } 100% { opacity: 0; translate: calc(var(--sx) * var(--s) * 1.3) calc((var(--sy) + .26) * var(--s)); } }
-  /* the scaffold band: a lit ring of scaffolding climbing the building and coming down again, glowing as it goes */
-  .colony .district.pouring .band { display: block; position: absolute; left: 24%; right: 24%; height: 5%; border-radius: 1px; background: repeating-linear-gradient(90deg, #ffd27a 0 1px, transparent 1px 5px), linear-gradient(#ffe2a0, #ffe2a0) top / 100% 1px no-repeat, linear-gradient(#ffe2a0, #ffe2a0) bottom / 100% 1px no-repeat, rgb(255 190 100 / .18); box-shadow: 0 0 10px 3px rgb(255 190 100 / .55), 0 0 2px rgb(255 230 170 / .9); animation: band-climb 5.2s ease-in-out infinite; }
-  @keyframes band-climb { 0%, 100% { bottom: 12%; opacity: .7; } 50% { bottom: calc(100% - var(--hy) - 2%); opacity: 1; } }
   /* the crew at work: the walker paces the ground and back, the carrier fetches crates from the crane's drop, the welder's torch
      flickers; each turns round at the end of its walk. Going in or coming out is a fade, at work until it is gone (.winding,
      colony.js) */
