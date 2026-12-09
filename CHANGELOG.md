@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.13.0] - 2026-12-09
+
+### Changed
+
+- **Colony: every site starts as the same small lot and grows with its tokens.** On Space, the city, the central base and the construction yard no longer fill their whole painted footprint from the start. Each begins as the same small staked lot as the open ground's, then a scaffold, then a small building, then a bigger one, and only a crowned project (40M tokens) fills the whole site. So at a glance, a bigger, taller district is one more work went into. The planet art shows their ground bare until a project takes it. Hover, crew, sparks and the pour follow each district's current size. Themes can do the same: a site's stage may name its own `sheet`, `frame`, `w`, `at`, `span` and `foot` (docs/themes.md).
+
 ## [0.12.1] - 2026-12-09
 
 ### Changed
