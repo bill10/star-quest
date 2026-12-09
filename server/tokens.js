@@ -2,6 +2,17 @@
 // <claude dir>/projects/<the session's cwd with every character but a letter or digit turned into "-">/*.jsonl (and the
 // subagents' files in the folders beside them). Home's Space theme builds a district per project from it (public/colony.js).
 //
+// - Growth counts from the colony's start, not all time (owner 12/8: "All projects should start an empty lot, right? Then
+//   as I work on them, they develop into more complete buildings"). colony.json's since is set once, the first time this
+//   runs (a colony.json from before it had all-time totals: they are dropped, and the plots picked again), and kept across
+//   restarts. A line counts toward its project only when its own timestamp (the line's last unescaped "timestamp":"…",
+//   which comes after the content) is at or after since; a line with none, or before it, adds nothing. So a repo with
+//   years of transcripts starts at zero like a new one. The corner readout's total is all time (allTime: every line read,
+//   whenever written), never a stage.
+// - Every project Star Quest knows has a district from the start, at zero tokens (an empty lot): each added repo (repos())
+//   and each quest's repo on the board (cards()), and Vega's home. A project with tokens but no longer known keeps its
+//   district; an empty lot no longer known goes, and with every plot taken, a project that starts spending takes an empty
+//   lot's plot (assignPlots), so idle repos never shut out one being worked on.
 // - Vega's own sessions (cwd: <config dir>/billion) are the "Vega" district.
 // - A worker's sessions (cwd: its worktree, <config dir>/worktrees/<quest id>-<suffix>) count toward its quest's repo
 //   (quests.js's card). A finished quest's worktree may be gone, but its transcripts stay, and colony.json remembers each
@@ -22,8 +33,8 @@
 // - The pour (owner 12/7: "if I send a message for project A, then A's site starts building with tokens 'pour' into
 //   it"): while a user's turn of Vega's runs (turn(at), from its UserPromptSubmit to its Stop: server/turns.js), the view
 //   carries pour: { plots, names, at }: the districts of the projects the turn works on (target(keys), from the Star
-//   Quest calls it makes: server/pour.js), else Vega's home. A project with no district yet (no tokens) is none of the
-//   plots until it has one. homePlot: Vega's home's plot (a send's pour starts there). trickle: the plots of the repos a worker is on now (an in-progress card), a thin steady pour.
+//   Quest calls it makes: server/pour.js), else Vega's home. A project with no plot (past the eighth) is none of the
+//   plots. homePlot: Vega's home's plot (a send's pour starts there). trickle: the plots of the repos a worker is on now (an in-progress card), a thin steady pour.
 // - A turn's own tokens: Vega's transcripts are one folder, so while a user's turn runs (and until the first count a
 //   second after its Stop, the one nudge() makes, which reads its last lines) what Vega's sessions spend is held
 //   (colony.json's hold), not counted to any district yet. Then it lands: split evenly over the projects the turn worked
@@ -31,7 +42,7 @@
 //   it crosses a stage, and no district ever loses tokens. Honest within one count: a background turn's tokens counted
 //   in that window go with it. The hold is kept in colony.json, so a restart lands it at the first count after.
 // - A turn that never tells its end (an interrupt fires no Stop, a crash) pours for POUR_MAX_MS at most.
-import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'fs';
+import { readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'fs';
 import { open } from 'fs/promises';
 import { homedir } from 'os';
 import { basename, dirname, join, relative, resolve } from 'path';
@@ -65,29 +76,36 @@ function objectEnd(s, i) {
 }
 
 // One transcript line: { id, tokens } of an assistant message's usage, or null. Only the usage object is parsed
+// at: the line's own time (ms, from its last unescaped "timestamp":"…"), or null
 const USAGE = /(?<!\\)"usage":\{/g, ASSISTANT = /(?<!\\)"type":"assistant"/, MSG_ID = /(?<!\\)"id":"(msg_[\w-]{1,80})"/;
+const STAMP = /(?<!\\)"timestamp":"([0-9][0-9T:.+\-Z]{9,34})"/g;
 export function usageOf(line) {
   if (!line.includes('"usage"') || !ASSISTANT.test(line)) return null;
-  let at = -1;
-  for (const m of line.matchAll(USAGE)) at = m.index + m[0].length - 1;
-  if (at < 0) return null;
-  const end = objectEnd(line, at);
+  let from = -1;
+  for (const m of line.matchAll(USAGE)) from = m.index + m[0].length - 1;
+  if (from < 0) return null;
+  const end = objectEnd(line, from);
   if (end < 0) return null;
   let u;
-  try { u = JSON.parse(line.slice(at, end)); } catch { return null; }
+  try { u = JSON.parse(line.slice(from, end)); } catch { return null; }
   const n = k => (Number.isFinite(u?.[k]) && u[k] > 0 ? u[k] : 0);
-  return { id: line.match(MSG_ID)?.[1] ?? null, tokens: n('input_tokens') + n('output_tokens') + n('cache_creation_input_tokens') };
+  let at = null;
+  for (const m of line.slice(end).matchAll(STAMP)) at = m[1];
+  const ms = at == null ? NaN : Date.parse(at);
+  return { id: line.match(MSG_ID)?.[1] ?? null, tokens: n('input_tokens') + n('output_tokens') + n('cache_creation_input_tokens'), at: Number.isFinite(ms) ? ms : null };
 }
 
-// Read a file from entry.at to its end, whole lines only: the tokens they add. entry ({ at, id, n }) is moved on in place
-// (async, a chunk at a time, so a long first count never holds the server up)
-export async function readNew(file, entry) {
+// Read a file from entry.at to its end, whole lines only: { added, all }, the tokens they add from lines at or after since
+// (ms; a line with no time of its own adds nothing to added), and from every line whenever written. entry ({ at, id, n }) is
+// moved on in place (async, a chunk at a time, so a long first count never holds the server up)
+export async function readNew(file, entry, since = -Infinity) {
+  const none = { added: 0, all: 0 };
   let size;
-  try { size = statSync(file).size; } catch { return 0; }
-  if (size < entry.at) { entry.at = size; return 0; } // rewritten, not appended: nothing counted twice
-  if (size === entry.at) return 0;
-  let fh, added = 0;
-  try { fh = await open(file, 'r'); } catch { return 0; }
+  try { size = statSync(file).size; } catch { return none; }
+  if (size < entry.at) { entry.at = size; return none; } // rewritten, not appended: nothing counted twice
+  if (size === entry.at) return none;
+  let fh, added = 0, all = 0;
+  try { fh = await open(file, 'r'); } catch { return none; }
   try {
     const buf = Buffer.alloc(CHUNK);
     let pos = entry.at, carry = Buffer.alloc(0);
@@ -101,13 +119,16 @@ export async function readNew(file, entry) {
       for (const line of data.subarray(0, last).toString('utf8').split('\n')) {
         const u = usageOf(line);
         if (!u) continue;
-        if (u.id && u.id === entry.id) { if (u.tokens > entry.n) { added += u.tokens - entry.n; entry.n = u.tokens; } } else { added += u.tokens; entry.id = u.id; entry.n = u.tokens; }
+        let grew = 0; // a repeated id adds only what grew since its last line
+        if (u.id && u.id === entry.id) { if (u.tokens > entry.n) { grew = u.tokens - entry.n; entry.n = u.tokens; } } else { grew = u.tokens; entry.id = u.id; entry.n = u.tokens; }
+        all += grew;
+        if (u.at != null && u.at >= since) added += grew;
       }
       entry.at = pos - (data.length - last - 1);
       carry = Buffer.from(data.subarray(last + 1));
     }
   } finally { await fh.close(); }
-  return added;
+  return { added, all };
 }
 
 // The .jsonl files of a project folder: its sessions, and their subagents' (<session>/subagents/*.jsonl)
@@ -117,28 +138,46 @@ function transcripts(dir, depth = 0) {
   return ents.flatMap(e => (e.isFile() && e.name.endsWith('.jsonl') ? [join(dir, e.name)] : e.isDirectory() && depth < 2 && !e.name.startsWith('.') ? transcripts(join(dir, e.name), depth + 1) : []));
 }
 
-// Each project with tokens keeps the plot it was given; a new one takes the first free plot, most tokens first.
+// Each project keeps the plot it was given; a new one (a known project, at zero tokens too) takes the first free plot, most
+// tokens first, then by key. With every plot taken, a project with tokens takes the plot of an empty lot (zero tokens: nothing
+// built there yet), so lots of idle repos never shut out one being worked on; a project that has built keeps its plot.
 // totals: { key: tokens }, plots: { key: index } (changed in place). Returns plots
 export function assignPlots(totals, plots, max = MAX_PLOTS) {
   const taken = new Set(Object.values(plots));
-  const waiting = Object.keys(totals).filter(k => totals[k] > 0 && plots[k] == null).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));
+  const waiting = Object.keys(totals).filter(k => Number.isFinite(totals[k]) && totals[k] >= 0 && plots[k] == null).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));
   for (const k of waiting) {
     let i = 0;
     while (taken.has(i)) i++;
-    if (i >= max) break;
-    plots[k] = i;
-    taken.add(i);
+    if (i < max) { plots[k] = i; taken.add(i); continue; }
+    if (!(totals[k] > 0)) continue;
+    const lot = Object.keys(plots).filter(o => !(totals[o] > 0)).sort((a, b) => plots[b] - plots[a])[0]; // the last-placed empty lot
+    if (lot == null) break;
+    plots[k] = plots[lot];
+    delete plots[lot];
   }
   return plots;
 }
 
-// cards(): every quest card ({ id, repo }). onChange(view): the colony changed (a broadcast)
-export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_DIR ? resolve(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), '.claude'), cards = () => [], now = Date.now, intervalMs = INTERVAL_MS, onChange = () => {} }) {
+// cards(): every quest card ({ id, repo }). repos(): the repos added (quests.js). onChange(view): the colony changed (a broadcast)
+export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_DIR ? resolve(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), '.claude'), cards = () => [], repos = () => [], now = Date.now, intervalMs = INTERVAL_MS, onChange = () => {} }) {
   const file = join(configDir, 'colony.json');
   // quests: each quest id's repo, remembered while its card is there, so a quest pruned from quests.json still counts
   // hold: a user's turn's tokens not landed yet ({ n, keys: the projects it worked on, ended: when, null while it runs })
-  let data = { files: {}, totals: {}, plots: {}, grew: {}, quests: {}, hold: null };
-  try { const d = JSON.parse(readFileSync(file, 'utf8')); if (d && typeof d === 'object') for (const k of Object.keys(data)) if (d[k] && typeof d[k] === 'object') data[k] = d[k]; } catch {}
+  // since: the colony's start (ms), set once; allTime: every token read, whenever written (the corner readout)
+  let data = { files: {}, totals: {}, plots: {}, grew: {}, quests: {}, hold: null, since: null, allTime: 0 };
+  let saved = null;
+  try { saved = JSON.parse(readFileSync(file, 'utf8')); } catch {}
+  if (saved && typeof saved === 'object') for (const k of Object.keys(data)) if (saved[k] && typeof saved[k] === 'object') data[k] = saved[k];
+  if (Number.isFinite(saved?.since)) { data.since = saved.since; data.allTime = Number.isFinite(saved.allTime) ? saved.allTime : 0; }
+  else {
+    // the first run with a start: what was counted so far was all time, so it is the readout's, and every district starts
+    // over at zero on a plot picked again. The files keep how far they were read (their old lines stay all time's)
+    data.allTime = Object.values(data.totals).reduce((s, n) => s + (Number.isFinite(n) && n > 0 ? n : 0), 0);
+    data.since = now();
+    data.totals = {}; data.plots = {}; data.hold = null;
+    save();
+  }
+  function save() { try { writeFileSync(`${file}.tmp`, JSON.stringify(data)); renameSync(`${file}.tmp`, file); } catch (err) { console.warn(`colony.json not saved: ${err.message}`); } }
   const projects = join(claudeDir, 'projects');
   const vegaDir = join(configDir, 'billion');
   const nameOf = key => (key === VEGA ? 'Vega' : basename(key));
@@ -155,13 +194,23 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
   }
 
   const keyFor = k => (k === vegaDir ? VEGA : k); // a quest on Vega's own desk is its home
+  // Every project Star Quest knows now (Vega's home, the added repos, the cards' repos), each put in totals at zero if it has
+  // none yet: an empty lot. An empty lot no longer known (a repo removed, its quests' cards gone) is taken off, plot and all;
+  // a project that has built keeps its district. Returns whether anything changed
+  function know() {
+    let changed = false;
+    const keys = new Set([VEGA, ...(() => { try { return repos(); } catch { return []; } })(), ...cards().map(c => c?.repo)].filter(k => typeof k === 'string' && k).map(keyFor));
+    for (const k of keys) if (!(k in data.totals)) { data.totals[k] = 0; changed = true; }
+    for (const k of Object.keys(data.totals)) if (!keys.has(k) && !(data.totals[k] > 0) && !data.hold?.keys?.includes(k)) { delete data.totals[k]; delete data.plots[k]; changed = true; }
+    return changed;
+  }
   let turn = null; // the user's turn of Vega's now: { at, cap: the timer that ends its pour at POUR_MAX_MS }; its projects are data.hold.keys
   if (data.hold && data.hold.ended == null) data.hold.ended = 0; // open when the server stopped: it lands at the first count
   let dirty = false; // the hold landed outside a count: colony.json is written at the next
 
   let last = '';
   function view() {
-    const byProject = Object.entries(data.totals).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    const byProject = Object.entries(data.totals).filter(([, n]) => Number.isFinite(n) && n >= 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([key, tokens]) => ({ name: nameOf(key), tokens, plot: data.plots[key] ?? null }));
     const t = now(), recent = Object.entries(data.grew).filter(([k, at]) => k !== VEGA && data.totals[k] > 0 && t - at < ACTIVE_MS).sort((a, b) => b[1] - a[1])[0];
     const activeKey = recent ? recent[0] : data.totals[VEGA] > 0 ? VEGA : null;
@@ -173,7 +222,7 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
       pour = { plots: plots.length ? plots : plotOf(VEGA) != null ? [plotOf(VEGA)] : [], names: keys.length ? keys.map(nameOf) : ['Vega'], at: turn.at };
     }
     const trickle = [...new Set(cards().filter(c => c?.state === 'in-progress' && !c.gone && typeof c.repo === 'string').map(c => plotOf(keyFor(c.repo))).filter(p => p != null))].sort((a, b) => a - b);
-    return { type: 'colony-state', total: byProject.reduce((s, p) => s + p.tokens, 0), byProject, active: activeKey && nameOf(activeKey), activePlot: activeKey ? data.plots[activeKey] ?? null : null, homePlot: plotOf(VEGA), pour, trickle };
+    return { type: 'colony-state', total: data.allTime, byProject, active: activeKey && nameOf(activeKey), activePlot: activeKey ? data.plots[activeKey] ?? null : null, homePlot: plotOf(VEGA), pour, trickle };
   }
   // Tell the pages now if what they show changed (a turn began or ended, it touched a project, a worker started)
   function announce() {
@@ -199,20 +248,21 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
   const settle = () => (data.hold && data.hold.ended != null && now() - data.hold.ended >= SETTLE_MS ? land() : false);
 
   async function scan() {
-    let folders = [];
-    try { folders = readdirSync(projects, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); } catch { return false; }
     for (const c of cards()) if (c?.id && typeof c.repo === 'string') data.quests[c.id] = c.repo;
+    let changed = know();
+    let folders = [];
+    try { folders = readdirSync(projects, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); } catch {}
     const byId = new Map(Object.entries(data.quests));
     const vegaKeys = keysOf(vegaDir), treeKeys = keysOf(join(configDir, 'worktrees')).map(k => `${k}-`);
-    let changed = false;
     for (const folder of folders) {
       if (closed) return false;
       const key = keyOf(folder, byId, vegaKeys, treeKeys);
       if (!key) continue;
       for (const f of transcripts(join(projects, folder))) {
         const rel = relative(projects, f), entry = data.files[rel] ??= { at: 0, id: null, n: 0 };
-        const before = entry.at, added = await readNew(f, entry);
+        const before = entry.at, { added, all } = await readNew(f, entry, data.since);
         if (entry.at !== before) changed = true;
+        data.allTime += all;
         if (added > 0 && key === VEGA && data.hold) data.hold.n = (data.hold.n || 0) + added; // a user's turn's: held until it lands
         else if (added > 0) { data.totals[key] = (data.totals[key] || 0) + added; data.grew[key] = Math.max(data.grew[key] || 0, (() => { try { return statSync(f).mtimeMs; } catch { return now(); } })()); }
       }
@@ -222,7 +272,7 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     const plots = JSON.stringify(data.plots);
     assignPlots(data.totals, data.plots);
     if (JSON.stringify(data.plots) !== plots) changed = true;
-    if (changed && !closed) { try { writeFileSync(`${file}.tmp`, JSON.stringify(data)); renameSync(`${file}.tmp`, file); } catch (err) { console.warn(`colony.json not saved: ${err.message}`); } }
+    if (changed && !closed) save();
     return changed;
   }
 
@@ -278,6 +328,6 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
   let closed = false;
   const timer = intervalMs > 0 ? setInterval(refresh, intervalMs) : null;
   timer?.unref?.();
-  if (existsSync(projects)) setImmediate(refresh); // the first count after the server is up, not in its way
+  setImmediate(refresh); // the first count after the server is up, not in its way (it puts the known projects on their plots)
   return { view, refresh, nudge, announce, turn: setTurn, target, named, close() { closed = true; clearInterval(timer); clearTimeout(nudgeTimer); clearTimeout(turn?.cap); return running ?? Promise.resolve(); } };
 }

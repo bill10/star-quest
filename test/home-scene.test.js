@@ -20,10 +20,11 @@
 // seam=docs/mocks/mock.css .avatar, the colony, .pour; public/home.js pourFrom, colony.pourSoon(); public/colony.js; server/pour.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdtempSync, readdirSync, rmSync } from 'fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { startServer } from '../server/index.js';
+import { projectKey } from '../server/tokens.js';
 import { fakeBillion, fakeWorker, NO_SKILLS, seededDir, seedColony, seedQuests } from './demo.js';
 import { CHROME, chrome } from './chrome.js';
 
@@ -154,15 +155,15 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await page.until('document.querySelector(".say .msg:not(:empty)") && document.querySelectorAll(".colony .district").length === 5 && document.querySelector(".colony .district").style.left');
     const plate = await page.evaluate('document.querySelector(".plate").getBoundingClientRect().top');
     const ds = await page.evaluate(DISTRICTS);
-    // most tokens first: Vega's home crowned, finnamon a tower, agent-007 low, life-admin a scaffold, star-quest a survey, on the
+    // most tokens first: Vega's home crowned, finnamon a tower, agent-007 low, life-admin a scaffold, star-quest an empty lot (no tokens since the colony began), on the
     // plots in that order; drawn back to front, so a nearer building overlaps (and takes the hover from) one further off
     const plotOrder = await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.stage)');
-    assert.deepEqual(plotOrder, ['crowned', 'tower', 'low', 'scaffold', 'survey']);
-    assert.deepEqual(ds.map(d => d.stage), ['tower', 'scaffold', 'crowned', 'low', 'survey'], 'in the page back to front');
+    assert.deepEqual(plotOrder, ['crowned', 'tower', 'low', 'scaffold', 'lot']);
+    assert.deepEqual(ds.map(d => d.stage), ['tower', 'scaffold', 'crowned', 'low', 'lot'], 'in the page back to front');
     assert.ok(ds.every((d, k) => !k || d.y >= ds[k - 1].y - 1), 'each further down the art than the one before');
     // each one a building painted in the art, at its stage: its frame of the building's sheet (owner 12/8)
     assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".colony .district")].map(d => [d.classList.contains("painted"), (s => s && s.dataset.stage + " " + /sites\\/[a-z]+\\.webp/.test(s.style.backgroundImage))(d.querySelector(".sprite.raster"))])'),
-      [[true, 'tower true'], [true, 'scaffold true'], [true, 'crowned true'], [true, 'low true'], [true, 'survey true']]);
+      [[true, 'tower true'], [true, 'scaffold true'], [true, 'crowned true'], [true, 'low true'], [true, 'lot true']]);
     assert.equal(await page.evaluate('document.querySelectorAll(".colony svg.sprite").length'), 0, 'no drawn sprite left');
     for (const d of ds) {
       assert.ok(d.shown && d.hidden, 'shown, decoration only');
@@ -174,8 +175,8 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await page.evaluate('document.querySelector(".colony .district[data-stage=crowned] .hit").dispatchEvent(new PointerEvent("pointerenter")), 1');
     assert.equal(await page.evaluate('(t => getComputedStyle(t).display !== "none" && t.textContent)(document.querySelector(".colony-tip"))'), 'Vega');
     await page.evaluate('document.querySelector(".colony .district[data-stage=crowned] .hit").dispatchEvent(new PointerEvent("pointerleave")), 1');
-    assert.equal(await page.evaluate('document.querySelector(".colony-total .n").textContent'), '35M');
-    assert.equal(await page.evaluate('document.querySelector(".colony-total").dataset.exact'), '34,882,000 tokens spent');
+    assert.equal(await page.evaluate('document.querySelector(".colony-total .n").textContent'), '62M');
+    assert.equal(await page.evaluate('document.querySelector(".colony-total").dataset.exact'), '62,140,000 tokens spent');
     assert.equal(await page.evaluate('document.querySelector(".colony-total").getAttribute("aria-hidden")'), 'true');
 
     // ambient life: two rovers driving the art's roads, windows and beacons blinking, haze drifting
@@ -262,16 +263,17 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await page.evaluate('delete document.hidden, document.dispatchEvent(new Event("visibilitychange")), 1');
     assert.equal(await page.evaluate(moving('.colony .rover')), 2, 'and go on when shown');
 
-    // new tokens (a turn ended): star-quest passes 100k and rises from its survey to a scaffold
-    const folder = readdirSync(join(claudeDir, 'projects')).find(f => f.includes('qdemo014'));
-    appendFileSync(join(claudeDir, 'projects', folder, 'demo.jsonl'), `${JSON.stringify({ type: 'assistant', message: { id: 'msg_more', usage: { input_tokens: 10, output_tokens: 20000, cache_creation_input_tokens: 70000 } } })}\n`);
+    // new tokens (a worker's first session): star-quest's empty lot passes 30k and rises to a scaffold
+    const folder = join(claudeDir, 'projects', projectKey(join(realpathSync(dir), 'worktrees', 'qdemo014-a1b2c3')));
+    mkdirSync(folder, { recursive: true });
+    appendFileSync(join(folder, 'demo.jsonl'), `${JSON.stringify({ type: 'assistant', message: { id: 'msg_more', usage: { input_tokens: 10, output_tokens: 20000, cache_creation_input_tokens: 70000 } }, timestamp: new Date().toISOString() })}\n`);
     await app.colony.refresh();
     await page.until('document.querySelector(".colony .district.rise")', 3000);
     assert.equal(await page.evaluate('document.querySelector(".colony .district.land")?.dataset.stage'), 'scaffold', 'the tokens landing pulse');
     assert.deepEqual(await page.evaluate('(g => [g.textContent, getComputedStyle(g).animationName])(document.querySelector(".colony .district.land .gain"))'), ['+90k', 'gain-up'], 'and float their count up');
     assert.equal(await page.evaluate('document.querySelector(".colony .district.rise").dataset.stage'), 'scaffold');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.rise .sprite:not(.old)")).animationName'), 'rise-up, rise-in', 'it rises and fades in over the stage it was');
-    assert.equal(await page.evaluate('document.querySelector(".district.rise .sprite.old")?.dataset.stage'), 'survey');
+    assert.equal(await page.evaluate('document.querySelector(".district.rise .sprite.old")?.dataset.stage'), 'lot');
     await page.until('!document.querySelector(".colony .district.rise") && !document.querySelector(".sprite.old")', 4000);
 
     // reduced motion: the districts stand, nothing moves, a send pours no stream (its target's glow alone, still)

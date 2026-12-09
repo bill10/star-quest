@@ -3,11 +3,14 @@
 // direction (owner, 12/6-12/7): every message gets visible feedback, tokens are the resource, each project is a place on
 // the planet that workers build up, and the user never decides any spending.
 //
-// - Each project takes a plot of the theme's scene (theme.json scene.plots), the one the server gave it (most tokens
-//   first, then kept), and is drawn at its stage: STAGES, by the log of its tokens. On Space the plots are the buildings
+// - Each project Star Quest knows takes a plot of the theme's scene (theme.json scene.plots) from the start, the one the
+//   server gave it (most tokens first, then kept), and is drawn at its stage: STAGES, by its tokens since the colony began
+//   (server/tokens.js since; owner 12/8: "All projects should start an empty lot, right? Then as I work on them, they
+//   develop into more complete buildings"). So every project starts as an empty lot and grows. On Space the plots are the buildings
 //   painted in the planet art (owner 12/8: "the site you created looks much worse than the sites already on the planet, why
 //   not just use the site already there?"): the art shows their ground worked bare, and each stage is that building cut out
-//   of the art (crowned) or edited from it, frames of a raster sheet (scene.sites; rasterSprite). A theme with plots but no
+//   of the art (crowned) or edited from it, frames of a raster sheet (scene.sites; rasterSprite), frame 0 the empty lot
+//   (graded ground, survey stakes and string, lamps and a flag, no building). A theme with plots but no
 //   sites gets the colony's own SVG sprites (spriteSvg).
 // - The pour (owner 12/7: "It doesn't need to send a rocket for every message I send... if I send a message for project
 //   A, then A's site starts building with tokens 'pour' into it"; Vega 12/7: "must be obvious at a glance"): on a send, a
@@ -25,16 +28,18 @@
 //   number on hover. Decoration only (aria-hidden), never on a phone, nothing moves under prefers-reduced-motion (the
 //   districts still show at their stage). mock.css "the colony" draws it.
 
-// The stages, by tokens spent (input + output + cache writes; server/tokens.js). Roughly a decade apart, so a district
-// keeps growing for months: a single quest is a scaffold, a busy repo a tower, Vega's own home a crowned one in time
+// The stages, by tokens spent since the colony began (input + output + cache writes; server/tokens.js). Set from this
+// machine's transcripts (12/8, aggregates only): a project worked on most days spends about 1-3M tokens a day it is worked
+// on, a single quest about 150k (a small one 40k). So one real session puts up a scaffold, a busy project has a building
+// in a day or two and a tower within a week or two, and is complete in about a month
 export const STAGES = [
-  { at: 1, name: 'survey' }, // a marked plot with lamps and a flag: work has begun
-  { at: 100e3, name: 'scaffold' }, // a slab, scaffolding and a crane
-  { at: 1e6, name: 'low' }, // a lit habitat module, the crane still up
-  { at: 5e6, name: 'tower' }, // a tower on the module
-  { at: 20e6, name: 'crowned' }, // a taller tower with a glass dome, a beacon and a glow: done building
+  { at: 0, name: 'lot' }, // an empty lot: graded ground, survey stakes, lamps and a flag, no building
+  { at: 30e3, name: 'scaffold' }, // a foundation, scaffolding and a crane: the first real session
+  { at: 2e6, name: 'low' }, // the building's shell going up (a busy project's day or two)
+  { at: 10e6, name: 'tower' }, // nearly done (about a week of busy work)
+  { at: 40e6, name: 'crowned' }, // complete, lit, its beacon on (about a month)
 ];
-export const stageOf = tokens => { let s = -1; STAGES.forEach((st, i) => { if (tokens >= st.at) s = i; }); return s; };
+export const stageOf = tokens => { let s = -1; STAGES.forEach((st, i) => { if (tokens >= st.at) s = i; }); return s; }; // -1: no count
 
 // 2.4M, 950k, 12k, 830; 1.2B
 export function shortTokens(n) {
@@ -129,11 +134,10 @@ function scaffold(x0, x1, y0, y1, cols = 3) {
 }
 
 const SPRITES = [
-  // survey: a staked plot, lamps at its corners, a flag and a small hut, as the plot already marked in the art
+  // lot: an empty staked plot, lamps at its corners and a flag, nothing built yet
   () => `${ground(26)}<path d="M15 89.5L40 83L65 89.5L40 96Z" fill="#7b7262" opacity=".3" stroke="#e8dcc0" stroke-opacity=".8" stroke-width=".55" stroke-dasharray="1.8 1.2"/>`
     + `${lamp(15, 89.5)}${lamp(40, 83)}${lamp(65, 89.5)}${lamp(40, 96)}`
-    + `<line x1="49" y1="88" x2="49" y2="71" stroke="#c9ccd6" stroke-width=".6"/><path d="M49 71.4l6.5 2-6.5 2.1z" fill="#c95a4c" ${ln(.3)}/>`
-    + `${module(32, 9, 4.6, 90, { door: false })}`,
+    + `<line x1="49" y1="88" x2="49" y2="71" stroke="#c9ccd6" stroke-width=".6"/><path d="M49 71.4l6.5 2-6.5 2.1z" fill="#c95a4c" ${ln(.3)}/>`,
   // scaffold: a slab, the first floor going up inside its scaffolding, a crane over it
   () => `${ground()}${shadow(17)}<path d="M20 90.5V87.2L40 84.5L60 87.2V90.5Z" fill="#8e92aa" ${ln()}/><path d="M20 87.2L40 84.5L60 87.2L40 88.6Z" fill="#c3c6d8" ${ln(.4)}/>`
     + `${module(33, 16, 7, 86.4, { door: false })}${scaffold(23, 55, 63, 86.4)}`
@@ -165,7 +169,7 @@ export function rasterSprite(site, stage, old = false) {
 // Where a stage's work is, and its top, in percent of its box: a painted site's own, else the SVG sprite's
 const hotOf = (site, stage) => (site ? [site.stages[stage].hot[0] * .8, site.stages[stage].hot[1]] : HOT[stage]);
 export const spriteSvg = stage => `<svg viewBox="0 0 80 100" class="sprite" data-stage="${STAGES[stage].name}" focusable="false">${SPRITES[stage]()}</svg>`;
-// A stage drawn with no crane (a survey, a crowned tower) gets a work crane while tokens pour into it (mock.css .rig): every
+// A stage drawn with no crane (a lot, a crowned tower) gets a work crane while tokens pour into it (mock.css .rig): every
 // site at work has its crane swinging
 const RIG = [() => crane(64, 54, 22, 14), null, null, null, () => crane(74, 24, 26, 26)];
 // a painted site's crane can't swing, so every stage of one gets the work crane, at its side
@@ -219,7 +223,7 @@ export function headingView(dx, dy) {
 // site is quiet (a scaffold, a low building and a tower are still being built); the others go in. Seen while tokens pour or
 // trickle into it (mock.css .crew)
 export const CREW = [
-  { weld: [34, 90, 1], carry: [[48, 93], [30, 92]], walk: [[22, 94], [50, 95]] }, // survey: round the staked plot
+  { weld: [34, 90, 1], carry: [[48, 93], [30, 92]], walk: [[22, 94], [50, 95]] }, // lot: round the staked plot
   { weld: [35, 67, 1], carry: [[66, 93], [50, 92.5]], walk: [[18, 94], [46, 95]] }, // scaffold: welding up on the scaffolding
   { weld: [57, 91, -1], carry: [[72, 94], [59, 96]], walk: [[18, 94.5], [48, 95.5]] }, // low: at the module's side wall
   { weld: [45, 93.5, -1], carry: [[72, 94], [58, 96]], walk: [[14, 94.5], [40, 95.5]] }, // tower: at the lower module
@@ -353,10 +357,10 @@ export function createColony({ set, art, total, source = () => null }) {
     for (const p of at ? colony.byProject ?? [] : []) if (Number.isInteger(p.plot) && p.plot < at.length && stageOf(p.tokens) >= 0) want.set(p.plot, p);
     for (const [i, d] of shown) if (!want.has(i)) { d.el.remove(); shown.delete(i); hide(); } // its tip goes with it (no pointerleave comes)
     for (const [i, p] of want) {
-      const d = shown.get(i) ?? make(i, p), stage = stageOf(p.tokens);
-      // new tokens landed on it (a turn's, once it ended and was counted; a worker's): it pulses, a ring runs out over its
-      // ground and the count it gained floats up from the work and fades ("+42k")
-      const landed = seen && d.tokens && p.tokens > d.tokens && moving();
+      const had = shown.get(i), d = had ?? make(i, p), stage = stageOf(p.tokens);
+      // new tokens landed on it (a turn's, once it ended and was counted; a worker's), an empty lot's first too: it pulses, a
+      // ring runs out over its ground and the count it gained floats up from the work and fades ("+42k")
+      const landed = seen && !!had && p.tokens > d.tokens && moving();
       if (landed) {
         // pinned to the work as drawn now, so a rise just after doesn't move the count or the flare mid-flight
         const [gx, gy] = hotOf(siteOf(i), d.drawn ?? stage);

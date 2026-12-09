@@ -4,7 +4,7 @@
 // protects: "It doesn't need to send a rocket for every message I send. It could be different animation. For example, if
 //   I send a message for project A, then A's site starts building with tokens 'pour' into it." (owner 12/7)
 // fails_when: a call that names a repo or project doesn't aim the pour at its district, a call that names none does, a
-//   project with no district gets one without tokens, the pour waits for the turn's end, a turn with no project pours
+//   project Star Quest knows has no district until it has tokens, the pour waits for the turn's end, a turn with no project pours
 //   anywhere but Vega's home, a worker at work trickles nowhere, or a turn's tokens stay at home after it worked on a
 //   project (or move when it didn't)
 import { test } from 'node:test';
@@ -55,7 +55,7 @@ test('other calls name no project', () => {
 });
 
 // A scratch config dir and Claude dir: Vega's transcript, and two quests' worktrees for two made-up repos
-const line = (id, n) => `${JSON.stringify({ type: 'assistant', message: { id, role: 'assistant', content: [], usage: { input_tokens: 0, output_tokens: n, cache_creation_input_tokens: 0, cache_read_input_tokens: 99 } } })}\n`;
+const line = (id, n) => `${JSON.stringify({ type: 'assistant', message: { id, role: 'assistant', content: [], usage: { input_tokens: 0, output_tokens: n, cache_creation_input_tokens: 0, cache_read_input_tokens: 99 } }, timestamp: new Date(Date.now() + 60_000).toISOString() })}\n`; // after the colony's start
 function world() {
   const root = mkdtempSync(join(tmpdir(), 'sq-pour-'));
   const configDir = join(root, 'config'), claudeDir = join(root, 'claude');
@@ -85,10 +85,10 @@ test('a user\'s turn pours into Vega\'s home until it touches a project, then in
     assert.equal(tokens.target([REPOS[0]]), true);
     assert.deepEqual(seen.at(-1).pour.plots, [plot('garden-planner')], 'the first call naming a project redirects it, before the turn ends');
     assert.equal(tokens.target([REPOS[0]]), false, 'the same project again changes nothing');
-    tokens.target([REPOS[2]]); // recipe-box-api: no tokens yet, so no district to pour into
-    assert.deepEqual(seen.at(-1).pour.plots, [plot('garden-planner')]);
+    tokens.target([REPOS[2]]); // recipe-box-api: no tokens yet, but a quest's repo, so an empty lot to pour into
+    assert.deepEqual(seen.at(-1).pour.plots, [plot('garden-planner'), plot('recipe-box-api')]);
     assert.deepEqual(seen.at(-1).pour.names, ['garden-planner', 'recipe-box-api']);
-    assert.equal(seen.at(-1).byProject.some(p => p.name === 'recipe-box-api'), false, 'no district without tokens');
+    assert.equal(seen.at(-1).byProject.find(p => p.name === 'recipe-box-api').tokens, 0, 'its district from the start, an empty lot');
     tokens.turn(1_000_000); // the same turn's next hook: nothing new
     assert.equal(seen.at(-1).pour.at, 1_000_000);
 
@@ -105,7 +105,7 @@ test('a user\'s turn pours into Vega\'s home until it touches a project, then in
     const tok = name => v1.byProject.find(p => p.name === name)?.tokens;
     assert.equal(tok('Vega'), 50_000, 'the turn\'s 60k never landed at Vega\'s home');
     assert.equal(tok('garden-planner'), 330_000, 'half to garden-planner');
-    assert.equal(tok('recipe-box-api'), 30_000, 'half to recipe-box-api, which now has a district');
+    assert.equal(tok('recipe-box-api'), 30_000, 'half to recipe-box-api, its empty lot built on');
     assert.ok(Number.isInteger(v1.byProject.find(p => p.name === 'recipe-box-api').plot));
     assert.equal(v1.total, 50_000 + 330_000 + 2_000 + 30_000, 'nothing counted twice or lost');
   } finally {
