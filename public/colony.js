@@ -259,6 +259,7 @@ export function createColony({ set, art, total, source = () => null }) {
   pourEl.setAttribute('aria-hidden', 'true');
   layer.innerHTML = `${DEFS}<i class="haze far"></i><i class="haze near"></i><i class="pad-glow"></i>`;
   const [hazeFar, hazeNear] = layer.querySelectorAll('.haze'), padGlow = layer.querySelector('.pad-glow');
+  let padAnim = null; // the pad's pulse under a send's splash (padPulse)
   set.append(layer);
   set.after(tip);
   set.after(pourEl);
@@ -420,6 +421,7 @@ export function createColony({ set, art, total, source = () => null }) {
       d.el.classList.toggle('busy', busy); // steam over the site, its crew at work
     }
     padGlow.classList.toggle('lit', aims.includes(PAD) && !moving()); // under reduced motion the pad's glow alone, still, says it went
+    if (!moving()) padPulseOff(); // and no pulse plays on it
     const flowing = moving() ? new Set([...target, ...aims.filter(p => p === PAD)]) : new Set(); // nothing flows under reduced motion: the halo alone says where
     if (!moving() && streams.size) { streams.clear(); cancelAnimationFrame(frame); frame = 0; ctx.clearRect(0, 0, box.width, box.height); } // gone at once, not faded
     for (const [plot, st] of streams) if (!flowing.has(plot) && st.ending == null) st.ending = clock; // it dries up, the tokens in flight land
@@ -598,8 +600,10 @@ export function createColony({ set, art, total, source = () => null }) {
   function padPulse() {
     if (!padAt() || !moving()) return;
     // it swells out a little as it lights, a ripple over the pad's ring, then settles and fades (opacity and transform only)
-    padGlow.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.15)', offset: .2 }, { opacity: .7, transform: 'scale(1)', offset: .55 }, { opacity: 0, transform: 'scale(1)' }], { duration: (POUR_S + FADE_OUT + .6) * 1000, easing: 'ease-out' });
+    padPulseOff();
+    padAnim = padGlow.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.15)', offset: .2 }, { opacity: .7, transform: 'scale(1)', offset: .55 }, { opacity: 0, transform: 'scale(1)' }], { duration: (POUR_S + FADE_OUT + .6) * 1000, easing: 'ease-out' });
   }
+  function padPulseOff() { padAnim?.cancel(); padAnim = null; }
   // A send (the form, or a tapped choice): a burst now, into the site a running turn works on, else onto the landing pad,
   // and one more at each site the turn's work takes it to
   function pourSoon() {
@@ -613,6 +617,7 @@ export function createColony({ set, art, total, source = () => null }) {
   function pourOff() {
     soon = null;
     for (const st of streams.values()) st.until = clock;
+    padPulseOff(); // the pad doesn't glow for a send that never went
     syncPour();
   }
 

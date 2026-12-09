@@ -136,6 +136,7 @@ test('desktop Home: a send that names no project pours a short burst onto the pa
     // refused after all: its burst stops
     await page.evaluate('document.querySelector(".set").colony.pourOff(), 1');
     await page.until('!document.querySelector(".set").colony.streams().length', 500);
+    assert.equal(await page.evaluate(padGlowing), false, "the pad stops glowing for a send that didn't go");
     assert.equal(await page.evaluate(pouring), '');
     await page.until('!document.querySelector(".set").colony.pour().length', 6000);
     // a turn naming a project whose district isn't drawn (a plot this theme lacks): the send's burst stays on the pad
