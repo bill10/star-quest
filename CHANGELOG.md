@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.11.1] - 2026-12-09
+
+### Changed
+
+- **Colony: a turn's tokens float up over a site as a cost.** The count now reads "−15k" in amber, since the tokens are spent, not gained.
+
 ## [0.11.0] - 2026-12-09
 
 ### Changed
