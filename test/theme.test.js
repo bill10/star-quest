@@ -54,17 +54,42 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   assert.match(space.scene.src, /^\/themes\/space\/planet\.webp\?v=\d+$/);
   assert.deepEqual(space.scene.pad, [50.1, 48.4]);
   // and the plots its districts are built on (public/colony.js), on the art's open ground
-  assert.equal(space.scene.plots.length, 8);
-  assert.ok(space.scene.plots.every(([x, y]) => x > 5 && x < 95 && y > 25 && y < 65));
+  assert.ok(space.scene.plots.length >= 6, 'room for six projects at least');
+  assert.ok(space.scene.plots.every(([x, y]) => x > 5 && x < 95 && y > 25 && y < 70));
   // each plot is a building painted in the art (owner 12/8: "why not just use the site already there?"): a sheet of its five
   // stages beside the planet, its frame's width, and per stage where its work and its top are
-  assert.equal(space.scene.sites.length, 8);
+  assert.equal(space.scene.sites.length, space.scene.plots.length);
   for (const site of space.scene.sites) {
     assert.match(site.sheet, /^\/themes\/space\/sites\/[a-z]+\.webp\?v=\d+$/);
-    assert.ok(site.w > 3 && site.w < 15, `a building's size in the art (${site.w}%)`);
+    assert.ok(site.w > 3 && site.w <= 40, `a site's size in the art (${site.w}%)`);
     assert.equal(site.stages.length, 5);
     assert.ok(site.stages.every(st => st.hot.length === 2 && st.top >= 0 && st.top < 90 && Array.isArray(st.lights)));
   }
+  // owner 12/8: "3 projects are squeezed into one site... There is already three sites on the ground - they are not used": the
+  // first three plots are the art's three painted sites, one project each, the busiest on the city, then the central base round
+  // the landing pad, then the construction yard, each sheet the whole site, hovered anywhere on it
+  assert.deepEqual(space.scene.sites.slice(0, 3).map(s => s.sheet.match(/sites\/([a-z]+)\.webp/)[1]), ['city', 'base', 'yard']);
+  const [cityX, baseX, yardX] = space.scene.plots.slice(0, 3).map(([x]) => x);
+  assert.ok(cityX < 30 && baseX > 40 && baseX < 55 && yardX > 62 && yardX < 80, 'left to right as painted');
+  assert.ok(space.scene.sites.slice(0, 3).every(s => s.w > 15 && s.span && s.span[1] - s.span[0] > 70), 'each a whole complex, hovered anywhere on it');
+  // the landing pad is the base's: inside its frame
+  const [bx, by] = space.scene.plots[1], bw = space.scene.sites[1].w, frameH = bw * 1.25 * 1672 / 941;
+  assert.ok(Math.abs(space.scene.pad[0] - bx) < bw / 2 && space.scene.pad[1] < by && space.scene.pad[1] > by - frameH * .9, 'the pad within the base');
+  // every plot on its own ground: well apart from each other (a tenth of the art's width at least), none inside another's site
+  const ASPECT = 941 / 1672; // planet.webp's height over its width
+  const frame = (i, [x, y] = space.scene.plots[i], s = space.scene.sites[i]) => {
+    const w = s.w, h = w * 1.25 / ASPECT, [l, r] = s.span ?? [18, 82];
+    return { left: x - w / 2 + w * l / 100, right: x - w / 2 + w * r / 100, top: y - h * .9 + h * Math.min(...s.stages.map(st => st.top)) / 100, bottom: y + h * .1 };
+  };
+  space.scene.plots.forEach(([x, y], i) => space.scene.plots.forEach(([x2, y2], j) => {
+    if (j <= i) return;
+    const d = Math.hypot((x2 - x) / 100, (y2 - y) / 100 * ASPECT);
+    assert.ok(d >= .1, `plots ${i} and ${j} ${d.toFixed(3)} of the art's width apart`);
+    for (const [a, b, [px, py]] of [[i, j, [x2, y2]], [j, i, [x, y]]]) {
+      const f = frame(a);
+      assert.ok(!(px > f.left && px < f.right && py > f.top && py < f.bottom - (f.bottom - f.top) * .04), `plot ${b} stands outside plot ${a}'s site`);
+    }
+  }));
   // its roads, where the rovers drive: the lit road along the colony, and a loop out over the near field
   assert.equal(space.scene.paths.length, 2);
   assert.deepEqual(space.scene.paths[1][0], space.scene.paths[1].at(-1), 'the second is a loop');

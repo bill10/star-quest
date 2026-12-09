@@ -156,19 +156,25 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     const plate = await page.evaluate('document.querySelector(".plate").getBoundingClientRect().top');
     const ds = await page.evaluate(DISTRICTS);
     // most tokens first: Vega's home crowned, finnamon a tower, agent-007 low, life-admin a scaffold, star-quest an empty lot (no tokens since the colony began), on the
-    // plots in that order; drawn back to front, so a nearer building overlaps (and takes the hover from) one further off
+    // plots in that order: Vega's on the city, finnamon on the central base, agent-007 on the construction yard (owner 12/8: one
+    // project per painted site), the others on open ground in front; drawn back to front, so a nearer building overlaps (and
+    // takes the hover from) one further off
     const plotOrder = await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.stage)');
     assert.deepEqual(plotOrder, ['crowned', 'tower', 'low', 'scaffold', 'lot']);
-    assert.deepEqual(ds.map(d => d.stage), ['tower', 'scaffold', 'crowned', 'low', 'lot'], 'in the page back to front');
+    assert.deepEqual(ds.map(d => d.stage), ['tower', 'low', 'crowned', 'scaffold', 'lot'], 'in the page back to front');
     assert.ok(ds.every((d, k) => !k || d.y >= ds[k - 1].y - 1), 'each further down the art than the one before');
     // each one a building painted in the art, at its stage: its frame of the building's sheet (owner 12/8)
     assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".colony .district")].map(d => [d.classList.contains("painted"), (s => s && s.dataset.stage + " " + /sites\\/[a-z]+\\.webp/.test(s.style.backgroundImage))(d.querySelector(".sprite.raster"))])'),
-      [[true, 'tower true'], [true, 'scaffold true'], [true, 'crowned true'], [true, 'low true'], [true, 'lot true']]);
+      [[true, 'tower true'], [true, 'low true'], [true, 'crowned true'], [true, 'scaffold true'], [true, 'lot true']]);
     assert.equal(await page.evaluate('document.querySelectorAll(".colony svg.sprite").length'), 0, 'no drawn sprite left');
+    // a whole painted site, the city, is one project's: hovered anywhere across it, its crew the art's size, not its box's
+    const city = await page.evaluate(`(d => { const r = d.getBoundingClientRect(), h = d.querySelector('.hit').getBoundingClientRect();
+      return { sheet: /sites\\/city\\.webp/.test(d.querySelector('.sprite.raster').style.backgroundImage), hit: h.width / r.width, u: +getComputedStyle(d).getPropertyValue('--u') }; })(document.querySelector('.colony .district[data-stage=crowned]'))`);
+    assert.ok(city.sheet && city.hit > .8 && city.u < .4, `the city: hovered across ${city.hit.toFixed(2)} of it, its work drawn at ${city.u} of its width`);
     for (const d of ds) {
       assert.ok(d.shown && d.hidden, 'shown, decoration only');
       assert.ok(d.y > 200 && d.y < plate && d.x > 0 && d.x < 1440, `on the art above the box (${d.x}, ${d.y})`);
-      assert.ok(d.w > 40 && d.w < 200, `small at this scale (${d.w}px)`);
+      assert.ok(d.w > 40 && d.w < 620, `at the art's scale (${d.w}px)`);
     }
     // quiet: no names until a hover; the total small in the corner, its exact count on hover
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony-tip")).display'), 'none');

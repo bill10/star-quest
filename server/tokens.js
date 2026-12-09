@@ -27,7 +27,7 @@
 //   message's usage as it stood then, so a repeated id adds only what grew since its last line.
 // - Each file is read once: colony.json in the config dir keeps how far each file has been read (a byte offset, always at
 //   the end of a whole line), the totals per project, and each project's plot on the planet (assignPlots), so a
-//   district never moves. A file that shrank was rewritten: it is not counted again.
+//   district never moves, unless the theme's plots change meaning (PLOTS_LAYOUT). A file that shrank was rewritten: it is not counted again.
 // - refresh() runs at most every intervalMs (30 s) on a timer, plus soon after a turn ends (nudge(), at most every
 //   NUDGE_GAP_MS), so a turn's tokens show while its feedback still means something.
 // - The pour (owner 12/7: "if I send a message for project A, then A's site starts building with tokens 'pour' into
@@ -49,6 +49,10 @@ import { basename, dirname, join, relative, resolve } from 'path';
 
 export const VEGA = '@vega'; // the key of Vega's own district; a repo's key is its path
 export const MAX_PLOTS = 8; // plots a theme can name; a project past the eighth waits for a free one
+// The plots' layout colony.json's plots were given on. A theme whose plots changed meaning (Space, 12/8: its three painted
+// sites, city, base and yard, became plots 1 to 3 in place of three domes on the base) bumps it, and the next start gives
+// every project its plot afresh, most tokens first, so the busiest gets the first plot again; it is then kept as before
+export const PLOTS_LAYOUT = 2;
 export const INTERVAL_MS = 30_000;
 export const NUDGE_GAP_MS = 5_000;
 export const ACTIVE_MS = 10 * 60_000; // a worker's transcript that grew this recently: the district being worked on
@@ -164,7 +168,8 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
   // quests: each quest id's repo, remembered while its card is there, so a quest pruned from quests.json still counts
   // hold: a user's turn's tokens not landed yet ({ n, keys: the projects it worked on, ended: when, null while it runs })
   // since: the colony's start (ms), set once; allTime: every token read, whenever written (the corner readout)
-  let data = { files: {}, totals: {}, plots: {}, grew: {}, quests: {}, hold: null, since: null, allTime: 0 };
+  // layout: the plots' layout its plots were given on (PLOTS_LAYOUT)
+  let data = { files: {}, totals: {}, plots: {}, grew: {}, quests: {}, hold: null, since: null, allTime: 0, layout: PLOTS_LAYOUT };
   let saved = null;
   try { saved = JSON.parse(readFileSync(file, 'utf8')); } catch {}
   if (saved && typeof saved === 'object') for (const k of Object.keys(data)) if (saved[k] && typeof saved[k] === 'object') data[k] = saved[k];
@@ -177,6 +182,9 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     data.totals = {}; data.plots = {}; data.hold = null;
     save();
   }
+  // saved on another layout (or none): every project is given its plot again at the first count, most tokens first
+  const relaid = saved?.layout !== PLOTS_LAYOUT;
+  if (relaid) data.plots = {};
   function save() { try { writeFileSync(`${file}.tmp`, JSON.stringify(data)); renameSync(`${file}.tmp`, file); } catch (err) { console.warn(`colony.json not saved: ${err.message}`); } }
   const projects = join(claudeDir, 'projects');
   const vegaDir = join(configDir, 'billion');
@@ -206,7 +214,7 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
   }
   let turn = null; // the user's turn of Vega's now: { at, cap: the timer that ends its pour at POUR_MAX_MS }; its projects are data.hold.keys
   if (data.hold && data.hold.ended == null) data.hold.ended = 0; // open when the server stopped: it lands at the first count
-  let dirty = false; // the hold landed outside a count: colony.json is written at the next
+  let dirty = relaid; // the hold landed outside a count, or the plots are new: colony.json is written at the next
 
   let last = '';
   function view() {
