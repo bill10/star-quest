@@ -270,6 +270,9 @@ export function createColony({ set, art, total, source = () => null }) {
   const scene = () => window.starQuestTheme?.theme?.scene ?? null;
   const plots = () => scene()?.plots ?? null;
   const siteOf = i => scene()?.sites?.[i] ?? null; // the painted building on plot i, if the theme has one
+  // Where a send with no project pours: the theme's landing pad, or, for a theme with plots but no pad, the middle of its
+  // plots (on the ground among the districts), so every send still shows. None without plots: no colony
+  const padAt = () => { const sc = scene(), at = sc?.plots; if (!at?.length) return null; if (sc.pad) return sc.pad; return [0, 1].map(k => at.reduce((s, p) => s + p[k], 0) / at.length); };
   const show = (el, text) => {
     tip.textContent = text;
     tip.hidden = false;
@@ -397,10 +400,11 @@ export function createColony({ set, art, total, source = () => null }) {
   // Where tokens pour now: the districts of the projects the turn names (colony-state's pour), else a send's, onto the pad,
   // until its turn names a project or ends, or 8 s pass (the message may wait in the queue a moment)
   function pourPlots() {
-    if (serverPour?.length) { soon = null; return serverPour; }
+    const live = (serverPour ?? []).filter(p => shown.has(p)); // a project's district not drawn (a plot this theme lacks) keeps the pad's
+    if (live.length) { soon = null; return live; }
     if (serverPour && soon) soon.saw = true;
     if (soon && ((soon.saw && !serverPour) || Date.now() > soon.until)) soon = null;
-    return soon && scene()?.pad ? [PAD] : [];
+    return soon && padAt() ? [PAD] : [];
   }
   function syncPour() {
     const aims = pourPlots(), target = new Set(aims.filter(p => shown.has(p)));
@@ -470,7 +474,7 @@ export function createColony({ set, art, total, source = () => null }) {
     const img = art(), p = img && artPoint(img, set, [50, 50]);
     if (p) unit = p.nw * p.k * .0056; // a token about 8px across on a 1440 wide window, scaled with the art
     const from = source();
-    const s = set.getBoundingClientRect(), pad = img && scene()?.pad && artPoint(img, set, scene().pad);
+    const s = set.getBoundingClientRect(), padXY = padAt(), pad = img && padXY && artPoint(img, set, padXY);
     for (const st of streams.values()) {
       const d = shown.get(st.plot);
       if ((!d && !(st.plot === PAD && pad)) || !from) { st.geo = null; continue; } // no chat to leave from (yet): none shows, rather than from a corner
@@ -585,12 +589,12 @@ export function createColony({ set, art, total, source = () => null }) {
   // The pad's glow over the art's landing pad, lit only by a send poured onto it. Placed under reduced
   // motion too: a send's pour onto the pad shows there as the glow alone, still (mock.css .pad-glow.lit)
   function placePad() {
-    const img = art(), pad = scene()?.plots && scene().pad, p = img && pad && artPoint(img, set, pad);
+    const img = art(), pad = padAt(), p = img && pad && artPoint(img, set, pad);
     if (p) padGlow.style.cssText = `left:${p.x}px;top:${p.y}px;width:${(p.nw * p.k * .1).toFixed(0)}px`;
   }
   // The pad's glow, a short pulse while a send's burst splashes onto it
   function padPulse() {
-    if (!scene()?.pad || !moving()) return;
+    if (!padAt() || !moving()) return;
     // it swells out a little as it lights, a ripple over the pad's ring, then settles and fades (opacity and transform only)
     padGlow.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.15)', offset: .2 }, { opacity: .7, transform: 'scale(1)', offset: .55 }, { opacity: 0, transform: 'scale(1)' }], { duration: (POUR_S + FADE_OUT + .6) * 1000, easing: 'ease-out' });
   }

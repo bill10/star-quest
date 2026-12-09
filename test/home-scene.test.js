@@ -139,6 +139,17 @@ test('desktop Home: a send that names no project pours a short burst onto the pa
     await page.until('!document.querySelector(".set").colony.streams().length', 500);
     assert.equal(await page.evaluate(pouring), '');
     await page.until('!document.querySelector(".set").colony.pour().length', 6000);
+    // a turn naming a project whose district isn't drawn (a plot this theme lacks): the send's burst stays on the pad
+    await page.evaluate('(c => { c.colony.pourSoon(); const s = c.colony; s.update({ type: "colony-state", total: 1, byProject: s.districts().map(x => ({ name: x.name, plot: x.plot, tokens: 3e7 })), trickle: [], pour: { plots: [99], at: 5 } }); })(document.querySelector(".set")), 1');
+    assert.equal(await page.evaluate('document.querySelector(".set").colony.streams().join()'), 'pad', 'still on the pad');
+    await page.evaluate('document.querySelector(".set").colony.pourOff(), 1');
+    await page.until('!document.querySelector(".set").colony.pour().length', 6000);
+    // a theme with plots but no pad: a send still shows, poured onto the ground among its districts (the plots' middle)
+    const mid = await page.evaluate(`(() => { const sc = starQuestTheme.theme.scene, was = sc.pad; delete sc.pad; const c = document.querySelector(".set").colony; c.pourSoon(); const [st] = c.pour(); sc.pad = was;
+      const at = sc.plots, m = [0, 1].map(k => at.reduce((s, p) => s + p[k], 0) / at.length); return { st: c.streams().join(), to: st && st.to, m }; })()`);
+    assert.equal(mid.st, 'pad', `a send with no pad still pours (${JSON.stringify(mid)})`);
+    await page.evaluate('document.querySelector(".set").colony.pourOff(), 1');
+    await page.until('!document.querySelector(".set").colony.pour().length', 6000);
     // another turn takes the open one's place (an interrupt, then a message from another window), on a project: it bursts too
     // (read in the same tick: the scripted turn's own end may reach the page any moment)
     assert.equal(await page.evaluate('(c => { const s = c.colony, d = s.districts()[0]; const st = at => ({ type: "colony-state", total: 1, byProject: s.districts().map(x => ({ name: x.name, plot: x.plot, tokens: 3e7 })), trickle: [], pour: { plots: [d.plot], at } }); s.update(st(1)); s.update(st(2)); return s.streams().length; })(document.querySelector(".set"))'), 1, 'a new turn bursts');
