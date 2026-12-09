@@ -150,10 +150,12 @@ function transcripts(dir, depth = 0) {
 // Each project keeps the plot it was given; a new one (a known project, at zero tokens too) takes the first free plot, most
 // tokens first, then by key. With every plot taken, a project with tokens takes the plot of an empty lot (zero tokens: nothing
 // built there yet), so lots of idle repos never shut out one being worked on; a project that has built keeps its plot.
-// totals: { key: tokens }, plots: { key: index } (changed in place). Returns plots
+// max: the plots the theme in use has; a plot past them (given on a theme with more) is free again, so its project takes a
+// plot that is drawn. totals: { key: tokens }, plots: { key: index } (changed in place). Returns plots
 // VEGA never takes one, and a plot it held is let go (no other project's plot moves).
 export function assignPlots(totals, plots, max = MAX_PLOTS) {
   delete plots[VEGA];
+  for (const k of Object.keys(plots)) if (!(plots[k] < max)) delete plots[k];
   const taken = new Set(Object.values(plots));
   const waiting = Object.keys(totals).filter(k => k !== VEGA && Number.isFinite(totals[k]) && totals[k] >= 0 && plots[k] == null).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));
   for (const k of waiting) {
@@ -169,8 +171,9 @@ export function assignPlots(totals, plots, max = MAX_PLOTS) {
   return plots;
 }
 
-// cards(): every quest card ({ id, repo }). repos(): the repos added (quests.js). onChange(view): the colony changed (a broadcast)
-export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_DIR ? resolve(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), '.claude'), cards = () => [], repos = () => [], now = Date.now, intervalMs = INTERVAL_MS, onChange = () => {} }) {
+// cards(): every quest card ({ id, repo }). repos(): the repos added (quests.js). plotCount(): how many plots the theme in use
+// has (Space's six), MAX_PLOTS for one with none. onChange(view): the colony changed (a broadcast)
+export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_DIR ? resolve(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), '.claude'), cards = () => [], repos = () => [], plotCount = () => MAX_PLOTS, now = Date.now, intervalMs = INTERVAL_MS, onChange = () => {} }) {
   const file = join(configDir, 'colony.json');
   // quests: each quest id's repo, remembered while its card is there, so a quest pruned from quests.json still counts
   // hold: a user's turn's tokens not landed yet ({ n, keys: the projects it worked on, ended: when, null while it runs })
@@ -292,7 +295,9 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     if (settle() || dirty) changed = true;
     dirty = false;
     const plots = JSON.stringify(data.plots);
-    assignPlots(data.totals, data.plots);
+    let max = MAX_PLOTS;
+    try { const n = plotCount(); if (Number.isInteger(n) && n > 0) max = Math.min(n, MAX_PLOTS); } catch {}
+    assignPlots(data.totals, data.plots, max);
     if (JSON.stringify(data.plots) !== plots) changed = true;
     if (changed && !closed) save();
     return changed;

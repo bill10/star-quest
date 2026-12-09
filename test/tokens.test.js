@@ -154,6 +154,24 @@ test('per project: each worker\'s toward its quest\'s repo (gone worktrees too),
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
 
+test('only the theme\'s plots are given: one past them (given on a theme with more) is freed, and its project waits or takes an empty lot', () => {
+  // Space has six plots: plots 6 and 7 from an eight-plot layout are never drawn, so they are taken back
+  const plots = assignPlots({ a: 9, b: 8, c: 7, d: 0 }, { a: 0, b: 6, c: 7, d: 1 }, 2);
+  assert.deepEqual(plots, { a: 0, b: 1 }, 'b, the busier, takes empty lot d\'s plot; c waits');
+});
+
+test('the counter gives only as many plots as the theme in use has', async () => {
+  const w = world();
+  try {
+    writeFileSync(join(w.folder(w.tree('qaaaa0001')), 'a.jsonl'), line('msg_g1', U(0, 900)));
+    writeFileSync(join(w.folder(w.tree('qaaaa0003')), 'c.jsonl'), line('msg_r1', U(0, 500)));
+    const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, plotCount: () => 2, intervalMs: 0 });
+    const v = await t.refresh();
+    assert.deepEqual(v.byProject.map(p => [p.name, p.plot]), [['garden-planner', 0], ['recipe-box', 1], ['Vega', null]]);
+    await t.close();
+  } finally { rmSync(w.root, { recursive: true, force: true }); }
+});
+
 test('plots saved on an older layout move to the new plots in token order, once, and stay there after a restart', async () => {
   const w = world();
   try {
