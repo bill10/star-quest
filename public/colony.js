@@ -25,10 +25,11 @@
 //   facing the way it drives), a painted crew at each site at work (owner 12/8: "The people on the construction sites don't move"), beacons and windows blinking on their own
 //   clocks, steam over the sites at work, haze drifting. No craft flies in: no rocket per send (owner 12/7), none on its own (12/8).
 // - Raster or nothing (owner 12/8 on the drawn work crane: "your hand drawn crane looks bad compared to the crane in the image.
-//   Please don't draw your toy stuff"): nothing drawn in flat SVG or CSS shapes sits over a painted planet. What shows on it is
-//   the painted art, a raster sprite painted to match it (a site's sheet, the rovers, the crew), or light (halo, glow, welding
-//   flashes and sparks, steam, the pour and the trickle, lit windows and beacons). The SVG sprites and rover below are only for a
-//   theme with plots but no painted sites or sprites. A working site has no crane of its own: the cranes are the art's.
+//   Please don't draw your toy stuff"): nothing drawn in flat SVG or CSS shapes sits over a painted site. What shows on Space's
+//   planet is the painted art, a raster sprite painted to match it (a site's sheet, the rovers, the crew), or light (halo, glow,
+//   welding flashes and sparks, steam, the pour and the trickle, lit windows and beacons). The SVG sprites and rover below are
+//   kept only as the fallback for a plot with no painted site, or a theme with no rover sheet (never the case on Space, whose
+//   every plot has a site and which has its rover and worker sheets). A working site has no crane of its own: the cranes are the art's.
 // - Quiet: no labels, a district's name shows on hover; one small readout of the total in the room's corner, the exact
 //   number on hover. Decoration only (aria-hidden), never on a phone, nothing moves under prefers-reduced-motion (the
 //   districts still show at their stage). mock.css "the colony" draws it.
