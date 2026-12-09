@@ -18,12 +18,18 @@
 //   the turn works on (colony-state's pour: the projects its Star Quest calls name, server/pour.js; Vega's home until one
 //   does), splashing where it lands. A short burst (POUR_S; owner: the stream "doesn't need to be there for a super long
 //   time"), then it dries up; a fresh one goes to each further district the turn moves to. That district plainly works for
-//   the whole turn: a work-light halo, its crane swinging round with its load, welding sparks. When the turn's tokens land
+//   the whole turn: a work-light halo, welding sparks, steam and its painted crew at it. When the turn's tokens land
 //   (the next count after its Stop) the district pulses, the count it gained floats up ("+42k"), and if it crossed a
 //   threshold it then rises to its new stage from the ground; a new one rises from its plot. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
 // - Ambient life, so it is never a still picture: rovers on the art's roads (painted with the art, theme.json scene.sprites, each
 //   facing the way it drives), a painted crew at each site at work (owner 12/8: "The people on the construction sites don't move"), beacons and windows blinking on their own
 //   clocks, steam over the sites at work, haze drifting. No craft flies in: no rocket per send (owner 12/7), none on its own (12/8).
+// - Raster or nothing (owner 12/8 on the drawn work crane: "your hand drawn crane looks bad compared to the crane in the image.
+//   Please don't draw your toy stuff"): nothing drawn in flat SVG or CSS shapes sits over a painted site. What shows on Space's
+//   planet is the painted art, a raster sprite painted to match it (a site's sheet, the rovers, the crew), or light (halo, glow,
+//   welding flashes and sparks, steam, the pour and the trickle, lit windows and beacons). The SVG sprites and rover below are
+//   kept only as the fallback for a plot with no painted site, or a theme with no rover sheet (never the case on Space, whose
+//   every plot has a site and which has its rover and worker sheets). A working site has no crane of its own: the cranes are the art's.
 // - Quiet: no labels, a district's name shows on hover; one small readout of the total in the room's corner, the exact
 //   number on hover. Decoration only (aria-hidden), never on a phone, nothing moves under prefers-reduced-motion (the
 //   districts still show at their stage). mock.css "the colony" draws it.
@@ -59,7 +65,6 @@ export const DEFS = `<svg class="colony-defs" width="0" height="0" aria-hidden="
 <linearGradient id="cq-dome" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#e6e5f0"/><stop offset=".6" stop-color="#b6b6cd"/><stop offset="1" stop-color="#7c7c9c"/></linearGradient>
 <linearGradient id="cq-glass" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#dff8ff"/><stop offset=".55" stop-color="#85c6dc"/><stop offset="1" stop-color="#46668a"/></linearGradient>
 <radialGradient id="cq-ground"><stop offset="0" stop-color="#b8a07a" stop-opacity=".85"/><stop offset=".6" stop-color="#9c8664" stop-opacity=".6"/><stop offset="1" stop-color="#8a7759" stop-opacity="0"/></radialGradient>
-<linearGradient id="cq-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1cc" stop-opacity=".75"/><stop offset=".7" stop-color="#ffd58a" stop-opacity=".2"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></linearGradient>
 <radialGradient id="cq-glow"><stop offset="0" stop-color="#ffbb5e" stop-opacity=".55"/><stop offset="1" stop-color="#ffbb5e" stop-opacity="0"/></radialGradient>
 <filter id="cq-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".9"/></filter>
 <filter id="cq-bloom" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.8"/></filter>
@@ -110,18 +115,16 @@ function tower(cx, w, top, base, lit) {
 const dome = (cx, base, rx, ry, glass = false) => `<path d="M${cx - rx} ${base}a${rx} ${ry} 0 0 1 ${rx * 2} 0a${rx} ${rx * .3} 0 0 1 ${-rx * 2} 0z" fill="url(#cq-${glass ? 'glass' : 'dome'})" ${ln()}/>`
   + `<path d="M${cx - rx * .6} ${base - ry * .78}Q${cx} ${base - ry * .35} ${cx + rx * .6} ${base - ry * .78}M${cx - rx * .92} ${base - ry * .38}Q${cx} ${base + ry * .1} ${cx + rx * .92} ${base - ry * .38}M${cx - rx * .3} ${base - ry * .96}L${cx - rx * .4} ${base + rx * .28}M${cx + rx * .3} ${base - ry * .96}L${cx + rx * .4} ${base + rx * .28}" fill="none" stroke="${OUT}" stroke-opacity=".3" stroke-width=".35"/>`
   + `<path d="M${cx - rx} ${base}a${rx} ${rx * .3} 0 0 0 ${rx * 2} 0" fill="none" stroke="${WIN}" stroke-width="1.3" opacity=".85"/>`;
-// a crane: its lattice mast at x up to top, the jib (class jib: it swings while tokens pour in) out over the work, its load
-// hanging from a trolley that runs along the jib (class load), the cable hoisting (cable, box: --L its length), and a work light
-// shining down from the trolley (beam: lit only while it works)
+// a crane, part of a drawn sprite (themes with plots but no painted sites): its lattice mast at x up to top, the jib out over
+// the work, its load hanging from a trolley on a cable, the cab and a beacon. Still, as a painted crane is
 function crane(x, top, reach = 26, load = 18) {
   const lattice = [], tx = x - reach + 5;
   for (let y = 89; y > top + 3; y -= 3.4) lattice.push(`M${x - 1.1} ${y}L${x + 1.1} ${y - 3.4}`);
   return `<g class="crane"><path d="M${x - 1.1} 90V${top}M${x + 1.1} 90V${top}${lattice.join('')}" stroke="${CRANE}" stroke-width=".7" fill="none"/>`
-    + `<g class="jib" style="transform-origin:${x}px ${top}px"><path d="M${x - reach} ${top}H${x + 9}M${x - reach} ${top + 1.5}H${x + 9}M${x - reach} ${top + 1.5}L${x} ${top - 5}L${x + 9} ${top}" stroke="${CRANE}" stroke-width=".8" fill="none"/>`
+    + `<path d="M${x - reach} ${top}H${x + 9}M${x - reach} ${top + 1.5}H${x + 9}M${x - reach} ${top + 1.5}L${x} ${top - 5}L${x + 9} ${top}" stroke="${CRANE}" stroke-width=".8" fill="none"/>`
     + `<rect x="${x + 5.5}" y="${top - .6}" width="4.5" height="3.4" fill="#4b4f6b" ${ln(.35)}/>`
-    + `<g class="load" style="--L:${load}"><path class="beam" d="M${tx - .8} ${top + 2}L${tx + .8} ${top + 2}L${tx + 7} 90L${tx - 7} 90Z" fill="url(#cq-beam)"/>`
-    + `<rect x="${tx - 1.6}" y="${top + .6}" width="3.2" height="1.6" fill="#4b4f6b"/><circle cx="${tx}" cy="${top + 2.2}" r=".55" fill="${WIN_HOT}" class="spot"/>`
-    + `<line class="cable" x1="${tx}" y1="${top + 1.5}" x2="${tx}" y2="${top + load}" stroke="#20243a" stroke-width=".4"/><rect class="box" x="${tx - 2.3}" y="${top + load}" width="4.6" height="3.2" fill="#9297b3" ${ln(.35)}/></g></g>`
+    + `<rect x="${tx - 1.6}" y="${top + .6}" width="3.2" height="1.6" fill="#4b4f6b"/>`
+    + `<line x1="${tx}" y1="${top + 1.5}" x2="${tx}" y2="${top + load}" stroke="#20243a" stroke-width=".4"/><rect x="${tx - 2.3}" y="${top + load}" width="4.6" height="3.2" fill="#9297b3" ${ln(.35)}/>`
     + `<rect x="${x - 2.1}" y="${top + 1.2}" width="4.2" height="3.4" rx=".5" fill="${CRANE_D}"/><rect x="${x - 1.3}" y="${top + 1.9}" width="2.6" height="1.3" fill="${WIN}"/>`
     + `<circle cx="${x}" cy="${top - 5.6}" r=".7" fill="#ff7a5c" class="beacon"/></g>`;
 }
@@ -169,15 +172,6 @@ export function rasterSprite(site, stage, old = false) {
 // Where a stage's work is, and its top, in percent of its box: a painted site's own, else the SVG sprite's
 const hotOf = (site, stage) => (site ? [site.stages[stage].hot[0] * .8, site.stages[stage].hot[1]] : HOT[stage]);
 export const spriteSvg = stage => `<svg viewBox="0 0 80 100" class="sprite" data-stage="${STAGES[stage].name}" focusable="false">${SPRITES[stage]()}</svg>`;
-// A stage drawn with no crane (a lot, a crowned tower) gets a work crane while tokens pour into it (mock.css .rig): every
-// site at work has its crane swinging
-const RIG = [() => crane(64, 54, 22, 14), null, null, null, () => crane(74, 24, 26, 26)];
-// a painted site's crane can't swing, so every stage of one gets the work crane, at its side
-const RIG_SITE = () => crane(76, 34, 26, 20);
-export const rigSvg = (stage, painted = false) => {
-  const rig = painted ? RIG_SITE : RIG[stage];
-  return rig ? `<svg viewBox="0 0 80 100" class="rig" focusable="false">${rig()}</svg>` : '';
-};
 
 // --- Where a point of the art is on the room: the scene covers the set, at its background-position (mock.css). img: the
 // scene, loaded for its size. { x, y, k } in px, k the art's scale; null before it has loaded
@@ -219,7 +213,7 @@ export function headingView(dx, dy) {
   return ROVER_VIEWS.findIndex(([c, f]) => c === cell && f === (cell !== 0 && cell !== 4 && dx < 0));
 }
 // A site's crew, in its sprite's 80×100 box, by stage: the welder crouched at the work (facing: -1 to the left), the carrier
-// fetching crates from the crane's drop to the building, the walker pacing the ground in front, who stays out standing when the
+// fetching crates from the drop to the building, the walker pacing the ground in front, who stays out standing when the
 // site is quiet (a scaffold, a low building and a tower are still being built); the others go in. Seen while tokens pour or
 // trickle into it (mock.css .crew)
 export const CREW = [
@@ -227,7 +221,7 @@ export const CREW = [
   { weld: [35, 67, 1], carry: [[66, 93], [50, 92.5]], walk: [[18, 94], [46, 95]] }, // scaffold: welding up on the scaffolding
   { weld: [57, 91, -1], carry: [[72, 94], [59, 96]], walk: [[18, 94.5], [48, 95.5]] }, // low: at the module's side wall
   { weld: [45, 93.5, -1], carry: [[72, 94], [58, 96]], walk: [[14, 94.5], [40, 95.5]] }, // tower: at the lower module
-  { weld: [25.5, 91.5, 1], carry: [[77, 94], [64, 96]], walk: [[30, 95.5], [54, 96]] }, // crowned: by the rig crane
+  { weld: [25.5, 91.5, 1], carry: [[77, 94], [64, 96]], walk: [[30, 95.5], [54, 96]] }, // crowned: by its side
 ];
 // site: a painted building's (scene.sites), whose work is its own: the welder crouches on the ground below it, never up in the
 // air where a drawn scaffold's work was
@@ -309,8 +303,8 @@ export function createColony({ set, art, total, source = () => null }) {
     d.el.classList.toggle('painted', !!site);
     d.sheet = site?.sheet ?? null;
     d.el.querySelector('.sprites').innerHTML = site
-      ? `${was ? rasterSprite(site, from, true) : ''}${rasterSprite(site, stage)}${rigSvg(stage, true)}`
-      : `${was ? spriteSvg(from).replace('class="sprite"', 'class="sprite old"') : ''}${spriteSvg(stage)}${rigSvg(stage)}`;
+      ? `${was ? rasterSprite(site, from, true) : ''}${rasterSprite(site, stage)}`
+      : `${was ? spriteSvg(from).replace('class="sprite"', 'class="sprite old"') : ''}${spriteSvg(stage)}`;
     d.el.querySelector('.crew').innerHTML = scene()?.sprites?.worker ? crewHtml(stage, site) : ''; // painted workers, if the theme has them
     const [hx, hy] = hotOf(site, stage);
     if (site) d.el.style.setProperty('--top', `${site.stages[stage].top}%`); // its hover target starts at the building's top
@@ -403,7 +397,7 @@ export function createColony({ set, art, total, source = () => null }) {
   function syncPour() {
     const target = new Set(pourPlots().filter(p => shown.has(p)));
     for (const [i, d] of shown) {
-      d.el.classList.toggle('pouring', target.has(i)); // its halo builds, its crane works, sparks fly
+      d.el.classList.toggle('pouring', target.has(i)); // its halo builds, sparks fly, its crew works
       d.el.classList.toggle('trickling', trickle.has(i));
       const busy = target.has(i) || trickle.has(i);
       // the work stops: its crew keeps at it while it fades out going in (mock.css .winding), then the site is quiet

@@ -10,7 +10,7 @@
 //   input or the VEGA tag, Space's scene isn't behind Home, a send still launches a rocket; on a phone Vega isn't the big figure it
 //   was; the projects' districts aren't on their plots at their stages above the box, a name shows without a hover, a send doesn't
 //   pour from the chat (into Vega's home at once, then into the project the turn reads), the stream is a few faint dots rather than
-//   a bright ribbon of dozens of tokens, the target district doesn't plainly work while it pours (halo, crane, welding),
+//   a bright ribbon of dozens of tokens, the target district doesn't plainly work while it pours (halo, welding, crew), anything drawn in SVG sits on the painted planet,
 //   the stream stays up for the whole turn rather than a short burst (or the site stops working when the stream does, or a
 //   send mid-turn pours nothing), the pour outlives the turn, landed tokens don't float their count up, a tapped choice doesn't pour, a worker's site doesn't trickle, landed tokens don't pulse, a
 //   stage crossed doesn't rise, the colony has no rovers, blinking lights or haze, any of it keeps moving in a hidden tab
@@ -232,8 +232,11 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.equal(stream.hidden, 'true', 'decoration only');
     await page.until(`${pouring} === "tower"`, 6000);
     assert.equal(await page.evaluate('document.querySelector(".set").colony.streams().length'), 1, 'one stream, into finnamon\'s');
-    const work = await page.evaluate(`Object.fromEntries([".jib", ".load", ".weld", ".sparks i"].map(s => [s, getComputedStyle(document.querySelector(".district.pouring " + s)).animationName]))`);
-    assert.deepEqual(work, { '.jib': 'jib-work', '.load': 'trolley', '.weld': 'weld', '.sparks i': 'spark' }, 'its crane swings, welding flashes');
+    const work = await page.evaluate(`Object.fromEntries([".weld", ".sparks i"].map(s => [s, getComputedStyle(document.querySelector(".district.pouring " + s)).animationName]))`);
+    assert.deepEqual(work, { '.weld': 'weld', '.sparks i': 'spark' }, 'welding flashes, sparks fly');
+    // raster or nothing (owner 12/8: "Please don't draw your toy stuff"): no drawn crane or other SVG prop on the painted planet,
+    // working or not; the only SVG in the colony is its shared gradients, drawn at no size
+    assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".colony svg")].map(s => s.getAttribute("class"))'), ['colony-defs'], 'nothing drawn over the art');
     await page.until('+getComputedStyle(document.querySelector(".district.pouring .halo")).opacity > .5', 2000); // its work-light halo comes up
     // and its painted crew works (owner 12/8: "The people on the construction sites don't move"): the walker pacing, the carrier
     // fetching, the welder at it, all seen; a quiet site still being built (agent-007's low building) keeps one out standing
