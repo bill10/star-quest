@@ -294,7 +294,7 @@ function controls(m) {
       undoAnswer = { id: q.id, undo: onSend({ text: c, note: `Your answer to Q${q.n}` }) }; // an answer is a send
       let went;
       if (q.email) { const text = draftText(); keepEdit(q, null); went = server.answer(q.id, c, text); editing = false; } else went = server.answer(q.id, c);
-      if (went) colony?.pourSoon(); // and pours as one, once it has gone: a choice, or an email draft's Send or Not now
+      if (went) colony?.pourSoon(c.length); // and pours as one, once it has gone: a choice, or an email draft's Send or Not now
     };
     box.append(b);
   });
@@ -498,7 +498,7 @@ form.addEventListener('submit', async e => {
   const undo = onSend({ text, note: q ? `Your answer to Q${q.n}` : '', files: sending, nonce });
   render();
   const r = await sent;
-  if (!r.error) { colony?.pourSoon(); keepPicked(picked); return; } // gone through (tokens start to pour): only what was picked since is kept
+  if (!r.error) { colony?.pourSoon(text.length); keepPicked(picked); return; } // gone through (tokens start to pour): only what was picked since is kept
   // The connection died under it: it may have arrived, so it goes once more, with its nonce, when the socket is back
   const again = !!r.dropped && !answers;
   setUnsent({ key, nonce, again });

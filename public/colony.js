@@ -22,7 +22,7 @@
 //   A, then A's site starts building with tokens 'pour' into it"; Vega 12/7: "must be obvious at a glance"): on a send, a
 //   bright stream (a ribbon of light, dozens of glowing tokens with short trails) arcs from the chat up into the district
 //   the turn works on (colony-state's pour: the projects its Star Quest calls name, server/pour.js), splashing where it
-//   lands. A short burst (POUR_S; owner: the stream "doesn't need to be there for a super long time"), then it dries up; a
+//   lands. A short burst (POUR_MIN to POUR_CAP by the message's length; owner: the stream "doesn't need to be there for a super long time"), then it dries up; a
 //   fresh one goes to each further district the turn moves to. That district plainly works for the whole turn: a work-light
 //   halo, welding sparks, steam and its painted crew at it.
 // - Vega is no district (owner 12/8: "Why does VEGA have a building on the site? It is not a project and it is always on
@@ -57,6 +57,18 @@ export const STAGES = [
   { at: 10e6, name: 'tower' }, // nearly done (about a week of busy work)
   { at: 40e6, name: 'crowned' }, // complete, lit, its beacon on (about a month)
 ];
+// A send's pour length follows its message: POUR_MIN seconds for a word, rising on a square-root curve to POUR_CAP at POUR_FULL characters, so a long paragraph never pours for long
+export const POUR_MIN = .6, POUR_CAP = 2, POUR_FULL = 400;
+const weight = chars => Math.min(1, Math.sqrt(Math.max(0, Number(chars) || 0) / POUR_FULL)); // 0 (nothing) to 1 (a long paragraph)
+export const pourSeconds = chars => POUR_MIN + (POUR_CAP - POUR_MIN) * weight(chars);
+export const pourDensity = chars => .6 + .4 * weight(chars); // its token count scales too: 60% to 100% of the full burst
+// A district added to a turn already pouring gets a brief top-up (at most POUR_MIN, never longer than the send's pour), once per turn:
+// the seconds, or 0 if it has had its one (topped, the turn's districts topped up, is marked)
+export function topUpSeconds(sendSeconds, plot, topped) {
+  if (topped.has(plot)) return 0;
+  topped.add(plot);
+  return Math.min(POUR_MIN, sendSeconds);
+}
 export const stageOf = tokens => { let s = -1; STAGES.forEach((st, i) => { if (tokens >= st.at) s = i; }); return s; }; // -1: no count
 
 // 2.4M, 950k, 12k, 830; 1.2B
@@ -297,6 +309,7 @@ export function createColony({ set, art, total, source = () => null }) {
   let serverPour = null, trickle = new Set(); // colony-state's pour.plots (a user's turn running) and trickle (workers at work)
   let soon = null; // a send's pour onto the pad until its turn names a project: { until, saw (a turn's pour seen since) }
   const streams = new Map(); // plot (or PAD) -> its stream: { born, until, ending (when it began to dry up), motes, rings, geo (its arc now) }
+  let lastPour = { s: POUR_MIN, k: .6 }, pending = null, topped = new Set(); // a send's pour not yet given to a plot ({ s, k }), and the plots topped up this turn
   let poured = new Set(), turnAt = null; // the plots that have had their burst (only one newly worked on, a send or a new turn gets another), and the turn's pour.at
 
   const scene = () => window.starQuestTheme?.theme?.scene ?? null;
@@ -453,7 +466,7 @@ export function createColony({ set, art, total, source = () => null }) {
     seen = !!at; // only districts drawn on plots count as had: a theme switched to plots stands its districts, never raises them
     serverPour = Array.isArray(colony.pour?.plots) ? colony.pour.plots : null;
     const at0 = serverPour ? colony.pour.at : null;
-    if (turnAt != null && at0 != null && at0 !== turnAt) poured = new Set(); // another turn took an open one's place (no Stop came): it pours too
+    if (turnAt != null && at0 != null && at0 !== turnAt) { poured = new Set(); topped = new Set(); } // another turn took an open one's place (no Stop came): it pours too
     turnAt = at0;
     trickle = new Set(at ? colony.trickle ?? [] : []);
     syncPour();
@@ -486,15 +499,24 @@ export function createColony({ set, art, total, source = () => null }) {
     for (const [plot, st] of streams) if (!flowing.has(plot) && st.ending == null) st.ending = clock; // it dries up, the tokens in flight land
     for (const plot of flowing) {
       if (poured.has(plot)) continue;
-      const st = streams.get(plot), until = clock + POUR_S;
-      if (plot === PAD) padPulse(); // the pad lights up under the splash
-      if (!st) streams.set(plot, { plot, born: clock, until, ending: null, motes: [], due: 0, rings: [], ringAt: 0, geo: null });
+      // the send's own pour (its length and density from the message), else a brief top-up for a district added mid-turn, once
+      let pour = pending, up = false;
+      if (pending) pending = null;
+      else {
+        const secs = topUpSeconds(lastPour.s, plot, topped);
+        if (!secs) continue;
+        pour = { s: secs, k: lastPour.k }; up = true;
+      }
+      const st = streams.get(plot), until = clock + pour.s;
+      if (plot === PAD) padPulse(pour.s); // the pad lights up under the splash
+      if (!st) streams.set(plot, { plot, born: clock, until, k: pour.k, ending: null, motes: [], due: 0, rings: [], ringAt: 0, geo: null });
       else {
         if (st.ending != null) { // poured into again before it dried up: it comes back up from as bright as it still is, with a new burst
           st.born = clock - Math.max(0, 1 - (clock - st.ending) / FADE_OUT) * FADE_IN;
           st.ending = null;
         }
-        st.until = until;
+        st.until = up ? Math.max(st.until, until) : until;
+        st.k = pour.k;
       }
     }
     poured = flowing;
@@ -504,7 +526,7 @@ export function createColony({ set, art, total, source = () => null }) {
 
   // --- The pour, drawn on a canvas over the veil and under the box: a ribbon of liquid light along a gentle arc from the box's top
   // edge to the district's work, dozens of glowing tokens with short trails flowing along it (denser at first, then a
-  // steady flow, for POUR_S in all), a glow at the spout and a splash where it lands, rings running out over the ground. Sized from the art, so it
+  // steady flow, for POUR_MIN to POUR_CAP seconds), a glow at the spout and a splash where it lands, rings running out over the ground. Sized from the art, so it
   // reads the same at any desktop width, and plain enough to read in a still frame. One frame loop for all the streams, run only
   // while one flows on a shown tab (a hidden tab gets no frames: it holds still)
   const canvas = doc.createElement('canvas');
@@ -524,8 +546,7 @@ export function createColony({ set, art, total, source = () => null }) {
   const normal = (g, t) => { const dx = 2 * (1 - t) * (g.cx - g.x0) + 2 * t * (g.x1 - g.cx), dy = 2 * (1 - t) * (g.cy - g.y0) + 2 * t * (g.y1 - g.cy), l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; };
   // where a token is at t of its flight, off the arc's middle by off (a narrow braid, gathered at both ends)
   const at = (g, t, off) => { const [x, y] = bez(g, t), [nx, ny] = normal(g, t), w = off * Math.sin(Math.PI * t) ** .7; return [x + nx * w, y + ny * w]; };
-  const RATE = 30, BURST = 80, BURST_S = 1.4, FADE_IN = .3, FADE_OUT = .8;
-  const POUR_S = 2.5; // how long a stream pours from the box before it dries up, in seconds
+  const RATE = 30, BURST = 80, BURST_S = .7, FADE_IN = .2, FADE_OUT = .4; // BURST_S: the burst's decay, in seconds
 
   // Each stream from the chat to its district's work, where they are drawn now
   function aim() {
@@ -583,9 +604,9 @@ export function createColony({ set, art, total, source = () => null }) {
     const g = st.geo, age = clock - st.born, end = st.ending == null ? 0 : clock - st.ending;
     const a = Math.min(1, age / FADE_IN) * (st.ending == null ? 1 : Math.max(0, 1 - end / FADE_OUT));
     if (!g) return st.ending == null; // nowhere to draw it now: it waits (or goes, if it has stopped)
-    const u = unit, flight = Math.min(2.2, Math.max(1.1, g.len / (u * 70)));
+    const u = unit, flight = Math.min(.8, Math.max(.45, g.len / (u * 190))); // a token's flight to the site, short so a short pour is over soon after it stops
     if (st.ending == null) {
-      st.due += dt * (RATE + BURST * Math.exp(-age / BURST_S)); // denser as the burst begins, then steady
+      st.due += dt * (st.k ?? 1) * (RATE + BURST * Math.exp(-age / BURST_S)); // denser as the burst begins, then steady
       for (; st.due >= 1; st.due--) st.motes.push({ t0: clock - st.due / (RATE + BURST), dur: flight * (.88 + Math.random() * .24), off: (Math.random() * 2 - 1) * u * 1.6, z: .75 + Math.random() * .5, hot: Math.random() < .25 });
     }
     // the ribbon: a tapered band of light along the arc, a brighter core, and light flowing up it
@@ -657,23 +678,25 @@ export function createColony({ set, art, total, source = () => null }) {
     else if (img && pad) img.addEventListener('load', layout, { once: true }); // placed once the scene has loaded (with no district to place, nothing else would)
   }
   // The pad's glow, a short pulse while a send's burst splashes onto it
-  function padPulse() {
+  function padPulse(secs) {
     if (!padAt() || !moving()) return;
     // it swells out a little as it lights, a ripple over the pad's ring, then settles and fades (opacity and transform only)
-    padGlow.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.15)', offset: .2 }, { opacity: .7, transform: 'scale(1)', offset: .55 }, { opacity: 0, transform: 'scale(1)' }], { duration: (POUR_S + FADE_OUT + .6) * 1000, easing: 'ease-out' });
+    padGlow.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.15)', offset: .2 }, { opacity: .7, transform: 'scale(1)', offset: .55 }, { opacity: 0, transform: 'scale(1)' }], { duration: (secs + FADE_OUT + .3) * 1000, easing: 'ease-out' });
   }
   // A send (the form, or a tapped choice): a burst now, into the site a running turn works on, else onto the landing pad,
   // and one more at each site the turn's work takes it to
-  function pourSoon() {
+  function pourSoon(chars = 0) { // chars: only the length of what was sent, never its text
     if (!last) return;
     soon = { until: Date.now() + 8000, saw: !!serverPour };
-    poured = new Set(); // each send pours, even into a site already at work
+    poured = new Set(); topped = new Set(); // each send pours, even into a site already at work
+    lastPour = { s: pourSeconds(chars), k: pourDensity(chars) };
+    pending = lastPour;
     syncPour();
-    setTimeout(syncPour, 8100);
+    setTimeout(() => { pending = null; syncPour(); }, 8100);
   }
   // The send didn't go after all (an answer the server refused): its burst stops; a running turn's site works on
   function pourOff() {
-    soon = null;
+    soon = null; pending = null;
     for (const st of streams.values()) st.until = clock;
     syncPour();
   }
