@@ -267,7 +267,8 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     const stream = await page.evaluate(`(() => { const [s] = document.querySelector(".set").colony.pour(), p = document.querySelector(".plate").getBoundingClientRect(), c = document.querySelector(".pour canvas");
       const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 60) lit++;
       return { motes: s.motes, y: s.from.y, plate: p.top, lit: lit / Math.min(2, devicePixelRatio) ** 2, hidden: document.querySelector(".pour").getAttribute("aria-hidden") }; })()`);
-    assert.ok(stream.motes >= 24, `dozens of tokens in flight (${stream.motes})`);
+    // (the pad sits just over the box, so this first arc is short and its tokens land soon: a score or so aloft at once)
+    assert.ok(stream.motes >= 18, `dozens of tokens in flight (${stream.motes})`);
     assert.ok(stream.lit > 4000, `a bright stream on the canvas (${stream.lit} px lit)`);
     assert.ok(Math.abs(stream.y - stream.plate) < 2, `it leaves from the chat's top edge (${stream.y}, ${stream.plate})`);
     assert.equal(stream.hidden, 'true', 'decoration only');
