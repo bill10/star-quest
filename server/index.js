@@ -102,7 +102,7 @@ const same = (a, b) => { a = Buffer.from(String(a)); b = Buffer.from(b); return 
 
 // config.json in the config dir (readConfig, server/remote.js): { bulletinTimes: "billion" | ["08:30", "15:30"] | [],
 // asksFirst, allowedOrigins, theme: a theme's id ("space", "library", a folder in <config dir>/themes), accent: a preset's
-// name ("grey" …) or a hex, missing for the theme's own (server/theme.js) }. Missing or broken, the defaults.
+// name ("grey" …) or a hex, missing for the theme's own (server/theme.js), deskSizeLimits: { state, claude, import } in KB (server/desk-size.js) }. Missing or broken, the defaults.
 
 // billion: { command, idleMs } for startBillion, or false for none (BILLION=0).
 // quests: { worker: { command }, gh, maxPerRepo } for createQuests: a scripted worker and gh in the tests.
