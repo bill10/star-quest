@@ -174,6 +174,7 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
       'gone-scene': [{ ...MINIMAL, scene: 'colony.png' }, /scene: colony\.png is not in the folder/],
       'svg-pad': [{ ...MINIMAL, scene: { file: 'art.svg', pad: [50, 50] } }, /scene: art\.svg is a \.svg/],
       'bad-pad': [{ ...MINIMAL, scene: { file: 'bg.png', pad: [50, 140] } }, /scene\.pad: \[x, y\]/],
+      'bad-focus': [{ ...MINIMAL, scene: { file: 'bg.png', focus: [120, 5] } }, /scene\.focus: \[x, y\]/],
       'bad-plot': [{ ...MINIMAL, scene: { file: 'bg.png', plots: [[50, 50], [-1, 20]] } }, /scene\.plots: a list of 1 to 8/],
       'bad-path': [{ ...MINIMAL, scene: { file: 'bg.png', paths: [[[50, 50]]] } }, /scene\.paths: up to 4 lines/],
       'odd-sprite': [{ ...MINIMAL, scene: { file: 'bg.png', sprites: { ship: 'bg.png' } } }, /scene\.sprites: an object of rover, worker/],
