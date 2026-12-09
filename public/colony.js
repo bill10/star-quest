@@ -15,9 +15,9 @@
 //   the turn works on (colony-state's pour: the projects its Star Quest calls name, server/pour.js; Vega's home until one
 //   does), splashing where it lands. A short burst (POUR_S; owner: the stream "doesn't need to be there for a super long
 //   time"), then it dries up; a fresh one goes to each further district the turn moves to. That district plainly works for
-//   the whole turn: a work-light halo, its crane swinging round with its load, welding sparks, a scaffold band climbing it. When the turn's tokens land
+//   the whole turn: a work-light halo, its crane swinging round with its load, welding sparks. When the turn's tokens land
 //   (the next count after its Stop) the district pulses, the count it gained floats up ("+42k"), and if it crossed a
-//   threshold it then rises to its new stage behind a scaffold; a new one rises from its plot. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
+//   threshold it then rises to its new stage from the ground; a new one rises from its plot. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
 // - Ambient life, so it is never a still picture: rovers on the art's roads (painted with the art, theme.json scene.sprites, each
 //   facing the way it drives), a painted crew at each site at work (owner 12/8: "The people on the construction sites don't move"), beacons and windows blinking on their own
 //   clocks, steam over the sites at work, haze drifting, and every minute or two a shuttle landing on the pad and leaving.
@@ -336,10 +336,10 @@ export function createColony({ set, art, total, source = () => null }) {
   function make(i, p) {
     const el = doc.createElement('div');
     el.className = 'district';
-    // its work-light halo while tokens pour in, the sprites, a glowing scaffold band climbing it, welding flashes and sparks at
+    // its work-light halo while tokens pour in, the sprites, welding flashes and sparks at
     // the work, the flare, ring and count when they land, steam over a site at work, a worker's trickle
     const sparks = Array.from({ length: 10 }, (_, k) => `<i style="--sx:${((Math.random() * 2 - 1) * .32).toFixed(2)};--sy:${(-.06 - Math.random() * .22).toFixed(2)};animation-delay:${(-k * .13 - Math.random() * .1).toFixed(2)}s"></i>`).join('');
-    el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="band"></i><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="gain"></b><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="crew"></span><i class="hit"></i>`;
+    el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="gain"></b><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="crew"></span><i class="hit"></i>`;
     el.style.setProperty('--k', Math.random().toFixed(2)); // its beacons' phase
     const d = { el, plot: i, name: p.name, stage: -1, tokens: 0 };
     const hit = el.querySelector('.hit');
@@ -411,7 +411,7 @@ export function createColony({ set, art, total, source = () => null }) {
   function syncPour() {
     const target = new Set(pourPlots().filter(p => shown.has(p)));
     for (const [i, d] of shown) {
-      d.el.classList.toggle('pouring', target.has(i)); // its halo builds, its crane works, sparks fly, its scaffold band glows
+      d.el.classList.toggle('pouring', target.has(i)); // its halo builds, its crane works, sparks fly
       d.el.classList.toggle('trickling', trickle.has(i));
       const busy = target.has(i) || trickle.has(i);
       // the work stops: its crew keeps at it while it fades out going in (mock.css .winding), then the site is quiet
