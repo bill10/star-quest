@@ -190,8 +190,8 @@ export const spriteSvg = stage => `<svg viewBox="0 0 80 100" class="sprite" data
 export function artPoint(img, set, [px, py]) {
   if (!img?.naturalWidth || !set.clientWidth) return null;
   const nw = img.naturalWidth, nh = img.naturalHeight, w = set.clientWidth, h = set.clientHeight, k = Math.max(w / nw, h / nh);
-  const posY = parseFloat(getComputedStyle(set).backgroundPositionY) / 100 || 0;
-  return { x: (w - nw * k) / 2 + px / 100 * nw * k, y: (h - nh * k) * posY + py / 100 * nh * k, k, nw };
+  const cs = getComputedStyle(set), posX = parseFloat(cs.backgroundPositionX) / 100, posY = parseFloat(cs.backgroundPositionY) / 100 || 0;
+  return { x: (w - nw * k) * (Number.isNaN(posX) ? .5 : posX) + px / 100 * nw * k, y: (h - nh * k) * posY + py / 100 * nh * k, k, nw };
 }
 
 export const PAD = 'pad'; // a stream's target when it is the landing pad, not a district's plot
