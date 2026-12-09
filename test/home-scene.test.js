@@ -186,17 +186,25 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     const plotOrder = await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.stage)');
     assert.deepEqual(plotOrder, ['tower', 'low', 'scaffold', 'lot']);
     assert.deepEqual(await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.plot)'), [0, 1, 2, 3], 'the plots from the first');
-    const BACK_TO_FRONT = ['low', 'scaffold', 'tower', 'lot']; // the base and the yard, level on the art, then the city a little nearer, then the open ground in front
+    // the yard's scaffold, small where its buildings will rise, then the base, then the city a little nearer, then the open ground in front
+    const BACK_TO_FRONT = ['scaffold', 'low', 'tower', 'lot'];
     assert.deepEqual(ds.map(d => d.stage), BACK_TO_FRONT, 'in the page back to front');
     assert.ok(ds.every((d, k) => !k || d.y >= ds[k - 1].y - 1), 'each further down the art than the one before');
     // each one a building painted in the art, at its stage: its frame of the building's sheet (owner 12/8)
     assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".colony .district")].map(d => [d.classList.contains("painted"), (s => s && s.dataset.stage + " " + /sites\\/[a-z]+\\.webp/.test(s.style.backgroundImage))(d.querySelector(".sprite.raster"))])'),
       BACK_TO_FRONT.map(st => [true, `${st} true`]));
     assert.equal(await page.evaluate('document.querySelectorAll(".colony svg.sprite").length'), 0, 'no drawn sprite left');
-    // a whole painted site, the city, is one project's: hovered anywhere across it, its crew the art's size, not its box's
+    // a whole painted site, the city, is one project's: drawn on its whole frame, hovered across what is built of it (a tower's
+    // middle third, not yet the crowned city's width), its crew the art's size, not its box's
     const city = await page.evaluate(`(d => { const r = d.getBoundingClientRect(), h = d.querySelector('.hit').getBoundingClientRect();
-      return { sheet: /sites\\/city\\.webp/.test(d.querySelector('.sprite.raster').style.backgroundImage), hit: h.width / r.width, u: +getComputedStyle(d).getPropertyValue('--u') }; })(document.querySelector('.colony .district[data-stage=tower]'))`);
-    assert.ok(city.sheet && city.hit > .8 && city.u < .4, `the city: hovered across ${city.hit.toFixed(2)} of it, its work drawn at ${city.u} of its width`);
+      return { sheet: /sites\\/city\\.webp/.test(d.querySelector('.sprite.raster').style.backgroundImage), w: r.width, hit: h.width / r.width, u: +getComputedStyle(d).getPropertyValue('--u') }; })(document.querySelector('.colony .district[data-stage=tower]'))`);
+    assert.ok(city.sheet && city.hit > .3 && city.hit < .45 && city.u < .4, `the city: hovered across ${city.hit.toFixed(2)} of it, its work drawn at ${city.u} of its width`);
+    // owner 12/8: "shouldn't the sites start with similar size, and then the one with more tokens grow bigger and taller?": the
+    // yard's scaffold is the open ground's small one, not the yard's whole frame, and its hover, crew and work go with it
+    const yard = await page.evaluate(`(d => { const r = d.getBoundingClientRect(), h = d.querySelector('.hit').getBoundingClientRect();
+      return { sheet: d.querySelector('.sprite.raster').style.backgroundImage, w: r.width, inside: h.left >= r.left - 1 && h.right <= r.right + 1 && h.bottom <= r.bottom + 1 }; })(document.querySelector('.colony .district[data-stage=scaffold]'))`);
+    assert.match(yard.sheet, /sites\/lot\.webp/);
+    assert.ok(yard.w < city.w / 3.5 && yard.inside, `the scaffold ${yard.w.toFixed(0)}px wide to the city's ${city.w.toFixed(0)}px, hovered on itself`);
     for (const d of ds) {
       assert.ok(d.shown && d.hidden, 'shown, decoration only');
       assert.ok(d.y > 200 && d.y < plate && d.x > 0 && d.x < 1440, `on the art above the box (${d.x}, ${d.y})`);
