@@ -5,12 +5,14 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { DESK_LIMITS, FLAG_AGAIN_MS, deskImports, deskLimits, deskSizeNote, dueFlags, measureDesk, sizeLine } from '../server/desk-size.js';
+import { DESK_LIMITS, FLAG_AGAIN_MS, deskImports, deskLimits, deskSizeCheck, deskSizeNote, dueFlags, measureDesk, sizeLine } from '../server/desk-size.js';
 import { createWake, WAKE_PROMPT } from '../server/wake.js';
 import { claudeCommand } from '../server/billion.js';
 
 const KB = 1024, HOUR = 3_600_000;
 const pad = n => 'x'.repeat(n);
+const DONE = 'Status: introduction done\n';
+const state = n => DONE + pad(n - DONE.length); // a set-up desk's STATE.md of n bytes
 function desk() {
   const config = mkdtempSync(join(tmpdir(), 'star-quest-desk-size-'));
   const dir = join(config, 'billion');
@@ -72,7 +74,7 @@ test('the line names the file, its size and the limit, and points at the charter
   const section = charter.match(/^### Keeping your files small$([^]*?)^## /m)?.[1];
   assert.ok(section, 'the charter has the section, under Your files');
   assert.ok(charter.indexOf('## Your files') < charter.indexOf('### Keeping your files small'));
-  for (const word of ['STATE.md', 'CLAUDE.md', 'notify_user', 'never drop', 'Commit']) assert.ok(section.includes(word), word);
+  for (const word of ['STATE.md', 'CLAUDE.md', 'notify_user', 'Never drop', 'Commit']) assert.ok(section.includes(word), word);
 });
 
 test('deskSizeNote: one line per file over, saved so the next cycle is quiet', () => {
@@ -80,9 +82,12 @@ test('deskSizeNote: one line per file over, saved so the next cycle is quiet', (
   try {
     d.put('CLAUDE.md', '@CHARTER.md\n@memory/MEMORY.md\n');
     d.put('CHARTER.md', pad(40 * KB));
-    d.put('STATE.md', pad(17 * KB));
+    d.put('STATE.md', state(17 * KB));
     d.put('memory/MEMORY.md', pad(11 * KB));
     const t = Date.UTC(2026, 10, 15, 9);
+    const peek = deskSizeCheck({ configDir: d.config, now: t });
+    assert.match(peek.note, /^STATE\.md is 17 KB/);
+    assert.equal(deskSizeCheck({ configDir: d.config, now: t }).note, peek.note, 'a check not recorded uses nothing up');
     const note = deskSizeNote({ configDir: d.config, now: t });
     assert.match(note, /^STATE\.md is 17 KB \(limit 8 KB\).* memory\/MEMORY\.md is 11 KB \(limit 8 KB\)/);
     assert.doesNotMatch(note, /CHARTER\.md is|CLAUDE\.md is/);
@@ -100,9 +105,11 @@ test('the wake prompt carries the line only when a file is over', () => {
     const wake = createWake({ configDir: d.config, billion: () => b, now: () => clock.t, notice: () => deskSizeNote({ configDir: d.config, now: clock.t }) });
     const cycle = () => { clock.t += 30 * 60_000; assert.equal(wake.tick(), true); return sent.at(-1); };
     d.put('CLAUDE.md', '@CHARTER.md\n');
-    d.put('STATE.md', 'Plan: none yet.\n');
+    d.put('STATE.md', pad(17 * KB)); // First run not done: a cycle does nothing, so no warning is spent on it
     assert.equal(cycle(), WAKE_PROMPT);
-    d.put('STATE.md', pad(17 * KB));
+    d.put('STATE.md', DONE + 'Plan: none yet.\n');
+    assert.equal(cycle(), WAKE_PROMPT);
+    d.put('STATE.md', state(17 * KB));
     assert.equal(cycle(), `${WAKE_PROMPT} STATE.md is 17 KB (limit 8 KB): review and prune it this cycle (see CHARTER.md, Keeping your files small).`);
     assert.equal(cycle(), WAKE_PROMPT, 'not every cycle');
     const broken = createWake({ configDir: d.config, billion: () => b, now: () => clock.t, notice: () => { throw new Error('no'); } });
@@ -121,5 +128,23 @@ test('the restart prompt carries it too; the first-run prompt never', () => {
     assert.match(args(() => 'STATE.md is 9 KB (limit 8 KB): x.'), /for the next\. STATE\.md is 9 KB/);
     d.put('STATE.md', 'Setting up\n');
     assert.doesNotMatch(args(() => 'STATE.md is 9 KB'), /9 KB/);
+  } finally { d.cleanup(); }
+});
+
+test('the restart prompt\'s warning is saved only once Vega starts with it', async () => {
+  const { startBillion } = await import('../server/billion.js');
+  const d = desk();
+  try {
+    d.put('CLAUDE.md', '@CHARTER.md\n');
+    d.put('USER.md', '# A. User\n');
+    d.put('STATE.md', state(17 * KB));
+    const prompts = [];
+    const command = ({ sizeNote }) => { prompts.push(sizeNote()); return { file: 'claude', args: [] }; };
+    const b = startBillion({ configDir: d.config, mcpUrl: 'http://127.0.0.1:1/mcp', command, preflight: () => 'missing', trust: () => {}, backoffMs: [60_000], toolNames: [] });
+    try {
+      await new Promise(r => setTimeout(r, 50));
+      assert.match(prompts[0] ?? '', /^STATE\.md is 17 KB/);
+      assert.match(deskSizeCheck({ configDir: d.config }).note, /^STATE\.md is 17 KB/, 'Vega never started: the warning is still due');
+    } finally { b.stop?.(); }
   } finally { d.cleanup(); }
 });

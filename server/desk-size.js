@@ -74,16 +74,31 @@ export function dueFlags(files, flags = {}, now = Date.now()) {
 const kb = b => `${Math.max(1, Math.round(b / KB))} KB`;
 export const sizeLine = f => `${f.name} is ${kb(f.bytes)} (limit ${kb(f.limit)}): review and prune it this cycle (see CHARTER.md, Keeping your files small).`;
 
-// The prompt's addition for this cycle ('' when none), recorded as flagged in desk-size.json. Stateless in memory,
-// so the heartbeat and the restart prompt can each call it.
-export function deskSizeNote({ configDir, dir = join(configDir, 'billion'), now = Date.now() }) {
+// This cycle's check: { note, record() }. note: the prompt's addition ('' when none). record() saves those files as
+// flagged in desk-size.json; call it only once the prompt is sure to be typed, so a launch that never starts doesn't
+// use the warning up. Nothing until First run is done (STATE.md's "Status: introduction done"): a cycle then does
+// nothing, so the warning would be spent unread. Stateless in memory, so the heartbeat and the restart prompt can each use it.
+export function deskSizeCheck({ configDir, dir = join(configDir, 'billion'), now = Date.now() }) {
   const file = join(configDir, STATE_FILE);
+  let state = '';
+  try { state = readFileSync(join(dir, 'STATE.md'), 'utf8'); } catch {}
+  if (!/^Status: introduction done/m.test(state)) return { note: '', record() {} };
   let flags = {};
   try { flags = JSON.parse(readFileSync(file, 'utf8')) || {}; } catch {}
   const { over, flags: next } = dueFlags(measureDesk(dir, deskLimits(configDir)), flags, now);
-  if (JSON.stringify(next) !== JSON.stringify(flags)) {
-    try { writeFileSync(`${file}.tmp`, JSON.stringify(next), { mode: 0o600 }); renameSync(`${file}.tmp`, file); }
-    catch (err) { console.error('Could not save the desk size flags:', err.message); }
-  }
-  return over.map(sizeLine).join(' ');
+  return {
+    note: over.map(sizeLine).join(' '),
+    record() {
+      if (JSON.stringify(next) === JSON.stringify(flags)) return;
+      try { writeFileSync(`${file}.tmp`, JSON.stringify(next), { mode: 0o600 }); renameSync(`${file}.tmp`, file); }
+      catch (err) { console.error('Could not save the desk size flags:', err.message); }
+    },
+  };
+}
+
+// The heartbeat's: the note, recorded at once (it is called only as the prompt is sent).
+export function deskSizeNote(opts) {
+  const c = deskSizeCheck(opts);
+  c.record();
+  return c.note;
 }

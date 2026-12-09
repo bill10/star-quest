@@ -21,7 +21,7 @@ import { syncFinanceSkill } from './money/skill.js';
 import { REASON_RESTART, REASON_SETUP } from './reasons.js';
 import { whisperSetup } from './voice.js';
 import { kokoroSetup } from './tts.js';
-import { deskSizeNote } from './desk-size.js';
+import { deskSizeCheck } from './desk-size.js';
 
 const CHARTER = fileURLToPath(new URL('../templates/billion/charter.md', import.meta.url));
 const USER_RULES = fileURLToPath(new URL('../templates/billion/rules.md', import.meta.url));
@@ -268,6 +268,7 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
   let typedAt = 0, held = ''; // the user's keys in Party's terminal: when last, and those that came while a turn was being typed
   let stopped = false, launches = 0, attempt = 0, restartTimer = null, down = null; // down: { since, restartAt, attempt, why? }
   let why = null, toldWhy = null; // why the last launch couldn't start (CANT_START's key), and the last one the log was told
+  let sized = null; // the desk size check whose line the last command's prompt carries (server/desk-size.js)
   let checking = null; // a preflight still answering (a promise): the down state stays as it was meanwhile
   // One run's: its pty and tokens, its screen, its turns, the dialog on it
   let pty = null, token = null, hookToken = null, hooks = false, screen = null, trust = () => {};
@@ -303,7 +304,10 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
     chmodSync(settings, 0o600);
 
     const restarted = launches > 0;
-    const cmd = command({ dir, mcpConfig, settings, created: created && !restarted, restarted, sizeNote: () => deskSizeNote({ configDir, dir }) });
+    // The size check's line on the restart prompt, saved as flagged only once Vega has started with it (begin)
+    sized = null;
+    const size = deskSizeCheck({ configDir, dir });
+    const cmd = command({ dir, mcpConfig, settings, created: created && !restarted, restarted, sizeNote: () => { sized = size; return size.note; } });
     // No Claude Code, or one never signed in: not started, Home says what to do, and it is tried again on the backoff
     // (so installing it or signing in is picked up without a restart). The log says it once, not every minute.
     // Checked after the files above are written, since a command may read them.
@@ -350,6 +354,7 @@ export function startBillion({ skillSettings = () => ({}), configDir, mcpUrl, co
     }
     pty = p;
     exited = false;
+    sized?.record(); sized = null;
     trust = trustAnswerer(p);
     const s = screen = createScreen(); // Party's terminal reads it; the emulator's own replies never reach the pty
     s.onChange(gone => {
