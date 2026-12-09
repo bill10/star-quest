@@ -2349,6 +2349,8 @@ body.space { background: #0b0908; }
   .colony .beam { opacity: 0; }
   .colony .district.pouring .beam { opacity: 1; }
   .colony .flare, .colony .ring, .colony .gain, .colony .band, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .rover, .colony .shuttle, .colony .haze, .colony .pad-glow { display: none; }
+  /* a send that names no project pours onto the landing pad (colony.js PAD); under reduced motion its glow alone shows, still */
+  .colony .pad-glow.lit { display: block; position: absolute; aspect-ratio: 3 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 128 / .45), transparent); opacity: .85; }
   .colony-total:hover { opacity: 1; color: var(--ink); }
   /* a site's crew (colony.js crewHtml): painted workers, about as tall as the art's own, at the work while tokens pour or
      trickle into it; when it is quiet they go in, but on a site still being built one stays out, standing. A worker's frames
