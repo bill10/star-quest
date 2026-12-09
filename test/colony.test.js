@@ -2,10 +2,10 @@
 // protects: "each project is a place on the planet that workers build up" (owner, 12/6-12/7); "why not just use the site already there?" (owner, 12/8);
 //   "All projects should start an empty lot, right? Then as I work on them, they develop into more complete buildings" (owner, 12/8)
 //   "your hand drawn crane looks bad compared to the crane in the image. Please don't draw your toy stuff" (owner, 12/8)
-// fails_when: a stage's threshold moves without its docs, a painted site gets anything drawn in SVG over it (a work crane or any other prop), a project with no tokens yet shows anything but an empty lot, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
+// fails_when: the pour is not shorter for a short message or exceeds its cap, a district gets more than one top-up per turn, a stage's threshold moves without its docs, a painted site gets anything drawn in SVG over it (a work crane or any other prop), a project with no tokens yet shows anything but an empty lot, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boxMap, CREW, crewHtml, exactTokens, headingView, lookOf, PAD, rasterSprite, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
+import { boxMap, CREW, POUR_FULL, POUR_MIN, POUR_CAP, pourDensity, pourSeconds, topUpSeconds, crewHtml, exactTokens, headingView, lookOf, PAD, rasterSprite, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
 
 test('five stages from the colony\'s start: an empty lot, scaffold, low building, tower, complete in about a month', () => {
   assert.deepEqual(STAGES.map(s => [s.name, s.at]), [['lot', 0], ['scaffold', 30e3], ['low', 2e6], ['tower', 10e6], ['crowned', 40e6]]);
@@ -108,4 +108,24 @@ test('every stage has a crew of three on its ground: a welder at the work, a car
 test('a send with no project aims at the landing pad, a key no plot can be', () => {
   assert.equal(typeof PAD, 'string');
   assert.equal(Number.isInteger(PAD), false);
+});
+
+test('the pour lasts by the message\'s length: a short minimum, a gentle rise, a cap', () => {
+  assert.equal(pourSeconds(0), POUR_MIN);
+  assert.ok(pourSeconds(8) >= POUR_MIN && pourSeconds(8) < 1);
+  assert.ok(pourSeconds(20) < pourSeconds(100) && pourSeconds(100) < pourSeconds(300), 'longer pours longer');
+  assert.equal(pourSeconds(POUR_FULL), POUR_CAP);
+  assert.equal(pourSeconds(50_000), POUR_CAP, 'a long message never pours for long');
+  assert.equal(pourSeconds(undefined), POUR_MIN);
+  assert.ok(pourDensity(5) < pourDensity(500) && pourDensity(1e6) === 1);
+  assert.ok(pourSeconds(80) + .4 <= 1.8, 'a typical message, fade included, is about half of the old 3.3 s');
+});
+
+test('a district added mid-turn gets one brief top-up, never more than the minimum or the send\'s own pour', () => {
+  const topped = new Set();
+  assert.equal(topUpSeconds(2, 3, topped), POUR_MIN);
+  assert.equal(topUpSeconds(2, 3, topped), 0, 'one per district per turn');
+  assert.equal(topUpSeconds(.6, 4, topped), .6);
+  assert.equal(topUpSeconds(.5, 5, topped), .5, 'never longer than the send');
+  assert.equal(topUpSeconds(2, 6, new Set()), POUR_MIN, 'a new turn tops up again');
 });
