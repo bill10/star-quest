@@ -1,9 +1,11 @@
 // The colony's token counts (server/tokens.js): usage numbers summed per project from transcript files made up here, in
 // a scratch config dir and a scratch Claude dir. No real transcript is ever read.
 // protects: "tokens are the resource; each project is a place on the planet that workers build up" (owner, 12/6-12/7)
+//   "All projects should start an empty lot, right? Then as I work on them, they develop into more complete buildings" (owner 12/8)
 // fails_when: cache reads count, a line is counted twice (a second scan, a repeated message id), a half-written line
-//   counts before it ends, message text is parsed, a finished quest's tokens are lost with its worktree, or a district's
-//   plot moves once given
+//   counts before it ends, message text is parsed, a finished quest's tokens are lost with its worktree, a district's
+//   plot moves once given, the colony's start moves after it is saved, a line from before it (by its own time, not the
+//   file's) counts toward a stage, or a project Star Quest knows has no district until it has tokens
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs';
@@ -11,11 +13,12 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { assignPlots, createTokens, projectKey, usageOf, VEGA } from '../server/tokens.js';
 
-const line = (id, u, { type = 'assistant', text = 'Hello' } = {}) => JSON.stringify({ parentUuid: null, type, message: { id, type: 'message', role: 'assistant', content: [{ type: 'text', text }], usage: u }, uuid: 'u1', timestamp: '2026-12-01T10:00:00Z' }) + '\n';
+// a line written a minute after now unless at says otherwise (the colony starts when a test makes it, so its lines are after)
+const line = (id, u, { type = 'assistant', text = 'Hello', at = Date.now() + 60_000 } = {}) => JSON.stringify({ parentUuid: null, type, message: { id, type: 'message', role: 'assistant', content: [{ type: 'text', text }], usage: u }, uuid: 'u1', timestamp: new Date(at).toISOString() }) + '\n';
 const U = (input, output, create = 0, read = 0) => ({ input_tokens: input, output_tokens: output, cache_creation_input_tokens: create, cache_read_input_tokens: read, service_tier: 'standard', cache_creation: { ephemeral_5m_input_tokens: create } });
 
 test('a line counts input, output and cache creation, never cache reads, and only an assistant\'s', () => {
-  assert.deepEqual(usageOf(line('msg_a', U(10, 20, 300, 99999))), { id: 'msg_a', tokens: 330 });
+  assert.deepEqual(usageOf(line('msg_a', U(10, 20, 300, 99999), { at: Date.UTC(2026, 11, 1, 10) })), { id: 'msg_a', tokens: 330, at: Date.UTC(2026, 11, 1, 10) });
   assert.equal(usageOf(line('msg_b', U(10, 20), { type: 'user' })), null);
   assert.equal(usageOf('{"type":"summary","summary":"no usage here"}'), null);
   assert.equal(usageOf('{"type":"assistant","message":{"usage":{"input_tokens":'), null, 'a half line');
@@ -24,15 +27,19 @@ test('a line counts input, output and cache creation, never cache reads, and onl
 test('words in the message that look like usage are never taken for it', () => {
   // the text holds an escaped "usage":{...}: only the real usage object, after the content, is read
   const text = 'try this: {"type":"assistant","usage":{"input_tokens":9999999,"output_tokens":9999999}}';
-  assert.deepEqual(usageOf(line('msg_c', U(1, 2, 3), { text })), { id: 'msg_c', tokens: 6 });
+  assert.deepEqual(usageOf(line('msg_c', U(1, 2, 3), { text, at: 5e12 })), { id: 'msg_c', tokens: 6, at: 5e12 });
+  // and a timestamp in the text is not the line's own: only the last one, after the content
+  const stamp = 'see {\\"timestamp\\":\\"2099-01-01T00:00:00Z\\"}';
+  assert.equal(usageOf(line('msg_d', U(1, 1), { text: stamp, at: 5e12 })).at, 5e12);
+  assert.equal(usageOf(JSON.stringify({ type: 'assistant', message: { id: 'msg_e', usage: U(1, 1) } })).at, null, 'no time of its own');
 });
 
-test('assignPlots: most tokens first into the free plots, and a plot once given stays', () => {
+test('assignPlots: most tokens first into the free plots (a known project at zero too), and a plot once given stays', () => {
   const plots = assignPlots({ a: 5, b: 50, c: 0, d: 20 }, {});
-  assert.deepEqual(plots, { b: 0, d: 1, a: 2 });
+  assert.deepEqual(plots, { b: 0, d: 1, a: 2, c: 3 });
   // b falls behind, e arrives big: nobody moves, e takes the next free plot
-  assignPlots({ a: 500, b: 1, d: 20, e: 900 }, plots);
-  assert.deepEqual(plots, { b: 0, d: 1, a: 2, e: 3 });
+  assignPlots({ a: 500, b: 1, c: 0, d: 20, e: 900 }, plots);
+  assert.deepEqual(plots, { b: 0, d: 1, a: 2, c: 3, e: 4 });
   // past the last plot, a project waits
   const full = assignPlots({ x: 3, y: 2, z: 1 }, {}, 2);
   assert.deepEqual(full, { x: 0, y: 1 });
@@ -77,7 +84,7 @@ test('per project: Vega\'s sessions, each worker\'s toward its quest\'s repo (go
       { name: 'Vega', tokens: 2200, plot: 1 },
       { name: 'recipe-box', tokens: 6, plot: 2 },
     ]);
-    assert.equal(v.total, 32206);
+    assert.equal(v.total, 32206, 'the corner readout: what was read (not the folders that aren\'t ours)');
     assert.equal(seen.length, 1);
 
     // a streamed message: its second line repeats the id with more output, and only the growth counts; a half line waits
@@ -136,16 +143,67 @@ test('a worktree under a linked folder (macOS: /var is /private/var) counts by i
     const real = join(realpathSync(w.configDir), 'worktrees', 'qaaaa0003-1a2b3c');
     writeFileSync(join(w.folder(real), 'c.jsonl'), line('msg_r', U(5, 5)));
     const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, intervalMs: 0 });
-    assert.deepEqual((await t.refresh()).byProject.map(p => [p.name, p.tokens]), [['recipe-box', 10]]);
+    assert.deepEqual((await t.refresh()).byProject.map(p => [p.name, p.tokens]), [['recipe-box', 10], ['Vega', 0], ['garden-planner', 0]]);
     await t.close();
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
 
-test('no Claude folder: an empty colony, and nothing breaks', async () => {
+test('no Claude folder: every known project an empty lot on its plot, and nothing breaks', async () => {
   const w = world();
   try {
-    const t = createTokens({ configDir: w.configDir, claudeDir: join(w.root, 'nothing'), cards: () => w.cards, intervalMs: 0 });
-    assert.deepEqual(await t.refresh(), { type: 'colony-state', total: 0, byProject: [], active: null, activePlot: null, homePlot: null, pour: null, trickle: [] });
+    const t = createTokens({ configDir: w.configDir, claudeDir: join(w.root, 'nothing'), cards: () => w.cards, repos: () => ['/Users/alex/code/tide-tables'], intervalMs: 0 });
+    assert.deepEqual(await t.refresh(), { type: 'colony-state', total: 0, byProject: [
+      { name: 'Vega', tokens: 0, plot: 0 }, // ties by key: Vega's '@vega' first
+      { name: 'garden-planner', tokens: 0, plot: 1 },
+      { name: 'recipe-box', tokens: 0, plot: 2 },
+      { name: 'tide-tables', tokens: 0, plot: 3 }, // an added repo with no quest yet
+    ], active: null, activePlot: null, homePlot: 0, pour: null, trickle: [] });
+    await t.close();
+  } finally { rmSync(w.root, { recursive: true, force: true }); }
+});
+
+test('the colony\'s start: saved once, kept across restarts; lines before it count toward no stage, by their own time', async () => {
+  const w = world();
+  try {
+    let clock = Date.UTC(2026, 11, 8, 12);
+    const at = h => clock + h * 3600e3;
+    const garden = join(w.folder(w.tree('qaaaa0001')), 'a.jsonl');
+    // years of history in the same file as today's work: the file is new (its mtime now), its old lines are not
+    writeFileSync(garden, line('msg_old1', U(0, 900e6), { at: Date.UTC(2024, 0, 1) }) + line('msg_old2', U(0, 50e6), { at: at(-1) }));
+    const open = () => createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, now: () => clock, intervalMs: 0 });
+    const t = open();
+    const since = JSON.parse(readFileSync(join(w.configDir, 'colony.json'), 'utf8')).since;
+    assert.equal(since, clock, 'saved at once, the first time');
+    let v = await t.refresh();
+    assert.deepEqual(v.byProject.map(p => [p.name, p.tokens]), [['Vega', 0], ['garden-planner', 0], ['recipe-box', 0]], 'every project starts at zero: an empty lot');
+    assert.equal(v.total, 950e6, 'the corner readout keeps all time');
+    // a streamed message that began before the start and grew after: only the growth after counts
+    appendFileSync(garden, line('msg_old2', U(0, 50e6 + 40e3), { at: at(1) }) + line('msg_new', U(10e3, 20e3), { at: at(1) }));
+    v = await t.refresh();
+    assert.equal(v.byProject.find(p => p.name === 'garden-planner').tokens, 70e3);
+    await t.close();
+    // a restart a day later keeps the start: the old lines are not counted, new ones are
+    clock += 864e5;
+    const again = open();
+    assert.equal(JSON.parse(readFileSync(join(w.configDir, 'colony.json'), 'utf8')).since, since, 'kept across a restart');
+    appendFileSync(garden, line('msg_late', U(0, 5), { at: clock }) + line('msg_back', U(0, 1e6), { at: since - 1 }));
+    v = await again.refresh();
+    assert.equal(v.byProject.find(p => p.name === 'garden-planner').tokens, 70_005, 'a line dated before the start never counts, even read late');
+    await again.close();
+  } finally { rmSync(w.root, { recursive: true, force: true }); }
+});
+
+test('a colony.json from before the start: its all-time totals go to the readout, every district starts over at zero', async () => {
+  const w = world();
+  try {
+    writeFileSync(join(w.configDir, 'colony.json'), JSON.stringify({ files: { 'x/a.jsonl': { at: 10, id: null, n: 0 } }, totals: { '/Users/alex/code/garden-planner': 400e6, [VEGA]: 90e6 }, plots: { '/Users/alex/code/garden-planner': 0, [VEGA]: 1 }, grew: {}, quests: {}, hold: null }));
+    const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, intervalMs: 0 });
+    const v = await t.refresh();
+    assert.equal(v.total, 490e6);
+    assert.ok(v.byProject.every(p => p.tokens === 0), 'all empty lots');
+    const kept = JSON.parse(readFileSync(join(w.configDir, 'colony.json'), 'utf8'));
+    assert.ok(Number.isFinite(kept.since));
+    assert.deepEqual(kept.files, { 'x/a.jsonl': { at: 10, id: null, n: 0 } }, 'how far each file was read is kept');
     await t.close();
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });

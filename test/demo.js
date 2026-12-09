@@ -1,7 +1,7 @@
 // Star Quest's real server with the scripted Vega (test/fake-billion.js), on
 // a throwaway config dir seeded with a short thread: Home for manual checks and
 // screenshots, with no Claude usage.
-//   npm run demo [-- port]      then open http://localhost:<port>
+//   npm run demo [-- port]      then open http://localhost:<port>  (DEMO_FRESH=1: a fresh install's colony, every project an empty lot)
 // Each of your turns spends about 42k made-up tokens, which land on the site it poured into when it ends. Say "ask …" to have Vega put a question to you, "exit" to have it quit (Star Quest restarts it). Name a project in a message
 // ("Finnamon: export the pantry list") and Vega reads one of its quests mid-turn, so Home's colony pours into Finnamon's site;
 // any other message pours into Vega's home. The scripted workers on the In progress quests trickle into their repos' sites. The Bulletin opens on a
@@ -130,17 +130,22 @@ export function seedQuests(dir) {
   writeFileSync(join(dir, 'quests.json'), JSON.stringify({ repos: Object.values(repos), cards }));
   return repos;
 }
-// The colony's tokens (server/tokens.js): made-up transcripts, usage numbers only, in a scratch Claude dir, so Home's
-// districts stand at different stages: Vega crowned, finnamon a tower (its worker the one at work), agent-007 a low
-// building, life-admin a scaffold, star-quest a survey. dir: the seeded config dir (seedQuests' cards name the quests)
-export const COLONY = [['billion', null, 26.4e6], ['qdemo005', 'finnamon', 4.1e6, true], ['qdemo013', 'finnamon', 2.3e6, true], ['qdemo004', 'agent-007', 1.8e6], ['qdemo010', 'life-admin', 240e3], ['qdemo014', 'star-quest', 42e3]];
-export function seedColony(dir, claudeDir) {
-  const old = (Date.now() - 2 * 3600e3) / 1000;
+// The colony's tokens (server/tokens.js): made-up transcripts, usage numbers only, in a scratch Claude dir, and a colony
+// begun a month ago (colony.json's since), so Home's districts stand at every stage, side by side: Vega's home complete,
+// finnamon nearly done (its worker the one at work), agent-007's shell going up, life-admin a scaffold after one session,
+// and star-quest an empty lot (no tokens since the colony began). fresh (DEMO_FRESH=1): a fresh install instead, the colony
+// begun now, so the same transcripts are all from before it and every project is an empty lot. dir: the seeded config dir
+// (seedQuests' cards name the quests)
+export const COLONY = [['billion', null, 44e6], ['qdemo005', 'finnamon', 9.2e6, true], ['qdemo013', 'finnamon', 5.6e6, true], ['qdemo004', 'agent-007', 3.1e6], ['qdemo010', 'life-admin', 240e3], ['qdemo014', 'star-quest', 0]];
+export function seedColony(dir, claudeDir, { fresh = false } = {}) {
+  const old = (Date.now() - 2 * 3600e3) / 1000, at = new Date(Date.now() - 2 * 3600e3).toISOString();
+  if (!fresh) writeFileSync(join(dir, 'colony.json'), JSON.stringify({ since: Date.now() - 30 * 864e5, allTime: 0 }));
   COLONY.forEach(([quest, , tokens, active], i) => {
+    if (!tokens) return;
     const cwd = quest === 'billion' ? join(realpathSync(dir), 'billion') : join(realpathSync(dir), 'worktrees', `${quest}-a1b2c3`);
     const folder = join(claudeDir, 'projects', projectKey(cwd));
     mkdirSync(folder, { recursive: true });
-    const lines = Array.from({ length: 4 }, (_, j) => JSON.stringify({ type: 'assistant', message: { id: `msg_demo${i}_${j}`, role: 'assistant', content: [], usage: { input_tokens: 20, output_tokens: Math.round(tokens * .05 - 20), cache_creation_input_tokens: Math.round(tokens * .2), cache_read_input_tokens: Math.round(tokens * 3) } } }));
+    const lines = Array.from({ length: 4 }, (_, j) => JSON.stringify({ type: 'assistant', message: { id: `msg_demo${i}_${j}`, role: 'assistant', content: [], usage: { input_tokens: 20, output_tokens: Math.round(tokens * .05 - 20), cache_creation_input_tokens: Math.round(tokens * .2), cache_read_input_tokens: Math.round(tokens * 3) } }, timestamp: at }));
     const file = join(folder, 'demo.jsonl');
     writeFileSync(file, `${lines.join('\n')}\n`);
     if (quest !== 'billion' && !active) utimesSync(file, old, old); // only finnamon's worker is at work now
@@ -223,7 +228,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // Skills: a scratch HOME of a few packages and stubbed installers, so Install and Uninstall on the demo never touch this machine's
   const { fakeSkillsHome, fakeInstaller } = await import('./fake-skills.js');
   const skillHome = await fakeSkillsHome();
-  seedColony(dir, skillHome.claude);
+  seedColony(dir, skillHome.claude, { fresh: !!process.env.DEMO_FRESH });
   process.env.FAKE_SPEND ||= join(skillHome.claude, 'projects', projectKey(join(realpathSync(dir), 'billion')), 'demo.jsonl'); // each turn's tokens land on the colony
   const app = await startServer({ configDir: dir, port: Number(process.argv[2]) || 7078, billion: { command: fakeBillion }, quests: { worker: { command: fakeWorker }, gh: demoGh }, keys: { run: demoKeys },
     skills: { home: skillHome.home, claudeDir: skillHome.claude, run: fakeInstaller() } });

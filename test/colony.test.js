@@ -1,14 +1,21 @@
 // The colony's stages and readout (public/colony.js): pure functions, no page.
-// protects: "each project is a place on the planet that workers build up" (owner, 12/6-12/7); "why not just use the site already there?" (owner, 12/8)
-// fails_when: a stage's threshold moves without its docs, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
+// protects: "each project is a place on the planet that workers build up" (owner, 12/6-12/7); "why not just use the site already there?" (owner, 12/8);
+//   "All projects should start an empty lot, right? Then as I work on them, they develop into more complete buildings" (owner, 12/8)
+// fails_when: a stage's threshold moves without its docs, a project with no tokens yet shows anything but an empty lot, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CREW, crewHtml, exactTokens, headingView, rasterSprite, rigSvg, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
 
-test('five stages by the log of the tokens: survey, scaffold, low building, tower, crowned', () => {
-  assert.deepEqual(STAGES.map(s => [s.name, s.at]), [['survey', 1], ['scaffold', 100e3], ['low', 1e6], ['tower', 5e6], ['crowned', 20e6]]);
-  assert.equal(stageOf(0), -1, 'no tokens, no district');
-  for (const [n, s] of [[1, 0], [99_999, 0], [100e3, 1], [999_999, 1], [1e6, 2], [5e6, 3], [19.9e6, 3], [20e6, 4], [3e9, 4]]) assert.equal(STAGES[stageOf(n)].name, STAGES[s].name, `${n}`);
+test('five stages from the colony\'s start: an empty lot, scaffold, low building, tower, complete in about a month', () => {
+  assert.deepEqual(STAGES.map(s => [s.name, s.at]), [['lot', 0], ['scaffold', 30e3], ['low', 2e6], ['tower', 10e6], ['crowned', 40e6]]);
+  assert.equal(STAGES[stageOf(0)].name, 'lot', 'a known project with no tokens yet is an empty lot');
+  assert.equal(stageOf(undefined), -1, 'no count, nothing drawn');
+  for (const [n, s] of [[1, 0], [29_999, 0], [30e3, 1], [150e3, 1], [1_999_999, 1], [2e6, 2], [10e6, 3], [39.9e6, 3], [40e6, 4], [3e9, 4]]) assert.equal(STAGES[stageOf(n)].name, STAGES[s].name, `${n}`);
+  // the measured pace (12/8): one real session (~150k, a small one 40k) is a scaffold; a busy project's 1-3M a day is a
+  // building in a day or two and complete in about a month of most days
+  assert.equal(STAGES[stageOf(40e3)].name, 'scaffold');
+  assert.equal(STAGES[stageOf(2 * 1.5e6)].name, 'low');
+  assert.ok(stageOf(20 * 1.5e6) < 4 && stageOf(28 * 1.5e6) === 4, 'complete after about a month of busy days, not before');
 });
 
 test('each stage is a sprite of its own, its crane there while it builds', () => {
