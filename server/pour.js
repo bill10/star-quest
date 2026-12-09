@@ -9,7 +9,7 @@
 // - notify_user, post_note, show_email_draft: their project ("Life Admin"), matched to a repo or a district by name,
 //   ignoring case, spaces and punctuation ("life-admin"); "general" or a name nothing matches is no project.
 // - Anything else (tell_user, set_status, a money tool...) names none.
-// Returns the district keys (a repo's path; tokens.js maps Vega's own desk to its home): [] when none.
+// Returns the district keys (a repo's path; tokens.js keeps Vega's own desk under VEGA, which is no district): [] when none.
 import { existsSync, realpathSync } from 'fs';
 import { homedir } from 'os';
 import { basename, isAbsolute } from 'path';

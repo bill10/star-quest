@@ -4,7 +4,7 @@
 //   npm run demo [-- port]      then open http://localhost:<port>  (DEMO_FRESH=1: a fresh install's colony, every project an empty lot)
 // Each of your turns spends about 42k made-up tokens, which land on the site it poured into when it ends. Say "ask …" to have Vega put a question to you, "exit" to have it quit (Star Quest restarts it). Name a project in a message
 // ("Finnamon: export the pantry list") and Vega reads one of its quests mid-turn, so Home's colony pours into Finnamon's site;
-// any other message pours into Vega's home. The scripted workers on the In progress quests trickle into their repos' sites. The Bulletin opens on a
+// any other message pours onto the landing pad (Vega is no district: its own spend shows in the corner's total only). The scripted workers on the In progress quests trickle into their repos' sites. The Bulletin opens on a
 // morning bulletin: four open questions and two notes (one new since it), with thirty past ones folded under it. The Quests
 // open on the mock's board: throwaway git repos in a temp dir, scripted
 // workers (test/fake-worker.js) on the In progress quests, a made-up gh, and
@@ -131,8 +131,8 @@ export function seedQuests(dir) {
   return repos;
 }
 // The colony's tokens (server/tokens.js): made-up transcripts, usage numbers only, in a scratch Claude dir, and a colony
-// begun a month ago (colony.json's since), so Home's districts stand at every stage, side by side: Vega's home complete,
-// finnamon nearly done (its worker the one at work), agent-007's shell going up, life-admin a scaffold after one session,
+// begun a month ago (colony.json's since), so Home's districts stand at four stages, side by side (Vega's own 44M in the
+// corner's total only: its desk is no district), finnamon nearly done (its worker the one at work), agent-007's shell going up, life-admin a scaffold after one session,
 // and star-quest an empty lot (no tokens since the colony began). fresh (DEMO_FRESH=1): a fresh install instead, the colony
 // begun now, so the same transcripts are all from before it and every project is an empty lot. dir: the seeded config dir
 // (seedQuests' cards name the quests)
