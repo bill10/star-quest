@@ -105,12 +105,13 @@ export function readTheme(dir, id, builtin = false) {
     // sites: the painted buildings the districts are, one per plot in order (public/colony.js): a sheet of the building's five
     // stages side by side (a raster with alpha, each frame 4:5 with its ground point at 50% 90%, the plot), w its frame's width
     // in percent of the art's width, and per stage where its work is (hot), its top, its lit windows and its beacon, each in
-    // percent of the frame. A plot with no site is drawn in the colony's own sprites
+    // percent of the frame; span, the hover target's left and right edges in percent of the frame (a whole complex's, wider than
+    // the default 18 to 82 of a single building). A plot with no site is drawn in the colony's own sprites
     const pct = n => typeof n === 'number' && n >= 0 && n <= 100;
     const sitePoint = p => Array.isArray(p) && p.length === 2 && p.every(pct);
     const stageOk = st => st && typeof st === 'object' && sitePoint(st.hot) && pct(st.top) && Array.isArray(st.lights ?? []) && (st.lights ?? []).length <= 8 && (st.lights ?? []).every(sitePoint) && (st.beacon == null || sitePoint(st.beacon));
-    if (sc?.sites != null && !(Array.isArray(sc.sites) && sc.plots && sc.sites.length <= sc.plots.length && sc.sites.every(s => s == null || (s && typeof s === 'object' && typeof s.w === 'number' && s.w > 0 && s.w <= 40 && Array.isArray(s.stages) && s.stages.length === 5 && s.stages.every(stageOk))))) throw new Error('scene.sites: up to one per plot, each { "sheet", "w", "stages": five of { "hot", "top", "lights", "beacon" } }');
-    const sites = sc?.sites?.map((s, i) => s && { sheet: url(fileIn(dir, s.sheet, `scene.sites[${i}].sheet`, Object.fromEntries(Object.entries(IMAGE).filter(([e]) => e !== '.svg')))), w: s.w, stages: s.stages.map(st => ({ hot: st.hot, top: st.top, lights: st.lights ?? [], beacon: st.beacon ?? null })) }) ?? null;
+    if (sc?.sites != null && !(Array.isArray(sc.sites) && sc.plots && sc.sites.length <= sc.plots.length && sc.sites.every(s => s == null || (s && typeof s === 'object' && typeof s.w === 'number' && s.w > 0 && s.w <= 40 && Array.isArray(s.stages) && s.stages.length === 5 && s.stages.every(stageOk) && (s.span == null || (sitePoint(s.span) && s.span[0] < s.span[1])))))) throw new Error('scene.sites: up to one per plot, each { "sheet", "w", "stages": five of { "hot", "top", "lights", "beacon" }, and optionally "span": [left, right] }');
+    const sites = sc?.sites?.map((s, i) => s && { sheet: url(fileIn(dir, s.sheet, `scene.sites[${i}].sheet`, Object.fromEntries(Object.entries(IMAGE).filter(([e]) => e !== '.svg')))), w: s.w, span: s.span ?? null, stages: s.stages.map(st => ({ hot: st.hot, top: st.top, lights: st.lights ?? [], beacon: st.beacon ?? null })) }) ?? null;
     const ch = m.character;
     if (!ch || typeof ch !== 'object' || !ch.poses || typeof ch.poses !== 'object') throw new Error('character.poses: at least the idle pose is needed');
     if (ch.alt != null && !str(ch.alt, 400)) throw new Error('character.alt: a sentence describing the character (up to 400 characters)');

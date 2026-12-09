@@ -176,21 +176,28 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await page.until('document.querySelector(".say .msg:not(:empty)") && document.querySelectorAll(".colony .district").length === 4 && document.querySelector(".colony .district").style.left');
     const plate = await page.evaluate('document.querySelector(".plate").getBoundingClientRect().top');
     const ds = await page.evaluate(DISTRICTS);
-    // most tokens first: finnamon a tower, agent-007 low, life-admin a scaffold, star-quest an empty lot (no tokens since the colony began), on the plots in that
-    // order, and no building for Vega's own 44M (owner 12/8: it is no project), though the total counts them; drawn back to front, so a nearer building overlaps (and takes the hover from) one further off
+    // most tokens first: finnamon a tower, agent-007 low, life-admin a scaffold, star-quest an empty lot (no tokens since the colony began), on the
+    // plots in that order: finnamon on the city, agent-007 on the central base, life-admin on the construction yard (owner 12/8: one
+    // project per painted site), star-quest on open ground in front; no building for Vega's own 44M (owner 12/8: it is no project),
+    // though the total counts them; drawn back to front, so a nearer building overlaps (and takes the hover from) one further off
     const plotOrder = await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.stage)');
     assert.deepEqual(plotOrder, ['tower', 'low', 'scaffold', 'lot']);
     assert.deepEqual(await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.plot)'), [0, 1, 2, 3], 'the plots from the first');
-    assert.deepEqual(ds.map(d => d.stage), ['low', 'lot', 'tower', 'scaffold'], 'in the page back to front');
+    const BACK_TO_FRONT = ['low', 'scaffold', 'tower', 'lot']; // the base and the yard, level on the art, then the city a little nearer, then the open ground in front
+    assert.deepEqual(ds.map(d => d.stage), BACK_TO_FRONT, 'in the page back to front');
     assert.ok(ds.every((d, k) => !k || d.y >= ds[k - 1].y - 1), 'each further down the art than the one before');
     // each one a building painted in the art, at its stage: its frame of the building's sheet (owner 12/8)
-    assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".colony .district")].map(d => [d.classList.contains("painted"), (s => s && s.dataset.stage + " " + /sites\\/[a-z]+\\.webp/.test(s.style.backgroundImage))(d.querySelector(".sprite.raster"))])'),
-      [[true, 'low true'], [true, 'lot true'], [true, 'tower true'], [true, 'scaffold true']]);
+    assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".colony .district")].map(d => [d.classList.contains("painted"), (s => s && s.dataset.stage + " " + /sites\/[a-z]+\.webp/.test(s.style.backgroundImage))(d.querySelector(".sprite.raster"))])'),
+      BACK_TO_FRONT.map(st => [true, `${st} true`]));
     assert.equal(await page.evaluate('document.querySelectorAll(".colony svg.sprite").length'), 0, 'no drawn sprite left');
+    // a whole painted site, the city, is one project's: hovered anywhere across it, its crew the art's size, not its box's
+    const city = await page.evaluate(`(d => { const r = d.getBoundingClientRect(), h = d.querySelector('.hit').getBoundingClientRect();
+      return { sheet: /sites\\/city\\.webp/.test(d.querySelector('.sprite.raster').style.backgroundImage), hit: h.width / r.width, u: +getComputedStyle(d).getPropertyValue('--u') }; })(document.querySelector('.colony .district[data-stage=tower]'))`);
+    assert.ok(city.sheet && city.hit > .8 && city.u < .4, `the city: hovered across ${city.hit.toFixed(2)} of it, its work drawn at ${city.u} of its width`);
     for (const d of ds) {
       assert.ok(d.shown && d.hidden, 'shown, decoration only');
       assert.ok(d.y > 200 && d.y < plate && d.x > 0 && d.x < 1440, `on the art above the box (${d.x}, ${d.y})`);
-      assert.ok(d.w > 40 && d.w < 200, `small at this scale (${d.w}px)`);
+      assert.ok(d.w > 40 && d.w < 620, `at the art's scale (${d.w}px)`);
     }
     // quiet: no names until a hover; the total small in the corner, its exact count on hover
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony-tip")).display'), 'none');

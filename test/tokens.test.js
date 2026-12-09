@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { assignPlots, createTokens, projectKey, usageOf, VEGA } from '../server/tokens.js';
+import { assignPlots, createTokens, PLOTS_LAYOUT, projectKey, usageOf, VEGA } from '../server/tokens.js';
 
 // a line written a minute after now unless at says otherwise (the colony starts when a test makes it, so its lines are after)
 const line = (id, u, { type = 'assistant', text = 'Hello', at = Date.now() + 60_000 } = {}) => JSON.stringify({ parentUuid: null, type, message: { id, type: 'message', role: 'assistant', content: [{ type: 'text', text }], usage: u }, uuid: 'u1', timestamp: new Date(at).toISOString() }) + '\n';
@@ -61,7 +61,7 @@ test('a colony.json from when Vega had a district: its plot is let go and saved 
   try {
     mkdirSync(w.configDir, { recursive: true });
     const tg = '/Users/alex/code/garden-planner', tr = '/Users/alex/code/recipe-box'; // both on the board (w.cards)
-    writeFileSync(join(w.configDir, 'colony.json'), JSON.stringify({ files: {}, totals: { [VEGA]: 26e6, [tg]: 4e6, [tr]: 2e5 }, plots: { [VEGA]: 0, [tg]: 1, [tr]: 2 }, grew: {}, quests: {}, hold: null, since: Date.now() - 1000, allTime: 90e6 }));
+    writeFileSync(join(w.configDir, 'colony.json'), JSON.stringify({ files: {}, totals: { [VEGA]: 26e6, [tg]: 4e6, [tr]: 2e5 }, plots: { [VEGA]: 0, [tg]: 1, [tr]: 2 }, grew: {}, quests: {}, hold: null, since: Date.now() - 1000, allTime: 90e6, layout: PLOTS_LAYOUT }));
     const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, intervalMs: 0 });
     const v = await t.refresh();
     assert.deepEqual(v.byProject, [{ name: 'garden-planner', tokens: 4e6, plot: 1 }, { name: 'recipe-box', tokens: 2e5, plot: 2 }], 'no Vega district; nobody moved');
@@ -151,6 +151,33 @@ test('per project: each worker\'s toward its quest\'s repo (gone worktrees too),
     v = await again.refresh();
     assert.equal(v.byProject.find(p => p.name === 'garden-planner').tokens, 30500);
     await again.close();
+  } finally { rmSync(w.root, { recursive: true, force: true }); }
+});
+
+test('plots saved on an older layout move to the new plots in token order, once, and stay there after a restart', async () => {
+  const w = world();
+  try {
+    // colony.json from before the plots changed meaning (a start, no layout): recipe-box, the busiest, sat on plot 2, Vega's desk on 0 (from before Vega had no district)
+    const recipe = '/Users/alex/code/recipe-box', garden = '/Users/alex/code/garden-planner';
+    const gardenLog = join(w.folder(w.tree('qaaaa0001')), 'a.jsonl');
+    writeFileSync(gardenLog, '');
+    writeFileSync(join(w.configDir, 'colony.json'), JSON.stringify({ files: {}, totals: { [VEGA]: 500, [garden]: 9000, [recipe]: 40000 }, plots: { [VEGA]: 0, [garden]: 1, [recipe]: 2 }, grew: {}, quests: {}, hold: null, since: 0, allTime: 49500 }));
+    let t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, intervalMs: 0 });
+    let v = await t.refresh();
+    assert.deepEqual(v.byProject.map(p => [p.name, p.plot]), [['recipe-box', 0], ['garden-planner', 1]], 'most tokens first, on the new plots; none for Vega');
+    await t.close();
+    const saved = JSON.parse(readFileSync(join(w.configDir, 'colony.json'), 'utf8'));
+    assert.equal(saved.layout, PLOTS_LAYOUT);
+    assert.deepEqual(saved.plots, { [recipe]: 0, [garden]: 1 });
+    assert.equal(saved.totals[VEGA], 500, 'Vega\'s spend still counted in the total');
+
+    // a restart keeps them, even once garden-planner has spent the most: a district never moves again
+    appendFileSync(gardenLog, line('msg_g1', U(0, 100000)));
+    t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, intervalMs: 0 });
+    v = await t.refresh();
+    assert.deepEqual(v.byProject.map(p => [p.name, p.plot]), [['garden-planner', 1], ['recipe-box', 0]]);
+    await t.close();
+    assert.deepEqual(JSON.parse(readFileSync(join(w.configDir, 'colony.json'), 'utf8')).plots, { [recipe]: 0, [garden]: 1 });
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
 
