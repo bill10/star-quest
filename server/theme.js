@@ -89,6 +89,8 @@ export function readTheme(dir, id, builtin = false) {
     // viewBox doesn't have
     const sceneFile = sc && fileIn(dir, sc.file, 'scene', sc.pad == null && sc.plots == null ? IMAGE : Object.fromEntries(Object.entries(IMAGE).filter(([e]) => e !== '.svg')));
     const point = p => Array.isArray(p) && p.length === 2 && p.every(n => typeof n === 'number' && n >= 0 && n <= 100);
+    // focus: which part of the art the room keeps when its shape crops it, as a CSS background-position in percent (default [50, 34])
+    if (sc?.focus != null && !point(sc.focus)) throw new Error('scene.focus: [x, y], each a percent from 0 to 100');
     if (sc?.pad != null && !point(sc.pad)) throw new Error('scene.pad: [x, y], each a percent from 0 to 100 of the art\'s width and height');
     // plots: where the colony's districts are built, one per project with tokens spent (server/tokens.js, public/colony.js),
     // the first for the project that spent the most: up to MAX_PLOTS points of open ground, as the pad's
@@ -143,7 +145,7 @@ export function readTheme(dir, id, builtin = false) {
     const theme = {
       id, builtin, name: m.name.trim(), description: m.description?.trim() ?? '',
       background: url(bgFile), veil: veilOf(bg.veil ?? '#14110e'), menuVeil: bg.menuVeil ?? 0,
-      scene: sceneFile ? { src: url(sceneFile), pad: sc.pad ?? null, plots: sc.plots ?? null, sites, paths: sc.paths ?? null, sprites: sprites ?? null } : null,
+      scene: sceneFile ? { src: url(sceneFile), focus: sc.focus ?? null, pad: sc.pad ?? null, plots: sc.plots ?? null, sites, paths: sc.paths ?? null, sprites: sprites ?? null } : null,
       accent: accentValue(m.accent) ?? DEFAULT_ACCENT, thumbnail: thumb && url(thumb),
       alt: ch.alt?.trim() || 'Vega', poses, vars, motion: ch.motion ?? 'none',
     };

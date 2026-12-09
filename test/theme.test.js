@@ -53,6 +53,8 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   // Home's scene on a desktop: Space's colony, its landing pad in the middle of it; Library keeps its hall
   assert.match(space.scene.src, /^\/themes\/space\/planet\.webp\?v=\d+$/);
   assert.deepEqual(space.scene.pad, [50.1, 48.4]);
+  // the room's crop keeps the art's left: the city's site (plot 1) shows whole, the open lot at the far right is what crops
+  assert.ok(space.scene.focus[0] <= 10 && space.scene.focus[1] === 34);
   // and the plots its districts are built on (public/colony.js), on the art's open ground
   assert.ok(space.scene.plots.length >= 6, 'room for six projects at least');
   assert.ok(space.scene.plots.every(([x, y]) => x > 5 && x < 95 && y > 25 && y < 70));
