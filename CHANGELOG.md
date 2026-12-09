@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.10.4] - 2026-12-09
+
+### Removed
+
+- **Home colony: no more shuttle on the landing pad.** The craft that landed every minute or two for no reason is gone, with its engine burn and the pad lighting up under it. The rovers, crews, blinking lights and haze carry on. A theme's `scene.pad` is still accepted.
+
 ## [0.10.3] - 2026-12-09
 
 ### Fixed
