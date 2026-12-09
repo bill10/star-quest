@@ -91,6 +91,9 @@ export function readTheme(dir, id, builtin = false) {
     const point = p => Array.isArray(p) && p.length === 2 && p.every(n => typeof n === 'number' && n >= 0 && n <= 100);
     // focus: which part of the art the room keeps when its shape crops it, as a CSS background-position in percent (default [50, 34])
     if (sc?.focus != null && !point(sc.focus)) throw new Error('scene.focus: [x, y], each a percent from 0 to 100');
+    // zoom: how much larger than the room the art is drawn, its top on the room's (mock.css --scene-zoom), so the room shows its
+    // upper part bigger: from 1 (the art just covers the room) to 1.5
+    if (sc?.zoom != null && !(typeof sc.zoom === 'number' && sc.zoom >= 1 && sc.zoom <= 1.5)) throw new Error('scene.zoom: a number from 1 to 1.5');
     if (sc?.pad != null && !point(sc.pad)) throw new Error('scene.pad: [x, y], each a percent from 0 to 100 of the art\'s width and height');
     // plots: where the colony's districts are built, one per project with tokens spent (server/tokens.js, public/colony.js),
     // the first for the project that spent the most: up to MAX_PLOTS points of open ground, as the pad's
@@ -156,7 +159,7 @@ export function readTheme(dir, id, builtin = false) {
     const theme = {
       id, builtin, name: m.name.trim(), description: m.description?.trim() ?? '',
       background: url(bgFile), veil: veilOf(bg.veil ?? '#14110e'), menuVeil: bg.menuVeil ?? 0,
-      scene: sceneFile ? { src: url(sceneFile), focus: sc.focus ?? null, pad: sc.pad ?? null, plots: sc.plots ?? null, sites, paths: sc.paths ?? null, sprites: sprites ?? null } : null,
+      scene: sceneFile ? { src: url(sceneFile), focus: sc.focus ?? null, zoom: sc.zoom ?? null, pad: sc.pad ?? null, plots: sc.plots ?? null, sites, paths: sc.paths ?? null, sprites: sprites ?? null } : null,
       accent: accentValue(m.accent) ?? DEFAULT_ACCENT, thumbnail: thumb && url(thumb),
       alt: ch.alt?.trim() || 'Vega', poses, vars, motion: ch.motion ?? 'none',
     };

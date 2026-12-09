@@ -53,8 +53,14 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   // Home's scene on a desktop: Space's colony, its landing pad in the middle of it; Library keeps its hall
   assert.match(space.scene.src, /^\/themes\/space\/planet\.webp\?v=\d+$/);
   assert.deepEqual(space.scene.pad, [50.1, 48.4]);
-  // the room's crop keeps the art's left: the city's site (plot 1) shows whole, the open lot at the far right is what crops
-  assert.ok(space.scene.focus[0] <= 10 && space.scene.focus[1] === 34);
+  // the room's crop keeps the art's left: the city's site (plot 1) shows whole, the open lot at the far right is what crops;
+  // not so far left that the yard's lot (plot 3) crops on a narrow desktop window (1024px)
+  assert.ok(space.scene.focus[0] >= 20 && space.scene.focus[0] <= 35);
+  // owner 12/8: "the pad stays where it is, but it will be close to the bottom instead of center": the art drawn a tenth larger,
+  // its top on the room's, so the pad shows just over a long reply's box and the colony fills the room above it; on a window
+  // wider than the art, the crop keeps the pad's own height (focus y at the pad's)
+  assert.ok(space.scene.zoom >= 1.05 && space.scene.zoom <= 1.2, `the art a little larger than the room (${space.scene.zoom})`);
+  assert.ok(Math.abs(space.scene.focus[1] - space.scene.pad[1]) < 1);
   // and the plots its districts are built on (public/colony.js), on the art's open ground
   assert.ok(space.scene.plots.length >= 6, 'room for six projects at least');
   assert.ok(space.scene.plots.every(([x, y]) => x > 5 && x < 95 && y > 25 && y < 70));
@@ -82,6 +88,20 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   space.scene.sites[1].stages.forEach((st, k) => {
     const [, y] = st.at ?? space.scene.plots[1], frameH = st.w * 1.25 * 1672 / 941, foot = y - frameH * (90 - (st.foot ?? 96)) / 100;
     assert.ok(foot < py - PAD_DEPTH - .5, `the base's stage ${k} ends at ${foot.toFixed(2)}%, behind the pad's back rim (${(py - PAD_DEPTH).toFixed(2)}%)`);
+  });
+  // owner 12/8: "New sites should appear above the pad, so it is more likely to be visible" (the box covers what is in front of
+  // it): every site starts behind the pad, its first stage's ground point (a painted site's lot, else the plot) above the pad's
+  // back rim, higher on the screen than the pad
+  space.scene.sites.forEach((s, i) => {
+    const [, y] = s.stages[0].at ?? space.scene.plots[i];
+    assert.ok(y < py - PAD_DEPTH, `plot ${i + 1} starts at ${y}%, behind the pad's back rim (${(py - PAD_DEPTH).toFixed(2)}%)`);
+  });
+  space.scene.plots.slice(3).forEach(([, y], i) => assert.ok(y < py - PAD_DEPTH, `open plot ${i + 4} (${y}%) behind the pad`));
+  // a fresh colony's lots all one size, give or take depth: a raster site is drawn at its own w wherever it stands, so each
+  // first stage's w follows its depth as the painted sites' lots do (6.6% of the art wide at the city's, 38.5% down)
+  space.scene.sites.forEach((s, i) => {
+    const [, y] = s.stages[0].at ?? space.scene.plots[i], w = s.stages[0].w ?? s.w, want = 6.6 + (y - 38.5) * .135;
+    assert.ok(Math.abs(w - want) / want < .15, `plot ${i + 1}'s lot ${w}% wide at ${y}% down, as a lot there (${want.toFixed(2)}%)`);
   });
   // every plot on its own ground: well apart from each other (a tenth of the art's width at least), none inside another's site
   const ASPECT = 941 / 1672; // planet.webp's height over its width
@@ -181,6 +201,7 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
       'svg-pad': [{ ...MINIMAL, scene: { file: 'art.svg', pad: [50, 50] } }, /scene: art\.svg is a \.svg/],
       'bad-pad': [{ ...MINIMAL, scene: { file: 'bg.png', pad: [50, 140] } }, /scene\.pad: \[x, y\]/],
       'bad-focus': [{ ...MINIMAL, scene: { file: 'bg.png', focus: [120, 5] } }, /scene\.focus: \[x, y\]/],
+      'bad-zoom': [{ ...MINIMAL, scene: { file: 'bg.png', zoom: 2 } }, /scene\.zoom: a number from 1 to 1\.5/],
       'bad-plot': [{ ...MINIMAL, scene: { file: 'bg.png', plots: [[50, 50], [-1, 20]] } }, /scene\.plots: a list of 1 to 8/],
       'bad-path': [{ ...MINIMAL, scene: { file: 'bg.png', paths: [[[50, 50]]] } }, /scene\.paths: up to 4 lines/],
       'odd-sprite': [{ ...MINIMAL, scene: { file: 'bg.png', sprites: { ship: 'bg.png' } } }, /scene\.sprites: an object of rover, worker/],
