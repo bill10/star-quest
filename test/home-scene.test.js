@@ -186,8 +186,8 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     const plotOrder = await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.stage)');
     assert.deepEqual(plotOrder, ['tower', 'low', 'scaffold', 'lot']);
     assert.deepEqual(await page.evaluate('document.querySelector(".set").colony.districts().map(d => d.plot)'), [0, 1, 2, 3], 'the plots from the first');
-    // the open lot behind the pad, the yard's scaffold, small where its buildings will rise, then the base, then the city a little nearer
-    const BACK_TO_FRONT = ['lot', 'scaffold', 'low', 'tower'];
+    // the yard's scaffold, small at the back of its site, the open lot behind the pad, then the base, then the city a little nearer
+    const BACK_TO_FRONT = ['scaffold', 'lot', 'low', 'tower'];
     assert.deepEqual(ds.map(d => d.stage), BACK_TO_FRONT, 'in the page back to front');
     assert.ok(ds.every((d, k) => !k || d.y >= ds[k - 1].y - 1), 'each further down the art than the one before');
     // each one a building painted in the art, at its stage: its frame of the building's sheet (owner 12/8)

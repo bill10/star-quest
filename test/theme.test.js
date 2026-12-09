@@ -53,8 +53,9 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   // Home's scene on a desktop: Space's colony, its landing pad in the middle of it; Library keeps its hall
   assert.match(space.scene.src, /^\/themes\/space\/planet\.webp\?v=\d+$/);
   assert.deepEqual(space.scene.pad, [50.1, 48.4]);
-  // the room's crop keeps the art's left: the city's site (plot 1) shows whole, the open lot at the far right is what crops
-  assert.ok(space.scene.focus[0] <= 15);
+  // the room's crop keeps the art's left: the city's site (plot 1) shows whole, the open lot at the far right is what crops;
+  // not so far left that the yard's lot (plot 3) crops on a narrow desktop window (1024px)
+  assert.ok(space.scene.focus[0] >= 20 && space.scene.focus[0] <= 35);
   // owner 12/8: "the pad stays where it is, but it will be close to the bottom instead of center": the art drawn a tenth larger,
   // its top on the room's, so the pad shows just over a long reply's box and the colony fills the room above it; on a window
   // wider than the art, the crop keeps the pad's own height (focus y at the pad's)
@@ -96,6 +97,12 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
     assert.ok(y < py - PAD_DEPTH, `plot ${i + 1} starts at ${y}%, behind the pad's back rim (${(py - PAD_DEPTH).toFixed(2)}%)`);
   });
   space.scene.plots.slice(3).forEach(([, y], i) => assert.ok(y < py - PAD_DEPTH, `open plot ${i + 4} (${y}%) behind the pad`));
+  // a fresh colony's lots all one size, give or take depth: a raster site is drawn at its own w wherever it stands, so each
+  // first stage's w follows its depth as the painted sites' lots do (6.6% of the art wide at the city's, 38.5% down)
+  space.scene.sites.forEach((s, i) => {
+    const [, y] = s.stages[0].at ?? space.scene.plots[i], w = s.stages[0].w ?? s.w, want = 6.6 + (y - 38.5) * .135;
+    assert.ok(Math.abs(w - want) / want < .15, `plot ${i + 1}'s lot ${w}% wide at ${y}% down, as a lot there (${want.toFixed(2)}%)`);
+  });
   // every plot on its own ground: well apart from each other (a tenth of the art's width at least), none inside another's site
   const ASPECT = 941 / 1672; // planet.webp's height over its width
   const frame = (i, [x, y] = space.scene.plots[i], s = space.scene.sites[i]) => {
