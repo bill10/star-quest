@@ -296,7 +296,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await app.colony.refresh();
     await page.until('document.querySelector(".colony .district.rise")', 3000);
     assert.equal(await page.evaluate('document.querySelector(".colony .district.land")?.dataset.stage'), 'scaffold', 'the tokens landing pulse');
-    assert.deepEqual(await page.evaluate('(g => [g.textContent, getComputedStyle(g).animationName])(document.querySelector(".colony .district.land .gain"))'), ['+90k', 'gain-up'], 'and float their count up');
+    assert.deepEqual(await page.evaluate('(g => [g.textContent, getComputedStyle(g).animationName])(document.querySelector(".colony .district.land .spend"))'), ['−90k', 'spend-up'], 'and float their count up');
     assert.equal(await page.evaluate('document.querySelector(".colony .district.rise").dataset.stage'), 'scaffold');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.rise .sprite:not(.old)")).animationName'), 'rise-up, rise-in', 'it rises and fades in over the stage it was');
     assert.equal(await page.evaluate('document.querySelector(".district.rise .sprite.old")?.dataset.stage'), 'lot');
