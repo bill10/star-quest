@@ -5,7 +5,7 @@
 // fails_when: a stage's threshold moves without its docs, a painted site gets anything drawn in SVG over it (a work crane or any other prop), a project with no tokens yet shows anything but an empty lot, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CREW, crewHtml, exactTokens, headingView, lookOf, PAD, rasterSprite, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
+import { boxMap, CREW, crewHtml, exactTokens, headingView, lookOf, PAD, rasterSprite, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
 
 test('five stages from the colony\'s start: an empty lot, scaffold, low building, tower, complete in about a month', () => {
   assert.deepEqual(STAGES.map(s => [s.name, s.at]), [['lot', 0], ['scaffold', 30e3], ['low', 2e6], ['tower', 10e6], ['crowned', 40e6]]);
@@ -59,6 +59,16 @@ test('a big painted site starts as the open ground\'s small lot and grows: a sta
   const old = rasterSprite(site, 1, true, 7 / 35);
   assert.match(old, /left:40\.00%;top:72\.00%;width:20\.00%;height:20\.00%/);
   assert.ok(!frames[2].includes('width:'), 'a frame its box\'s size draws as before');
+  // and from a lot that stood elsewhere on the art, the old frame (and the land's flare and count) stays on its own spot:
+  // its ground point mapped into the new box, the same point of the art
+  const move = boxMap(site, 1, 2, [17, 55], .5);
+  assert.deepEqual(boxMap(site, 2, 3, [17, 55], .5)([30, 40]), [30, 40], 'boxes the same: nothing moves');
+  const [gx, gy] = move([50, 90]);
+  assert.ok(Math.abs(gx - (50 + 3 / 35 * 100)) < 1e-9 && Math.abs(gy - (90 + (40 - 55) * .5 / (1.25 * 35) * 100)) < 1e-9);
+  assert.match(rasterSprite(site, 1, true, 7 / 35, move([0, 0])), new RegExp(`left:${(gx - 10).toFixed(2)}%;top:${(gy - 18).toFixed(2)}%;width:20\\.00%`));
+  // a small building in the big frame: its crew on the ground at its foot, not the frame's
+  const footed = { ...site, stages: site.stages.map((st, i) => (i === 2 ? { ...st, foot: 72 } : st)) };
+  assert.deepEqual([...crewHtml(2, footed).matchAll(/top:([\d.]+)%/g)].map(m => +m[1]), [67, 72, 70.5]);
 });
 
 test('the readout: short in the corner, exact on hover', () => {
