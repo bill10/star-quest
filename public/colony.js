@@ -10,7 +10,10 @@
 //   painted in the planet art (owner 12/8: "the site you created looks much worse than the sites already on the planet, why
 //   not just use the site already there?"): the art shows their ground worked bare, and each stage is that building cut out
 //   of the art (crowned) or edited from it, frames of a raster sheet (scene.sites; rasterSprite), frame 0 the empty lot
-//   (graded ground, survey stakes and string, lamps and a flag, no building). A theme with plots but no
+//   (graded ground, survey stakes and string, lamps and a flag, no building). The first three are the art's three painted
+//   sites, one project each (owner 12/8: "3 projects are squeezed into one site... There is already three sites on the
+//   ground - they are not used"): the city, the central base round the landing pad, the construction yard, each a whole
+//   complex on one sheet, hovered anywhere on it (span) and worked at the art's size (--u). A theme with plots but no
 //   sites gets the colony's own SVG sprites (spriteSvg).
 // - The pour (owner 12/7: "It doesn't need to send a rocket for every message I send... if I send a message for project
 //   A, then A's site starts building with tokens 'pour' into it"; Vega 12/7: "must be obvious at a glance"): on a send, a
@@ -175,6 +178,9 @@ export function rasterSprite(site, stage, old = false) {
     + st.lights.map(p => `<b class="w" style="${at(p)}"></b>`).join('')
     + (st.beacon ? `<b class="beacon" style="${at(st.beacon)}"></b>` : '') + '</i>';
 }
+// A painted site's work (its crew, sparks, steam, lit windows) is drawn as on a building this share of the art wide, so a
+// wide site (a whole city on one sheet) has workers the art's size, not its box's
+export const EFFECT_W = .105;
 // Where a stage's work is, and its top, in percent of its box: a painted site's own, else the SVG sprite's
 const hotOf = (site, stage) => (site ? [site.stages[stage].hot[0] * .8, site.stages[stage].hot[1]] : HOT[stage]);
 export const spriteSvg = stage => `<svg viewBox="0 0 80 100" class="sprite" data-stage="${STAGES[stage].name}" focusable="false">${SPRITES[stage]()}</svg>`;
@@ -234,9 +240,13 @@ export const CREW = [
 // air where a drawn scaffold's work was
 export function crewHtml(stage, site = null) {
   const c = { ...CREW[stage] }, u = n => (n / 80).toFixed(4); // a box unit in --s (the box is 80 units wide)
-  if (site) { const x = site.stages[stage].hot[0] * .8; c.weld = [x, 91, x > 40 ? -1 : 1]; }
+  const hx = site ? site.stages[stage].hot[0] * .8 : null;
+  if (site) c.weld = [hx, 91, hx > 40 ? -1 : 1];
+  // across a painted site, the crew stands round its work, as far from it as on a building the art's size (--u), not spread
+  // over a whole complex's box
+  const left = x => (site ? `calc(var(--hx) + ${((x - hx) / .8).toFixed(2)}% * var(--u, 1))` : `${(x / .8).toFixed(2)}%`);
   // a pacer starts at the left end of its walk, facing right (mock.css crew-turn turns it round half way)
-  const man = (role, a, b = a, face = 1) => { const [[x, y], [x1, y1]] = b[0] < a[0] ? [b, a] : [a, b]; return `<i class="${role}${y < 85 ? ' aloft' : ''}" style="left:${(x / .8).toFixed(2)}%;top:${y}%;--dx:${u(x1 - x)};--dy:${u(y1 - y)}"><b class="crew-face${face < 0 ? ' left' : ''}"><b class="crew-reel"></b></b></i>`; };
+  const man = (role, a, b = a, face = 1) => { const [[x, y], [x1, y1]] = b[0] < a[0] ? [b, a] : [a, b]; return `<i class="${role}${y < 85 ? ' aloft' : ''}" style="left:${left(x)};top:${y}%;--dx:${u(x1 - x)};--dy:${u(y1 - y)}"><b class="crew-face${face < 0 ? ' left' : ''}"><b class="crew-reel"></b></b></i>`; };
   return man('welder', c.weld, undefined, c.weld[2]) + man('carrier', ...c.carry) + man('walker', ...c.walk);
 }
 
@@ -303,8 +313,11 @@ export function createColony({ set, art, total, source = () => null }) {
     d.el.style.left = `${p.x}px`;
     d.el.style.top = `${p.y}px`;
     // a painted site at the art's own scale (its sheet's frame is w percent of the art wide); a drawn one smaller toward the horizon
-    const site = siteOf(d.plot);
-    d.el.style.setProperty('--s', `${(p.nw * p.k * (site ? site.w / 100 : .095 * depthAt(at[1]))).toFixed(1)}px`);
+    const site = siteOf(d.plot), s = p.nw * p.k * (site ? site.w / 100 : .095 * depthAt(at[1]));
+    d.el.style.setProperty('--s', `${s.toFixed(1)}px`);
+    // --u: what its work is drawn at (crew, sparks, steam, lit windows), as a share of its box: a whole painted complex
+    // (a city, a base) is a wide box, but its workers are the art's size, as on a single building's
+    d.el.style.setProperty('--u', (site ? Math.min(1, p.nw * p.k * EFFECT_W / s) : 1).toFixed(3));
   }
   function draw(d, stage, from = null) {
     d.drawn = stage; // the stage its sprite shows (d.stage runs ahead of it while a rise waits for the pulse)
@@ -317,7 +330,12 @@ export function createColony({ set, art, total, source = () => null }) {
       : `${was ? spriteSvg(from).replace('class="sprite"', 'class="sprite old"') : ''}${spriteSvg(stage)}`;
     d.el.querySelector('.crew').innerHTML = scene()?.sprites?.worker ? crewHtml(stage, site) : ''; // painted workers, if the theme has them
     const [hx, hy] = hotOf(site, stage);
-    if (site) d.el.style.setProperty('--top', `${site.stages[stage].top}%`); // its hover target starts at the building's top
+    if (site) { // its hover target starts at the building's top and spans the site (a whole complex's, wider than a building's)
+      d.el.style.setProperty('--top', `${site.stages[stage].top}%`);
+      const [l, r] = site.span ?? [18, 82];
+      d.el.style.setProperty('--hl', `${l}%`);
+      d.el.style.setProperty('--hr', `${100 - r}%`);
+    }
     d.el.style.setProperty('--hx', `${hx / .8}%`);
     d.el.style.setProperty('--hy', `${hy}%`);
     // a few of its lit windows go dark now and then, each on its own slow clock (mock.css .w.blink)
