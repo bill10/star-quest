@@ -2352,7 +2352,7 @@ body.space { background: #0b0908; }
   .colony .painted .halo { z-index: 1; left: calc(-38% * var(--u, 1)); right: calc(-38% * var(--u, 1)); }
   .colony .flare, .colony .ring, .colony .spend, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .rover, .colony .haze, .colony .pad-glow { display: none; }
   /* a send that names no project pours onto the landing pad (colony.js PAD); under reduced motion its glow alone shows, still */
-  .colony .pad-glow.lit { display: block; position: absolute; aspect-ratio: 3 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 128 / .45), transparent); opacity: .85; }
+  .colony .pad-glow.lit { display: block; position: absolute; z-index: 2; aspect-ratio: 3 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 128 / .45), transparent); opacity: .85; }
   .colony-total:hover { opacity: 1; color: var(--ink); }
   /* a site's crew (colony.js crewHtml): painted workers, about as tall as the art's own, at the work while tokens pour or
      trickle into it; when it is quiet they go in, but on a site still being built one stays out, standing. A worker's frames
@@ -2411,7 +2411,7 @@ body.space { background: #0b0908; }
   .colony .district:is(.busy, .winding) .crew .walker .crew-reel { animation: crew-walk .72s steps(1, end) infinite; }
   .colony .district:is(.busy, .winding) .crew .carrier .crew-reel { animation: crew-carry .6s steps(1, end) infinite; }
   .colony .district:is(.busy, .winding) .crew .welder .crew-reel { animation: crew-weld 1.4s steps(1, end) infinite; }
-  @keyframes crew-pace { 0%, 100% { translate: 0 0; } 50% { translate: calc(var(--dx) * var(--s)) calc(var(--dy) * var(--s)); } }
+  @keyframes crew-pace { 0%, 100% { translate: 0 0; } 50% { translate: calc(var(--dx) * var(--e)) calc(var(--dy) * var(--e)); } }
   @keyframes crew-turn { 0% { scale: 1 1; } 50% { scale: -1 1; } }
   @keyframes crew-walk { 0% { translate: 0 0; } 25% { translate: -12.5% 0; } 50% { translate: -25% 0; } 75% { translate: -12.5% 0; } }
   @keyframes crew-carry { 0% { translate: -37.5% 0; } 50% { translate: -50% 0; } }
@@ -2421,7 +2421,7 @@ body.space { background: #0b0908; }
   .colony .district.land .flare { animation: land 1.4s ease-out both; }
   .colony .district.land .sprites { animation: land-lift 1.4s cubic-bezier(.3, 0, .2, 1) both; }
   /* and a ring runs out over its ground, and what it spent floats up from the work and fades (colony.js: "−42k") */
-  .colony .district.land .ring { display: block; position: absolute; left: -30%; right: -30%; top: 90%; aspect-ratio: 3.2 / 1; translate: 0 -50%; border-radius: 50%; border: max(2px, calc(var(--s) * .018)) solid rgb(255 228 168 / .95); box-shadow: 0 0 12px rgb(255 200 110 / .7), inset 0 0 10px rgb(255 200 110 / .5); animation: ring-out 1.2s cubic-bezier(.2, .6, .3, 1) both; }
+  .colony .district.land .ring { display: block; position: absolute; left: calc(-30% * var(--u, 1)); right: calc(-30% * var(--u, 1)); top: 90%; aspect-ratio: 3.2 / 1; translate: 0 -50%; border-radius: 50%; border: max(2px, calc(var(--e) * .018)) solid rgb(255 228 168 / .95); box-shadow: 0 0 12px rgb(255 200 110 / .7), inset 0 0 10px rgb(255 200 110 / .5); animation: ring-out 1.2s cubic-bezier(.2, .6, .3, 1) both; }
   @keyframes ring-out { 0% { opacity: 1; transform: scale(.25); } 100% { opacity: 0; transform: scale(1.35); } }
   .colony .district.land .spend { display: block; position: absolute; left: var(--gx, var(--hx)); top: var(--gy, var(--hy)); translate: -50% -100%; color: #ffb866; font: 600 max(1.1rem, calc(var(--e) * .17)) / 1 var(--mono); letter-spacing: .02em; white-space: nowrap; text-shadow: 0 0 6px rgb(255 190 90 / .9), 0 0 16px rgb(255 170 70 / .6), 0 1px 2px rgb(0 0 0 / .6); animation: spend-up 1.5s cubic-bezier(.2, .7, .3, 1) both; }
   @keyframes spend-up { 0% { opacity: 0; transform: translateY(10%) scale(.8); } 14% { opacity: 1; transform: translateY(-40%) scale(1.08); } 30% { transform: translateY(-80%) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-260%); } }
@@ -2456,7 +2456,7 @@ body.space { background: #0b0908; }
   .colony .rover.painted { aspect-ratio: 5 / 4; }
   .colony .rover.painted .view { position: absolute; inset: 0; background-size: 500% 100%; background-repeat: no-repeat; opacity: 0; filter: brightness(.86) saturate(.9); }
   .colony .rover.painted .shadow { position: absolute; left: 12%; right: 12%; top: 66%; height: 24%; border-radius: 50%; background: radial-gradient(closest-side, rgb(8 9 22 / .6), rgb(8 9 22 / 0)); }
-  .colony .pad-glow { display: block; position: absolute; aspect-ratio: 3 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 128 / .45), transparent); opacity: 0; }
+  .colony .pad-glow { display: block; position: absolute; z-index: 2; aspect-ratio: 3 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 128 / .45), transparent); opacity: 0; }
   /* the haze: a mist along the horizon and a faint dust over the field, drifting slowly either way */
   .colony .haze { display: block; position: absolute; aspect-ratio: 5 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(168 180 222 / .2), transparent); animation: haze-drift 150s ease-in-out infinite alternate; }
   .colony .haze.near { aspect-ratio: 4 / 1; background: radial-gradient(closest-side, rgb(196 186 168 / .1), transparent); animation-duration: 110s; animation-direction: alternate-reverse; }

@@ -154,10 +154,29 @@ test('per project: each worker\'s toward its quest\'s repo (gone worktrees too),
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
 
-test('only the theme\'s plots are given: one past them (given on a theme with more) is freed, and its project waits or takes an empty lot', () => {
-  // Space has six plots: plots 6 and 7 from an eight-plot layout are never drawn, so they are taken back
-  const plots = assignPlots({ a: 9, b: 8, c: 7, d: 0 }, { a: 0, b: 6, c: 7, d: 1 }, 2);
-  assert.deepEqual(plots, { a: 0, b: 1 }, 'b, the busier, takes empty lot d\'s plot; c waits');
+test('only the theme\'s plots are given: one past them (given on a theme with more) is kept, not drawn, and given to nobody else', () => {
+  // on a two-plot theme, b and c keep plots 6 and 7 for a theme that has them; a new project takes only a plot this one has
+  assert.deepEqual(assignPlots({ a: 9, b: 8, c: 7, d: 0, e: 5 }, { a: 0, b: 6, c: 7, d: 1 }, 2), { a: 0, b: 6, c: 7, e: 1 }, 'e, with tokens, takes empty lot d\'s plot; b and c are not moved');
+  assert.deepEqual(assignPlots({ a: 9, f: 1 }, { a: 0 }, 2), { a: 0, f: 1 });
+});
+
+test('a theme switch moves no district: plots the smaller theme lacks are kept, and stand again on the larger', async () => {
+  const w = world();
+  try {
+    writeFileSync(join(w.folder(w.tree('qaaaa0001')), 'a.jsonl'), line('msg_g1', U(0, 900)));
+    writeFileSync(join(w.folder(w.tree('qaaaa0003')), 'c.jsonl'), line('msg_r1', U(0, 500)));
+    let n = 6;
+    const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, plotCount: () => n, intervalMs: 0 });
+    const plots = v => v.byProject.map(p => [p.name, p.plot]);
+    assert.deepEqual(plots(await t.refresh()), [['garden-planner', 0], ['recipe-box', 1]]);
+    n = 1; // a one-plot theme: recipe-box is not drawn, but keeps its plot
+    assert.deepEqual(plots(await t.refresh()), [['garden-planner', 0], ['recipe-box', null]]);
+    n = 0; // a theme with no plots (Library): no colony, nothing handed out or taken back
+    assert.deepEqual(plots(await t.refresh()), [['garden-planner', null], ['recipe-box', null]]);
+    n = 6;
+    assert.deepEqual(plots(await t.refresh()), [['garden-planner', 0], ['recipe-box', 1]], 'back where they stood');
+    await t.close();
+  } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
 
 test('the counter gives only as many plots as the theme in use has', async () => {
@@ -198,6 +217,21 @@ test('plots saved on an older layout move to the new plots in token order, once,
     assert.deepEqual(v.byProject.map(p => [p.name, p.plot]), [['garden-planner', 1], ['recipe-box', 0]]);
     await t.close();
     assert.deepEqual(JSON.parse(readFileSync(join(w.configDir, 'colony.json'), 'utf8')).plots, { [recipe]: 0, [garden]: 1 });
+  } finally { rmSync(w.root, { recursive: true, force: true }); }
+});
+
+test('an older colony.json with a plot for Vega: quitting before the first count still leaves every plot to be given again', async () => {
+  const w = world();
+  try {
+    const recipe = '/Users/alex/code/recipe-box', garden = '/Users/alex/code/garden-planner';
+    writeFileSync(join(w.configDir, 'colony.json'), JSON.stringify({ files: {}, totals: { [VEGA]: 500, [garden]: 9000, [recipe]: 40000 }, plots: { [VEGA]: 0, [garden]: 1, [recipe]: 2 }, grew: {}, quests: {}, hold: null, since: 0, allTime: 49500 }));
+    // the constructor saves at once (Vega's plot let go); the server stops before any count
+    await createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, intervalMs: 0 }).close();
+    const saved = JSON.parse(readFileSync(join(w.configDir, 'colony.json'), 'utf8'));
+    assert.ok(saved.layout !== PLOTS_LAYOUT || !Object.keys(saved.plots).length, `never the new layout with the old plots (${JSON.stringify(saved)})`);
+    const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, intervalMs: 0 });
+    assert.deepEqual((await t.refresh()).byProject.map(p => [p.name, p.plot]), [['recipe-box', 0], ['garden-planner', 1]], 'most tokens first on the next start');
+    await t.close();
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
 

@@ -150,12 +150,12 @@ function transcripts(dir, depth = 0) {
 // Each project keeps the plot it was given; a new one (a known project, at zero tokens too) takes the first free plot, most
 // tokens first, then by key. With every plot taken, a project with tokens takes the plot of an empty lot (zero tokens: nothing
 // built there yet), so lots of idle repos never shut out one being worked on; a project that has built keeps its plot.
-// max: the plots the theme in use has; a plot past them (given on a theme with more) is free again, so its project takes a
-// plot that is drawn. totals: { key: tokens }, plots: { key: index } (changed in place). Returns plots
+// max: the plots the theme in use has; a plot past them (given on a theme with more) is kept but not drawn (view), so a
+// district never moves for a theme switch: back on the theme with more, it stands where it stood. New projects take only
+// plots the theme has. totals: { key: tokens }, plots: { key: index } (changed in place). Returns plots
 // VEGA never takes one, and a plot it held is let go (no other project's plot moves).
 export function assignPlots(totals, plots, max = MAX_PLOTS) {
   delete plots[VEGA];
-  for (const k of Object.keys(plots)) if (!(plots[k] < max)) delete plots[k];
   const taken = new Set(Object.values(plots));
   const waiting = Object.keys(totals).filter(k => k !== VEGA && Number.isFinite(totals[k]) && totals[k] >= 0 && plots[k] == null).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));
   for (const k of waiting) {
@@ -163,7 +163,7 @@ export function assignPlots(totals, plots, max = MAX_PLOTS) {
     while (taken.has(i)) i++;
     if (i < max) { plots[k] = i; taken.add(i); continue; }
     if (!(totals[k] > 0)) continue;
-    const lot = Object.keys(plots).filter(o => !(totals[o] > 0)).sort((a, b) => plots[b] - plots[a])[0]; // the last-placed empty lot
+    const lot = Object.keys(plots).filter(o => plots[o] < max && !(totals[o] > 0)).sort((a, b) => plots[b] - plots[a])[0]; // the last-placed empty lot
     if (lot == null) break;
     plots[k] = plots[lot];
     delete plots[lot];
@@ -183,6 +183,10 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
   let saved = null;
   try { saved = JSON.parse(readFileSync(file, 'utf8')); } catch {}
   if (saved && typeof saved === 'object') for (const k of Object.keys(data)) if (saved[k] && typeof saved[k] === 'object') data[k] = saved[k];
+  // saved on another layout (or none): every project is given its plot again at the first count, most tokens first. Cleared
+  // before anything below saves, so colony.json never holds the new layout with the old plots
+  const relaid = saved?.layout !== PLOTS_LAYOUT;
+  if (relaid) data.plots = {};
   if (Number.isFinite(saved?.since)) {
     data.since = saved.since; data.allTime = Number.isFinite(saved.allTime) ? saved.allTime : 0;
     // from when Vega had a district: its plot is let go and colony.json saved so now (no other plot moves; the next project
@@ -197,9 +201,6 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     data.totals = {}; data.plots = {}; data.hold = null;
     save();
   }
-  // saved on another layout (or none): every project is given its plot again at the first count, most tokens first
-  const relaid = saved?.layout !== PLOTS_LAYOUT;
-  if (relaid) data.plots = {};
   function save() { try { writeFileSync(`${file}.tmp`, JSON.stringify(data)); renameSync(`${file}.tmp`, file); } catch (err) { console.warn(`colony.json not saved: ${err.message}`); } }
   const projects = join(claudeDir, 'projects');
   const vegaDir = join(configDir, 'billion');
@@ -232,13 +233,16 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
   let dirty = relaid; // the hold landed outside a count, or the plots are new: colony.json is written at the next
 
   let last = '';
+  // the plots the theme in use has (Space's six); a theme with none draws no colony, so it hands out none either
+  const plotMax = () => { try { const n = plotCount(); return Number.isInteger(n) && n >= 0 ? Math.min(n, MAX_PLOTS) : MAX_PLOTS; } catch { return MAX_PLOTS; } };
   function view() {
+    const max = plotMax(), shown = k => (Number.isInteger(data.plots[k]) && data.plots[k] < max ? data.plots[k] : null);
     const byProject = Object.entries(data.totals).filter(([k, n]) => k !== VEGA && Number.isFinite(n) && n >= 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([key, tokens]) => ({ name: nameOf(key), tokens, plot: data.plots[key] ?? null }));
+      .map(([key, tokens]) => ({ name: nameOf(key), tokens, plot: shown(key) }));
     const t = now(), recent = Object.entries(data.grew).filter(([k, at]) => k !== VEGA && data.totals[k] > 0 && t - at < ACTIVE_MS).sort((a, b) => b[1] - a[1])[0];
     const activeKey = recent ? recent[0] : null;
     // active: its name; activePlot: which district it is (two repos may share a folder name)
-    const plotOf = k => (Number.isInteger(data.plots[k]) ? data.plots[k] : null);
+    const plotOf = shown;
     let pour = null;
     if (turn) {
       const keys = data.hold?.keys ?? [], plots = [...new Set(keys.filter(k => k !== VEGA).map(plotOf).filter(p => p != null))];
@@ -246,7 +250,7 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     }
     const trickle = [...new Set(cards().filter(c => c?.state === 'in-progress' && !c.gone && typeof c.repo === 'string').map(c => plotOf(keyFor(c.repo))).filter(p => p != null))].sort((a, b) => a - b);
     // total: every token spent, all time, Vega's own too (the corner's readout); byProject: the districts only
-    return { type: 'colony-state', total: data.allTime, byProject, active: activeKey && nameOf(activeKey), activePlot: activeKey ? data.plots[activeKey] ?? null : null, pour, trickle };
+    return { type: 'colony-state', total: data.allTime, byProject, active: activeKey && nameOf(activeKey), activePlot: activeKey ? shown(activeKey) : null, pour, trickle };
   }
   // Tell the pages now if what they show changed (a turn began or ended, it touched a project, a worker started)
   function announce() {
@@ -295,9 +299,8 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
     if (settle() || dirty) changed = true;
     dirty = false;
     const plots = JSON.stringify(data.plots);
-    let max = MAX_PLOTS;
-    try { const n = plotCount(); if (Number.isInteger(n) && n > 0) max = Math.min(n, MAX_PLOTS); } catch {}
-    assignPlots(data.totals, data.plots, max);
+    const max = plotMax();
+    if (max > 0) assignPlots(data.totals, data.plots, max);
     if (JSON.stringify(data.plots) !== plots) changed = true;
     if (changed && !closed) save();
     return changed;

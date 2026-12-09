@@ -37,8 +37,11 @@ test('a painted site: each stage its own frame of the building\'s sheet, its lit
   assert.match(rasterSprite(site, 2, true), /^<i class="sprite raster old" data-stage="low"/, 'the stage it rises from, to crossfade');
   assert.ok(frames.every(f => !f.includes('<svg')), 'raster or nothing: no SVG prop over the painted art');
   // its crew: the welder on the ground below its own work, never up where a drawn scaffold's was
-  const welder = i => crewHtml(i, site).match(/class="welder[^"]*" style="left:([\d.]+)%;top:([\d.]+)%/);
-  assert.ok(STAGES.every((_, i) => !welder(i)[0].includes('aloft') && welder(i)[2] === '91' && welder(i)[1] === '50.00'));
+  const welder = i => crewHtml(i, site).match(/class="welder[^"]*" style="left:calc\(var\(--hx\) \+ (-?[\d.]+)% \* var\(--u, 1\)\);top:([\d.]+)%/);
+  assert.ok(STAGES.every((_, i) => !welder(i)[0].includes('aloft') && welder(i)[2] === '91' && welder(i)[1] === '0.00'), 'at its work');
+  // the others round it, as far off as on a building the art's size, however wide the site's box (--u)
+  const others = [...crewHtml(4, site).matchAll(/class="(carrier|walker)[^"]*" style="left:calc\(var\(--hx\) \+ (-?[\d.]+)% \* var\(--u, 1\)\)/g)];
+  assert.equal(others.length, 2);
   assert.match(crewHtml(1), /class="welder aloft"/, 'a drawn scaffold\'s welder still works up on it');
 });
 

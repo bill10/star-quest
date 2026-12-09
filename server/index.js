@@ -12,7 +12,7 @@ import { createBulletin, bulletinTimes } from './bulletin.js';
 import { createToolStreams, handleMcpMessage, TOOLS } from './mcp.js';
 import { HOOK_EVENTS, HOOK_SPOOL, saveToolNames, startBillion } from './billion.js';
 import { createTurns } from './turns.js';
-import { createTokens, MAX_PLOTS } from './tokens.js';
+import { createTokens } from './tokens.js';
 import { callTargets, POUR_TOOLS } from './pour.js';
 import { VEGA_HOOKS, readSpool } from './vega-hook.js';
 import { createQuests, isVegaRoutine } from './quests.js';
@@ -185,7 +185,7 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     return runs.length && Date.parse(runs[0]) > clock() ? runs[0] : null;
   };
   // The colony's resource on Home (server/tokens.js): the tokens Claude Code spent per project, from its transcripts' usage numbers
-  colony = createTokens({ configDir, claudeDir: colonyOpts.claudeDir ?? skillOpts.claudeDir, cards: () => quests.cards(), repos: () => quests.repos(), plotCount: () => currentTheme(configDir)?.scene?.plots?.length ?? MAX_PLOTS, now: clock, onChange: broadcast, ...colonyOpts });
+  colony = createTokens({ configDir, claudeDir: colonyOpts.claudeDir ?? skillOpts.claudeDir, cards: () => quests.cards(), repos: () => quests.repos(), plotCount: () => currentTheme(configDir)?.scene?.plots?.length ?? 0, now: clock, onChange: broadcast, ...colonyOpts });
   bulletin = createBulletin({ configDir, chat, billion: () => billion, broadcast, times: bulletinTimes(readConfig(configDir).bulletinTimes), now: clock, routine });
   // Vega's heartbeat: an operating cycle every 30 minutes, every 3 while its quests move
   const wake = createWake({ configDir, billion: () => billion, busy: since => quests.busy(since), now: clock,

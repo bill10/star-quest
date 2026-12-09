@@ -240,9 +240,13 @@ export const CREW = [
 // air where a drawn scaffold's work was
 export function crewHtml(stage, site = null) {
   const c = { ...CREW[stage] }, u = n => (n / 80).toFixed(4); // a box unit in --s (the box is 80 units wide)
-  if (site) { const x = site.stages[stage].hot[0] * .8; c.weld = [x, 91, x > 40 ? -1 : 1]; }
+  const hx = site ? site.stages[stage].hot[0] * .8 : null;
+  if (site) c.weld = [hx, 91, hx > 40 ? -1 : 1];
+  // across a painted site, the crew stands round its work, as far from it as on a building the art's size (--u), not spread
+  // over a whole complex's box
+  const left = x => (site ? `calc(var(--hx) + ${((x - hx) / .8).toFixed(2)}% * var(--u, 1))` : `${(x / .8).toFixed(2)}%`);
   // a pacer starts at the left end of its walk, facing right (mock.css crew-turn turns it round half way)
-  const man = (role, a, b = a, face = 1) => { const [[x, y], [x1, y1]] = b[0] < a[0] ? [b, a] : [a, b]; return `<i class="${role}${y < 85 ? ' aloft' : ''}" style="left:${(x / .8).toFixed(2)}%;top:${y}%;--dx:${u(x1 - x)};--dy:${u(y1 - y)}"><b class="crew-face${face < 0 ? ' left' : ''}"><b class="crew-reel"></b></b></i>`; };
+  const man = (role, a, b = a, face = 1) => { const [[x, y], [x1, y1]] = b[0] < a[0] ? [b, a] : [a, b]; return `<i class="${role}${y < 85 ? ' aloft' : ''}" style="left:${left(x)};top:${y}%;--dx:${u(x1 - x)};--dy:${u(y1 - y)}"><b class="crew-face${face < 0 ? ' left' : ''}"><b class="crew-reel"></b></b></i>`; };
   return man('welder', c.weld, undefined, c.weld[2]) + man('carrier', ...c.carry) + man('walker', ...c.walk);
 }
 

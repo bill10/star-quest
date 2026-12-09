@@ -126,6 +126,9 @@ test('desktop Home: a send that names no project pours a short burst onto the pa
     const aim = await page.evaluate(`(() => { const [s] = document.querySelector(".set").colony.pour(), g = document.querySelector(".colony .pad-glow").getBoundingClientRect(); return { to: s.to, pad: { x: g.left + g.width / 2, y: g.top + g.height / 2 } }; })()`);
     assert.ok(Math.hypot(aim.to.x - aim.pad.x, aim.to.y - aim.pad.y) < 3, `onto the pad (${JSON.stringify(aim)})`);
     assert.ok(await page.evaluate(padGlowing), 'the pad glows');
+    // over the central base's sheet, whose painting the pad is part of (a district is drawn in z-index auto's order, after it)
+    assert.deepEqual(await page.evaluate(`(() => { const g = document.querySelector(".colony .pad-glow");
+      return [+getComputedStyle(g).zIndex > 0, [...document.querySelectorAll(".colony .district")].every(x => getComputedStyle(x).zIndex === "auto")]; })()`), [true, true], 'the glow shows over the base');
     assert.equal(await page.evaluate(pouring), '', 'no site works for it');
     await page.until('!document.querySelector(".set").colony.pour().length', 9000);
     await new Promise(r => setTimeout(r, 1000));
