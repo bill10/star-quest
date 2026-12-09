@@ -2350,6 +2350,10 @@ body.space { background: #0b0908; }
      it), not behind where only the ground round the sheet would catch it, and reaches only a little past a wide site's sides */
   .colony .painted .glow { z-index: 1; left: calc(-45% * var(--u, 1)); right: calc(-45% * var(--u, 1)); }
   .colony .painted .halo { z-index: 1; left: calc(-38% * var(--u, 1)); right: calc(-38% * var(--u, 1)); }
+  /* a stage whose building ends above its frame's ground point (theme.json foot, colony.js --foot): its light pools at that foot
+     and fades out just below it, so it never lights what stands in front (Space's landing pad, before the base: owner 12/8) */
+  .colony .painted.footed .glow { top: calc(var(--foot) - 72%); bottom: calc(92% - var(--foot)); }
+  .colony .painted.footed .halo { top: calc(var(--foot) - 12%); }
   .colony .flare, .colony .ring, .colony .spend, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .rover, .colony .haze, .colony .pad-glow { display: none; }
   /* a send that names no project pours onto the landing pad (colony.js PAD); under reduced motion its glow alone shows, still */
   .colony .pad-glow.lit { display: block; position: absolute; z-index: 2; aspect-ratio: 3 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 128 / .45), transparent); opacity: .85; }
@@ -2422,6 +2426,7 @@ body.space { background: #0b0908; }
   .colony .district.land .sprites { animation: land-lift 1.4s cubic-bezier(.3, 0, .2, 1) both; }
   /* and a ring runs out over its ground, and what it spent floats up from the work and fades (colony.js: "−42k") */
   .colony .district.land .ring { display: block; position: absolute; left: calc(-30% * var(--u, 1)); right: calc(-30% * var(--u, 1)); top: 90%; aspect-ratio: 3.2 / 1; translate: 0 -50%; border-radius: 50%; border: max(2px, calc(var(--e) * .018)) solid rgb(255 228 168 / .95); box-shadow: 0 0 12px rgb(255 200 110 / .7), inset 0 0 10px rgb(255 200 110 / .5); animation: ring-out 1.2s cubic-bezier(.2, .6, .3, 1) both; }
+  .colony .district.painted.footed.land .ring { top: var(--foot); }
   @keyframes ring-out { 0% { opacity: 1; transform: scale(.25); } 100% { opacity: 0; transform: scale(1.35); } }
   .colony .district.land .spend { display: block; position: absolute; left: var(--gx, var(--hx)); top: var(--gy, var(--hy)); translate: -50% -100%; color: #ffb866; font: 600 max(1.1rem, calc(var(--e) * .17)) / 1 var(--mono); letter-spacing: .02em; white-space: nowrap; text-shadow: 0 0 6px rgb(255 190 90 / .9), 0 0 16px rgb(255 170 70 / .6), 0 1px 2px rgb(0 0 0 / .6); animation: spend-up 1.5s cubic-bezier(.2, .7, .3, 1) both; }
   @keyframes spend-up { 0% { opacity: 0; transform: translateY(10%) scale(.8); } 14% { opacity: 1; transform: translateY(-40%) scale(1.08); } 30% { transform: translateY(-80%) scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-260%); } }

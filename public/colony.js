@@ -372,6 +372,11 @@ export function createColony({ set, art, total, source = () => null }) {
       d.el.style.setProperty('--hl', `${l}%`);
       d.el.style.setProperty('--hr', `${100 - r}%`);
       d.el.style.setProperty('--hb', `${100 - (site.stages[stage].foot ?? 96)}%`); // down to its foot, not the whole frame's
+      // its work light and landing ring on its own ground, at its foot, not the frame's ground point: a building standing back
+      // in a big frame (the base behind the landing pad) lights its own ground, not what is in front of it (mock.css .footed)
+      const foot = site.stages[stage].foot;
+      d.el.classList.toggle('footed', foot != null);
+      d.el.style.setProperty('--foot', foot != null ? `${foot}%` : '');
     }
     d.el.style.setProperty('--hx', `${hx / .8}%`);
     d.el.style.setProperty('--hy', `${hy}%`);
