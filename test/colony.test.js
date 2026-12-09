@@ -5,7 +5,7 @@
 // fails_when: a stage's threshold moves without its docs, a painted site gets anything drawn in SVG over it (a work crane or any other prop), a project with no tokens yet shows anything but an empty lot, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CREW, crewHtml, exactTokens, headingView, PAD, rasterSprite, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
+import { boxMap, CREW, crewHtml, exactTokens, headingView, lookOf, PAD, rasterSprite, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
 
 test('five stages from the colony\'s start: an empty lot, scaffold, low building, tower, complete in about a month', () => {
   assert.deepEqual(STAGES.map(s => [s.name, s.at]), [['lot', 0], ['scaffold', 30e3], ['low', 2e6], ['tower', 10e6], ['crowned', 40e6]]);
@@ -43,6 +43,32 @@ test('a painted site: each stage its own frame of the building\'s sheet, its lit
   const others = [...crewHtml(4, site).matchAll(/class="(carrier|walker)[^"]*" style="left:calc\(var\(--hx\) \+ (-?[\d.]+)% \* var\(--u, 1\)\)/g)];
   assert.equal(others.length, 2);
   assert.match(crewHtml(1), /class="welder aloft"/, 'a drawn scaffold\'s welder still works up on it');
+});
+
+// owner 12/8: "shouldn't the sites start with similar size, and then the one with more tokens grow bigger and taller?"
+test('a big painted site starts as the open ground\'s small lot and grows: a stage may draw from another sheet, at another size and spot', () => {
+  const lot = { sheet: '/s/lot.webp', w: 7, at: [20, 40], span: [18, 82] };
+  const site = { sheet: '/s/city.webp', w: 35, span: [3, 90], stages: STAGES.map((_, i) => ({ hot: [50, 50], top: 30, lights: [], beacon: null, ...(i < 2 ? { ...lot, frame: i } : i < 4 ? { span: [30, 70] } : {}) })) };
+  assert.deepEqual(STAGES.map((_, i) => lookOf(site, i).w), [7, 7, 35, 35, 35], 'small, then the site\'s whole frame');
+  assert.deepEqual(STAGES.map((_, i) => lookOf(site, i).at), [[20, 40], [20, 40], null, null, null], 'the lot where its building will rise, else the plot');
+  assert.deepEqual(STAGES.map((_, i) => lookOf(site, i).span), [[18, 82], [18, 82], [30, 70], [30, 70], [3, 90]], 'hovered over what is built');
+  const frames = STAGES.map((_, i) => rasterSprite(site, i));
+  assert.deepEqual(frames.map(f => f.match(/url\('([^']+)'\)/)[1]), ['/s/lot.webp', '/s/lot.webp', '/s/city.webp', '/s/city.webp', '/s/city.webp']);
+  assert.deepEqual(frames.map(f => f.match(/background-position:(\d+)% 0/)[1]), ['0', '25', '50', '75', '100']);
+  // rising from the lot, the old frame is drawn its own size in the new box, round the same ground point (50% 90%)
+  const old = rasterSprite(site, 1, true, 7 / 35);
+  assert.match(old, /left:40\.00%;top:72\.00%;width:20\.00%;height:20\.00%/);
+  assert.ok(!frames[2].includes('width:'), 'a frame its box\'s size draws as before');
+  // and from a lot that stood elsewhere on the art, the old frame (and the land's flare and count) stays on its own spot:
+  // its ground point mapped into the new box, the same point of the art
+  const move = boxMap(site, 1, 2, [17, 55], .5);
+  assert.deepEqual(boxMap(site, 2, 3, [17, 55], .5)([30, 40]), [30, 40], 'boxes the same: nothing moves');
+  const [gx, gy] = move([50, 90]);
+  assert.ok(Math.abs(gx - (50 + 3 / 35 * 100)) < 1e-9 && Math.abs(gy - (90 + (40 - 55) * .5 / (1.25 * 35) * 100)) < 1e-9);
+  assert.match(rasterSprite(site, 1, true, 7 / 35, move([0, 0])), new RegExp(`left:${(gx - 10).toFixed(2)}%;top:${(gy - 18).toFixed(2)}%;width:20\\.00%`));
+  // a small building in the big frame: its crew on the ground at its foot, not the frame's
+  const footed = { ...site, stages: site.stages.map((st, i) => (i === 2 ? { ...st, foot: 72 } : st)) };
+  assert.deepEqual([...crewHtml(2, footed).matchAll(/top:([\d.]+)%/g)].map(m => +m[1]), [67, 72, 70.5]);
 });
 
 test('the readout: short in the corner, exact on hover', () => {

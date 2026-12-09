@@ -10,7 +10,10 @@
 //   painted in the planet art (owner 12/8: "the site you created looks much worse than the sites already on the planet, why
 //   not just use the site already there?"): the art shows their ground worked bare, and each stage is that building cut out
 //   of the art (crowned) or edited from it, frames of a raster sheet (scene.sites; rasterSprite), frame 0 the empty lot
-//   (graded ground, survey stakes and string, lamps and a flag, no building). The first three are the art's three painted
+//   (graded ground, survey stakes and string, lamps and a flag, no building). Every site starts that small (owner 12/8:
+//   "shouldn't the sites start with similar size, and then the one with more tokens grow bigger and taller?"): a big site's lot
+//   and scaffold are the open ground's (lookOf: a stage may draw from another sheet, at another size and spot), and only a
+//   crowned one fills its whole painted site; its box is its stage's size, so its hover, crew and the pour follow. The first three are the art's three painted
 //   sites, one project each (owner 12/8: "3 projects are squeezed into one site... There is already three sites on the
 //   ground - they are not used"): the city, the central base round the landing pad, the construction yard, each a whole
 //   complex on one sheet, hovered anywhere on it (span) and worked at the art's size (--u). A theme with plots but no
@@ -172,9 +175,26 @@ const HOT = [[40, 86], [40, 64], [46, 70], [39, 34], [40, 25]];
 // A painted site's stage: its frame of the sheet (five side by side, each the 4:5 box with its ground at 50% 90%, as the SVG
 // sprites' 80×100), its lit windows (.w: each blinks on its own clock, and flickers while it works) and its beacon over it.
 // site: theme.json scene.sites[plot], as server/theme.js hands it on; old: the stage it rises from
-export function rasterSprite(site, stage, old = false) {
-  const st = site.stages[stage], at = ([x, y]) => `left:${x}%;top:${y}%`;
-  return `<i class="sprite raster${old ? ' old' : ''}" data-stage="${STAGES[stage].name}" style="background-image:url('${site.sheet}');background-position:${stage * 25}% 0">`
+// A stage may draw from another sheet at another size (theme.json: a big site's lot and scaffold are the open ground's small
+// ones, so every site starts the same size and grows: server/theme.js fills in sheet, frame and w). size: the old frame's
+// width over the box's (a rise from a stage drawn smaller or bigger), shrunk round the ground point at 50% 90%; corner: where
+// its top left is in the new box (boxMap), when it stood elsewhere on the art
+// (a lot stands where the site's building will rise: at, a point of the art, else its plot)
+export const lookOf = (site, stage) => { const st = site.stages[stage]; return { sheet: st.sheet ?? site.sheet, frame: st.frame ?? stage, w: st.w ?? site.w, span: st.span ?? site.span ?? null, at: st.at ?? null }; };
+// A point of one stage's box (percent of it) as a point of another's, the same spot on the art: each box is its stage's w
+// wide, 4:5, its ground point (50% 90%) at its stage's at, else the plot. aspect: the art's height over its width
+export function boxMap(site, from, to, plot, aspect) {
+  const a = lookOf(site, from), b = lookOf(site, to), pa = a.at ?? plot, pb = b.at ?? plot;
+  return ([x, y]) => {
+    const ax = pa[0] + (x - 50) / 100 * a.w, ay = pa[1] * aspect + (y - 90) / 100 * 1.25 * a.w; // in percent of the art's width
+    return [50 + (ax - pb[0]) / b.w * 100, 90 + (ay - pb[1] * aspect) / (1.25 * b.w) * 100];
+  };
+}
+export function rasterSprite(site, stage, old = false, size = 1, corner = null) {
+  const st = site.stages[stage], look = lookOf(site, stage), at = ([x, y]) => `left:${x}%;top:${y}%`;
+  const [cx, cy] = corner ?? [50 * (1 - size), 90 * (1 - size)];
+  const box = size === 1 && !corner ? '' : `;left:${cx.toFixed(2)}%;top:${cy.toFixed(2)}%;width:${(100 * size).toFixed(2)}%;height:${(100 * size).toFixed(2)}%`;
+  return `<i class="sprite raster${old ? ' old' : ''}" data-stage="${STAGES[stage].name}" style="background-image:url('${look.sheet}');background-position:${look.frame * 25}% 0${box}">`
     + st.lights.map(p => `<b class="w" style="${at(p)}"></b>`).join('')
     + (st.beacon ? `<b class="beacon" style="${at(st.beacon)}"></b>` : '') + '</i>';
 }
@@ -242,11 +262,13 @@ export function crewHtml(stage, site = null) {
   const c = { ...CREW[stage] }, u = n => (n / 80).toFixed(4); // a box unit in --s (the box is 80 units wide)
   const hx = site ? site.stages[stage].hot[0] * .8 : null;
   if (site) c.weld = [hx, 91, hx > 40 ? -1 : 1];
+  // a small building in a big site's frame: its crew on the ground at its foot, not at the frame's
+  const fy = site?.stages[stage].foot != null ? site.stages[stage].foot - 96 : 0;
   // across a painted site, the crew stands round its work, as far from it as on a building the art's size (--u), not spread
   // over a whole complex's box
   const left = x => (site ? `calc(var(--hx) + ${((x - hx) / .8).toFixed(2)}% * var(--u, 1))` : `${(x / .8).toFixed(2)}%`);
   // a pacer starts at the left end of its walk, facing right (mock.css crew-turn turns it round half way)
-  const man = (role, a, b = a, face = 1) => { const [[x, y], [x1, y1]] = b[0] < a[0] ? [b, a] : [a, b]; return `<i class="${role}${y < 85 ? ' aloft' : ''}" style="left:${left(x)};top:${y}%;--dx:${u(x1 - x)};--dy:${u(y1 - y)}"><b class="crew-face${face < 0 ? ' left' : ''}"><b class="crew-reel"></b></b></i>`; };
+  const man = (role, a, b = a, face = 1) => { const [[x, y], [x1, y1]] = b[0] < a[0] ? [b, a] : [a, b]; return `<i class="${role}${y < 85 ? ' aloft' : ''}" style="left:${left(x)};top:${+(y + fy).toFixed(1)}%;--dx:${u(x1 - x)};--dy:${u(y1 - y)}"><b class="crew-face${face < 0 ? ' left' : ''}"><b class="crew-reel"></b></b></i>`; };
   return man('welder', c.weld, undefined, c.weld[2]) + man('carrier', ...c.carry) + man('walker', ...c.walk);
 }
 
@@ -301,19 +323,23 @@ export function createColony({ set, art, total, source = () => null }) {
   // overlaps it. The districts sit in the layer in that order, before the rovers, and are only moved when out of order (moving
   // one restarts its animations)
   function depthOrder(at) {
-    const want = [...shown.entries()].sort(([a], [b]) => at[a][1] - at[b][1]).map(([, d]) => d.el);
+    const y = ([i, d]) => (d.at ?? at[i])[1];
+    const want = [...shown.entries()].sort((a, b) => y(a) - y(b)).map(([, d]) => d.el);
     const now = [...layer.children].filter(el => el.classList.contains('district'));
     if (want.every((el, k) => now[k] === el)) return;
     const ref = layer.querySelector('.rover');
     for (const el of want) layer.insertBefore(el, ref);
   }
-  function place(d, at) {
+  function place(d, plot) {
+    const site = siteOf(d.plot), look = site && lookOf(site, d.drawn ?? 0), at = look?.at ?? plot;
+    d.at = at; // where it stands now (depthOrder)
     const img = art(), p = img && artPoint(img, set, at);
     if (!p) { img?.addEventListener('load', layout, { once: true }); return; } // placed once the scene has loaded
     d.el.style.left = `${p.x}px`;
     d.el.style.top = `${p.y}px`;
-    // a painted site at the art's own scale (its sheet's frame is w percent of the art wide); a drawn one smaller toward the horizon
-    const site = siteOf(d.plot), s = p.nw * p.k * (site ? site.w / 100 : .095 * depthAt(at[1]));
+    // a painted site at the art's own scale (its stage's frame is w percent of the art wide: a lot is small wherever it is, a
+    // crowned complex fills its whole site); a drawn one smaller toward the horizon
+    const s = p.nw * p.k * (site ? look.w / 100 : .095 * depthAt(at[1]));
     d.el.style.setProperty('--s', `${s.toFixed(1)}px`);
     // --u: what its work is drawn at (crew, sparks, steam, lit windows), as a share of its box: a whole painted complex
     // (a city, a base) is a wide box, but its workers are the art's size, as on a single building's
@@ -322,22 +348,35 @@ export function createColony({ set, art, total, source = () => null }) {
   function draw(d, stage, from = null) {
     d.drawn = stage; // the stage its sprite shows (d.stage runs ahead of it while a rise waits for the pulse)
     d.el.dataset.stage = STAGES[stage].name;
-    const site = siteOf(d.plot), was = from != null && from >= 0;
+    const site = siteOf(d.plot), was = from != null && from >= 0, img = art(), plot = plots()?.[d.plot];
+    // a rise from a stage drawn elsewhere or at another size (a big site's lot): what is still on screen of it (the old frame
+    // fading, the land's flare, ring and count) stays where it was on the art, in the new box
+    const move = site && was && plot && img?.naturalWidth ? boxMap(site, from, stage, plot, img.naturalHeight / img.naturalWidth) : null;
+    const size = site && was ? lookOf(site, from).w / lookOf(site, stage).w : 1;
+    if (move) {
+      const gx = parseFloat(d.el.style.getPropertyValue('--gx')), gy = parseFloat(d.el.style.getPropertyValue('--gy'));
+      if (!Number.isNaN(gx) && !Number.isNaN(gy)) { const [x, y] = move([gx, gy]); d.el.style.setProperty('--gx', `${x}%`); d.el.style.setProperty('--gy', `${y}%`); }
+      const [rx, ry] = move([50, 90]), half = (50 + 30 * (parseFloat(getComputedStyle(d.el).getPropertyValue('--u')) || 1)) * size;
+      Object.assign(d.el.querySelector('.ring').style, { left: `${rx - half}%`, right: `${100 - rx - half}%`, top: `${ry}%` });
+    }
     d.el.classList.toggle('painted', !!site);
     d.sheet = site?.sheet ?? null;
     d.el.querySelector('.sprites').innerHTML = site
-      ? `${was ? rasterSprite(site, from, true) : ''}${rasterSprite(site, stage)}`
+      ? `${was ? rasterSprite(site, from, true, size, move ? move([0, 0]) : null) : ''}${rasterSprite(site, stage)}`
       : `${was ? spriteSvg(from).replace('class="sprite"', 'class="sprite old"') : ''}${spriteSvg(stage)}`;
     d.el.querySelector('.crew').innerHTML = scene()?.sprites?.worker ? crewHtml(stage, site) : ''; // painted workers, if the theme has them
     const [hx, hy] = hotOf(site, stage);
     if (site) { // its hover target starts at the building's top and spans the site (a whole complex's, wider than a building's)
       d.el.style.setProperty('--top', `${site.stages[stage].top}%`);
-      const [l, r] = site.span ?? [18, 82];
+      const [l, r] = lookOf(site, stage).span ?? [18, 82];
       d.el.style.setProperty('--hl', `${l}%`);
       d.el.style.setProperty('--hr', `${100 - r}%`);
+      d.el.style.setProperty('--hb', `${100 - (site.stages[stage].foot ?? 96)}%`); // down to its foot, not the whole frame's
     }
     d.el.style.setProperty('--hx', `${hx / .8}%`);
     d.el.style.setProperty('--hy', `${hy}%`);
+    const at = plots()?.[d.plot];
+    if (at) place(d, at); // its box is this stage's size: its hover, crew, sparks and the pour's aim follow it
     // a few of its lit windows go dark now and then, each on its own slow clock (mock.css .w.blink)
     const lit = [...d.el.querySelectorAll('.sprite:not(.old) .w')];
     for (let k = 0; k < 3 && lit.length; k++) {
@@ -389,6 +428,7 @@ export function createColony({ set, art, total, source = () => null }) {
         d.el.style.setProperty('--gx', `${gx / .8}%`);
         d.el.style.setProperty('--gy', `${gy}%`);
         d.el.querySelector('.spend').textContent = `−${shortTokens(p.tokens - d.tokens)}`;
+        d.el.querySelector('.ring').removeAttribute('style'); // round its own ground (a rise may have moved it to the old one's)
         replay(d.el, 'land');
       }
       d.name = p.name; d.tokens = p.tokens;
@@ -397,7 +437,7 @@ export function createColony({ set, art, total, source = () => null }) {
         // first state everything just stands
         const rise = seen && stage > d.stage && moving(), from = d.drawn ?? d.stage; // from what is on screen, even with a rise still waiting
         clearTimeout(d.riseTimer);
-        if (rise && landed) d.riseTimer = setTimeout(() => { draw(d, d.stage, from); replay(d.el, 'rise'); }, RISE_AFTER);
+        if (rise && landed) d.riseTimer = setTimeout(() => { draw(d, d.stage, from); replay(d.el, 'rise'); if (plots()) depthOrder(plots()); aim(); }, RISE_AFTER); // its box moved: drawn in depth, poured into where it is now
         else { draw(d, stage, rise ? from : null); if (rise) replay(d.el, 'rise'); }
         d.stage = stage;
       } else if (d.sheet !== (siteOf(i)?.sheet ?? null)) draw(d, stage); // a theme changed live: drawn in its own buildings

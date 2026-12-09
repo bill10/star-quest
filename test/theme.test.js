@@ -151,7 +151,7 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
     assert.deepEqual(full.scene.pad, [40, 60.5]);
     assert.deepEqual(full.scene.plots, [[20, 50], [70.5, 55]]);
     assert.match(full.scene.sites[0].sheet, /^\/themes\/full\/art\/hut\.png\?v=/, 'a plot\'s building, served from the theme');
-    assert.deepEqual(full.scene.sites[0].stages[4], { hot: [50, 60], top: 36, lights: [[30, 70]], beacon: [50, 41] });
+    assert.deepEqual(full.scene.sites[0].stages[4], { hot: [50, 60], top: 36, lights: [[30, 70]], beacon: [50, 41], sheet: full.scene.sites[0].sheet, frame: 4, w: 6, span: null }, 'each stage with its sheet, frame and size filled in');
     assert.equal(listThemes(dir).themes.find(t => t.id === 'dunes').scene, null);
 
     // each broken folder is skipped, with the reason in words; the good ones stay
@@ -182,6 +182,7 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
       'gone-sprite': [{ ...MINIMAL, scene: { file: 'bg.png', sprites: { worker: 'crew.png' } } }, /scene\.sprites\.worker: crew\.png is not in the folder/],
       'many-plots': [{ ...MINIMAL, scene: { file: 'bg.png', plots: Array.from({ length: 9 }, () => [50, 50]) } }, /scene\.plots: a list of 1 to 8/],
       'bad-site': [{ ...MINIMAL, scene: { file: 'bg.png', plots: [[50, 50]], sites: [{ sheet: 'bg.png', w: 6, stages: [{ hot: [50, 50], top: 10 }] }] } }, /scene\.sites: up to one per plot/],
+      'bad-stage-w': [{ ...MINIMAL, scene: { file: 'bg.png', plots: [[50, 50]], sites: [{ sheet: 'bg.png', w: 6, stages: Array.from({ length: 5 }, (_, i) => ({ hot: [50, 50], top: 10, ...(i ? {} : { w: 80, frame: 7 }) })) }] } }, /scene\.sites: up to one per plot/],
       'gone-site': [{ ...MINIMAL, scene: { file: 'bg.png', plots: [[50, 50]], sites: [{ sheet: 'hut.png', w: 6, stages: Array.from({ length: 5 }, () => ({ hot: [50, 50], top: 10 })) }] } }, /scene\.sites\[0\]\.sheet: hut\.png is not in the folder/],
       'svg-plots': [{ ...MINIMAL, scene: { file: 'art.svg', plots: [[50, 50]] } }, /scene: art\.svg is a \.svg/],
       'bad-avatar': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { x: '10%' } } } }, /x is not set here/],
