@@ -50,7 +50,7 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   assert.match(library.background, /^\/themes\/library\/hall\.svg\?v=\d+$/);
   assert.equal(space.veil, '7 8 18'); assert.equal(space.menuVeil, 0.38);
   assert.equal(library.veil, '20 17 14'); assert.equal(library.menuVeil, 0);
-  // Home's scene on a desktop: Space's colony, its ship lifting off the pad in the middle of it; Library keeps its hall
+  // Home's scene on a desktop: Space's colony, its landing pad in the middle of it; Library keeps its hall
   assert.match(space.scene.src, /^\/themes\/space\/planet\.webp\?v=\d+$/);
   assert.deepEqual(space.scene.pad, [50.1, 48.4]);
   // and the plots its districts are built on (public/colony.js), on the art's open ground

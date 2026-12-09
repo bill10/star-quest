@@ -20,8 +20,7 @@
 //   threshold it then rises to its new stage from the ground; a new one rises from its plot. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
 // - Ambient life, so it is never a still picture: rovers on the art's roads (painted with the art, theme.json scene.sprites, each
 //   facing the way it drives), a painted crew at each site at work (owner 12/8: "The people on the construction sites don't move"), beacons and windows blinking on their own
-//   clocks, steam over the sites at work, haze drifting, and every minute or two a shuttle landing on the pad and leaving.
-//   No rocket per send any more (#25's ship): the shuttle is the colony's own traffic.
+//   clocks, steam over the sites at work, haze drifting. No craft flies in: no rocket per send (owner 12/7), none on its own (12/8).
 // - Quiet: no labels, a district's name shows on hover; one small readout of the total in the room's corner, the exact
 //   number on hover. Decoration only (aria-hidden), never on a phone, nothing moves under prefers-reduced-motion (the
 //   districts still show at their stage). mock.css "the colony" draws it.
@@ -201,17 +200,6 @@ const ROVER = `<svg viewBox="0 0 24 16" focusable="false"><ellipse cx="12" cy="1
   + `<rect x="4" y="8.4" width="2" height="1.4" rx=".3" fill="${WIN}"/><rect x="18" y="8.4" width="2" height="1.4" rx=".3" fill="${WIN}"/>`
   + [5.8, 12, 18.2].map(x => `<circle cx="${x}" cy="13.2" r="1.9" fill="#2b2e45"/><circle cx="${x}" cy="13.2" r=".7" fill="#7d81a0"/>`).join('')
   + `<circle cx="12" cy="2.4" r="2.6" fill="url(#cq-glow)" class="beacon"/><circle cx="12" cy="2.4" r=".55" fill="${WIN_HOT}" class="beacon"/></svg>`;
-// A shuttle seen from in front and a little above, as the art's own ship: a lavender hull with side pods and legs, a glass
-// cockpit, a lit window strip, nav lights; its burn is drawn under it (mock.css .burn) while it flies
-const SHUTTLE = `<svg viewBox="0 0 40 34" focusable="false">`
-  + `<path d="M10 22L6 29.5M30 22L34 29.5M4.2 29.7H7.8M32.2 29.7H35.8" stroke="#5b5f80" stroke-width="1.1" stroke-linecap="round" fill="none"/>`
-  + `<path d="M5 15.5Q5 12 8.5 12H11V22H8.5Q5 22 5 18.5Z" fill="url(#cq-side)" ${ln()}/><path d="M35 15.5Q35 12 31.5 12H29V22H31.5Q35 22 35 18.5Z" fill="url(#cq-side)" ${ln()}/>`
-  + `<path d="M10 22.5V13Q10 6.2 20 4.4Q30 6.2 30 13V22.5Q20 25 10 22.5Z" fill="url(#cq-tower)" ${ln()}/>`
-  + `<path d="M13 9.2Q20 5.6 27 9.2" stroke="#fff" stroke-opacity=".45" stroke-width=".6" fill="none"/>`
-  + `<path d="M14.4 11.4Q20 8.2 25.6 11.4L24.6 14.4Q20 13.1 15.4 14.4Z" fill="url(#cq-glass)" ${ln(.35)}/>`
-  + windows(14.3, 17.2, 4, 2.1, 1.6, 1.3)
-  + `<path d="M15.2 23.2H24.8L23.4 25.6H16.6Z" fill="#4b4f6b" ${ln(.35)}/>`
-  + `<circle cx="6.2" cy="14" r=".75" fill="#ff7a5c" class="beacon"/><circle cx="33.8" cy="14" r=".75" fill="#8ff0ff" class="beacon"/></svg>`;
 
 // The theme's raster sprites (theme.json scene.sprites), painted with the scene so they sit in it: a rover sheet of five views
 // across (driving toward the viewer, down-right, right, up-right, away) and a worker sheet of eight poses across (walking right
@@ -262,8 +250,8 @@ export function createColony({ set, art, total, source = () => null }) {
   const pourEl = doc.createElement('div');
   pourEl.className = 'pour';
   pourEl.setAttribute('aria-hidden', 'true');
-  layer.innerHTML = `${DEFS}<i class="haze far"></i><i class="haze near"></i><i class="pad-glow"></i><div class="shuttle">${SHUTTLE}<i class="burn"></i></div>`;
-  const [hazeFar, hazeNear] = layer.querySelectorAll('.haze'), padGlow = layer.querySelector('.pad-glow'), ship = layer.querySelector('.shuttle'), burn = ship.querySelector('.burn');
+  layer.innerHTML = `${DEFS}<i class="haze far"></i><i class="haze near"></i><i class="pad-glow"></i>`;
+  const [hazeFar, hazeNear] = layer.querySelectorAll('.haze'), padGlow = layer.querySelector('.pad-glow');
   set.append(layer);
   set.after(tip);
   set.after(pourEl);
@@ -614,9 +602,8 @@ export function createColony({ set, art, total, source = () => null }) {
 
   // --- Ambient life, so the colony is never a still picture: rovers on the art's roads (theme.json scene.paths: a line
   // whose last point is its first is a loop, any other is driven there and back), haze drifting over the horizon and the
-  // field, and now and then a shuttle landing on the pad and leaving. Transforms and opacity only (the rovers and the
-  // shuttle by the Web Animations API, along keyframes made from the art's points), all paused while the tab is hidden,
-  // none under reduced motion or on a phone. The beacons and windows blink in CSS (mock.css)
+  // field. Transforms and opacity only (the rovers by the Web Animations API, along keyframes made from the art's points),
+  // all paused while the tab is hidden, none under reduced motion or on a phone. The beacons and windows blink in CSS (mock.css)
   const rovers = []; // { el, sheet, anims: its drive, then its views' }
   function ambient() {
     const img = art(), sc = scene(), p0 = img && sc?.plots && artPoint(img, set, [50, 50]);
@@ -675,52 +662,17 @@ export function createColony({ set, art, total, source = () => null }) {
     // a theme with fewer roads (or one with no length): its rovers go
     rovers.forEach((r, i) => { if (r && !driven.has(i)) { for (const a of r.anims) a.cancel(); r.el.remove(); delete rovers[i]; } });
   }
-  // The shuttle: in from the sky over the pad, down onto it, a few seconds there with the pad lit, and up and away
-  let flight = null, shuttleTimer = null;
-  function shuttle() {
-    const img = art(), pad = scene()?.pad, p = pad && img && artPoint(img, set, pad);
-    if (!p || !moving() || doc.hidden) return false;
-    const W = p.nw * p.k, D = 24000;
-    ship.style.width = `${(W * .045).toFixed(1)}px`;
-    const at = (dx, dy, sc) => `translate(${(p.x + dx * W).toFixed(1)}px, ${(p.y + dy * W).toFixed(1)}px) translate(-50%, -86%) scale(${sc})`;
-    for (const a of flight ?? []) a.cancel();
-    flight = [
-      ship.animate([
-        { transform: at(.2, -.3, .5), opacity: 0, easing: 'cubic-bezier(.2, .6, .35, 1)' },
-        { transform: at(.13, -.2, .62), opacity: 1, offset: .06, easing: 'cubic-bezier(.25, .6, .4, 1)' },
-        { transform: at(0, -.035, .95), offset: .36, easing: 'cubic-bezier(.4, 0, .3, 1)' },
-        { transform: at(0, 0, 1), offset: .46 },
-        { transform: at(0, 0, 1), offset: .74, easing: 'cubic-bezier(.5, 0, .8, .4)' },
-        { transform: at(0, -.04, .98), offset: .82, easing: 'cubic-bezier(.4, 0, .9, .6)' },
-        { transform: at(-.04, -.32, .6), opacity: 1, offset: .97 },
-        { transform: at(-.045, -.34, .58), opacity: 0 },
-      ], { duration: D }),
-      burn.animate([{ opacity: .9 }, { opacity: .9, offset: .38 }, { opacity: .2, offset: .46 }, { opacity: 0, offset: .5 }, { opacity: 0, offset: .73 }, { opacity: 1, offset: .79 }, { opacity: .8 }], { duration: D }),
-      padGlow.animate([{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: .85, offset: .46 }, { opacity: .55, offset: .74 }, { opacity: .9, offset: .8 }, { opacity: 0, offset: .9 }, { opacity: 0 }], { duration: D }),
-    ];
-    ship.classList.add('flying');
-    const mine = flight;
-    mine[0].finished.then(() => { if (flight === mine) { ship.classList.remove('flying'); flight = null; } }, () => {});
-    return true;
-  }
-  // every minute or two, on its own
-  const plan = (ms = 60e3 + Math.random() * 60e3) => { clearTimeout(shuttleTimer); shuttleTimer = setTimeout(() => { shuttle(); plan(); }, ms); };
-  plan(20e3 + Math.random() * 25e3);
-
   // A hidden tab: everything holds still where it is, and goes on when it is shown again
   function sleep() {
     const h = doc.hidden;
     layer.classList.toggle('asleep', h);
     pourEl.classList.toggle('asleep', h);
     if (!h) run(); // the pour's frames go on (none come while hidden)
-    for (const a of [...rovers.filter(Boolean).flatMap(r => r.anims), ...(flight ?? [])]) { if (h && a.playState === 'running') a.pause(); else if (!h && a.playState === 'paused') a.play(); }
+    for (const a of rovers.filter(Boolean).flatMap(r => r.anims)) { if (h && a.playState === 'running') a.pause(); else if (!h && a.playState === 'paused') a.play(); }
   }
   doc.addEventListener('visibilitychange', sleep);
   // reduced motion asked for, or a phone's width: what moves stops at once, the sprites stand
-  matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => {
-    if (!moving()) { for (const a of flight ?? []) a.cancel(); flight = null; ship.classList.remove('flying'); }
-    syncPour(); ambient();
-  });
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => { syncPour(); ambient(); });
 
   function layout() {
     const at = plots();
@@ -733,12 +685,12 @@ export function createColony({ set, art, total, source = () => null }) {
   total?.addEventListener('pointerenter', () => { tip.textContent = total.dataset.exact; tip.hidden = false; const r = total.getBoundingClientRect(), s = set.getBoundingClientRect(); tip.style.left = `${r.left + r.width / 2 - s.left}px`; tip.style.top = `${r.bottom - s.top}px`; tip.classList.add('below'); });
   total?.addEventListener('pointerleave', () => { hide(); tip.classList.remove('below'); });
   const api = {
-    update, pourSoon, pourOff, shuttle, layout,
+    update, pourSoon, pourOff, layout,
     districts: () => [...shown.entries()].map(([plot, d]) => ({ plot, name: d.name, stage: STAGES[d.stage].name, pouring: d.el.classList.contains('pouring'), trickling: d.el.classList.contains('trickling') })),
     // the streams flowing now (not drying up), and each one's arc and tokens in flight, in the viewport's px
     streams: () => [...streams.values()].filter(st => st.ending == null).map(st => st.plot),
     pour: () => [...streams.values()].map(st => ({ plot: st.plot, ending: st.ending != null, motes: st.motes.filter(m => clock >= m.t0).length, from: st.geo && { x: st.geo.x0 + box.left, y: st.geo.y0 + box.top }, to: st.geo && { x: st.geo.x1 + box.left, y: st.geo.y1 + box.top } })),
   };
-  set.colony = api; // for the tests and the demo's screenshots: call a shuttle in, read what is drawn
+  set.colony = api; // for the tests and the demo's screenshots: read what is drawn
   return api;
 }
