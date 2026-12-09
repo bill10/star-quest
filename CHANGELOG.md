@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.12.1] - 2026-12-09
+
+### Changed
+
+- **Home's planet art is framed further left**, so the city site shows whole in a wide, short window and the last open lot crops instead. Themes can set `scene.focus` (`[x, y]` percent) to choose the crop.
+
 ## [0.12.0] - 2026-12-09
 
 ### Changed
