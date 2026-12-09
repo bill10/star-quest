@@ -165,9 +165,11 @@ test('the counter gives only as many plots as the theme in use has', async () =>
   try {
     writeFileSync(join(w.folder(w.tree('qaaaa0001')), 'a.jsonl'), line('msg_g1', U(0, 900)));
     writeFileSync(join(w.folder(w.tree('qaaaa0003')), 'c.jsonl'), line('msg_r1', U(0, 500)));
-    const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, plotCount: () => 2, intervalMs: 0 });
+    writeFileSync(join(w.folder(w.tree('qaaaa0005')), 'n.jsonl'), line('msg_n1', U(0, 100)));
+    const cards = [...w.cards, { id: 'qaaaa0005', repo: '/Users/alex/code/bird-log' }];
+    const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => cards, plotCount: () => 2, intervalMs: 0 });
     const v = await t.refresh();
-    assert.deepEqual(v.byProject.map(p => [p.name, p.plot]), [['garden-planner', 0], ['recipe-box', 1], ['Vega', null]]);
+    assert.deepEqual(v.byProject.map(p => [p.name, p.plot]), [['garden-planner', 0], ['recipe-box', 1], ['bird-log', null]], 'the third waits for a plot');
     await t.close();
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });

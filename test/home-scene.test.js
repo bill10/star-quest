@@ -187,7 +187,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     assert.deepEqual(ds.map(d => d.stage), BACK_TO_FRONT, 'in the page back to front');
     assert.ok(ds.every((d, k) => !k || d.y >= ds[k - 1].y - 1), 'each further down the art than the one before');
     // each one a building painted in the art, at its stage: its frame of the building's sheet (owner 12/8)
-    assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".colony .district")].map(d => [d.classList.contains("painted"), (s => s && s.dataset.stage + " " + /sites\/[a-z]+\.webp/.test(s.style.backgroundImage))(d.querySelector(".sprite.raster"))])'),
+    assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".colony .district")].map(d => [d.classList.contains("painted"), (s => s && s.dataset.stage + " " + /sites\\/[a-z]+\\.webp/.test(s.style.backgroundImage))(d.querySelector(".sprite.raster"))])'),
       BACK_TO_FRONT.map(st => [true, `${st} true`]));
     assert.equal(await page.evaluate('document.querySelectorAll(".colony svg.sprite").length'), 0, 'no drawn sprite left');
     // a whole painted site, the city, is one project's: hovered anywhere across it, its crew the art's size, not its box's
