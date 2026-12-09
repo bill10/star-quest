@@ -131,7 +131,7 @@ export function seedQuests(dir) {
   return repos;
 }
 // The colony's tokens (server/tokens.js): made-up transcripts, usage numbers only, in a scratch Claude dir, so Home's
-// districts stand at different stages: Vega crowned, finnamon a tower (its worker the one at work), agent-007 a low
+// districts stand at different stages (Vega's own 26M counts in the total only, no district): finnamon a tower (its worker the one at work), agent-007 a low
 // building, life-admin a scaffold, star-quest a survey. dir: the seeded config dir (seedQuests' cards name the quests)
 export const COLONY = [['billion', null, 26.4e6], ['qdemo005', 'finnamon', 4.1e6, true], ['qdemo013', 'finnamon', 2.3e6, true], ['qdemo004', 'agent-007', 1.8e6], ['qdemo010', 'life-admin', 240e3], ['qdemo014', 'star-quest', 42e3]];
 export function seedColony(dir, claudeDir) {
