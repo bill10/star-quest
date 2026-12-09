@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.10.3] - 2026-12-09
+
+### Fixed
+
+- **Home colony: the scaffold band is gone.** The glowing bar that climbed a site while it was worked on, and rode up it as it reached a new stage, read as a ladder sliding over the painted buildings. A working site keeps its halo, crane, welding sparks, crew and steam, and a new stage still rises from the ground.
+
 ## [0.10.2] - 2026-12-08
 
 ### Fixed
