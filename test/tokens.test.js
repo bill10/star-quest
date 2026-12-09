@@ -43,6 +43,13 @@ test('assignPlots: most tokens first into the free plots (a known project at zer
   // past the last plot, a project waits
   const full = assignPlots({ x: 3, y: 2, z: 1 }, {}, 2);
   assert.deepEqual(full, { x: 0, y: 1 });
+  // every plot an empty lot: a project that starts spending takes the last-placed lot's plot; one that has built keeps its own
+  const lots = assignPlots({ p: 0, q: 0, r: 0 }, {}, 3);
+  assert.deepEqual(lots, { p: 0, q: 1, r: 2 });
+  assignPlots({ p: 0, q: 5, r: 0, s: 900 }, lots, 3);
+  assert.deepEqual(lots, { p: 0, q: 1, s: 2 }, 'r, an empty lot, gives its plot up');
+  assignPlots({ p: 7, q: 5, r: 0, s: 900, t: 50 }, lots, 3);
+  assert.deepEqual(lots, { p: 0, q: 1, s: 2 }, 'no lot left: t waits, r stays off');
 });
 
 function world() {
@@ -158,6 +165,24 @@ test('no Claude folder: every known project an empty lot on its plot, and nothin
       { name: 'recipe-box', tokens: 0, plot: 2 },
       { name: 'tide-tables', tokens: 0, plot: 3 }, // an added repo with no quest yet
     ], active: null, activePlot: null, homePlot: 0, pour: null, trickle: [] });
+    await t.close();
+  } finally { rmSync(w.root, { recursive: true, force: true }); }
+});
+
+test('an empty lot no longer known goes, plot and all; a project that has built stays', async () => {
+  const w = world();
+  try {
+    let repos = ['/Users/alex/code/tide-tables', '/Users/alex/code/kite-log'], cards = w.cards;
+    const t = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => cards, repos: () => repos, intervalMs: 0 });
+    let v = await t.refresh();
+    assert.deepEqual(v.byProject.map(p => p.name).sort(), ['Vega', 'garden-planner', 'kite-log', 'recipe-box', 'tide-tables']);
+    writeFileSync(join(w.folder(w.tree('qaaaa0003')), 'c.jsonl'), line('msg_r', U(5, 5)));
+    repos = []; cards = w.cards.slice(2); // the repos removed; garden-planner's quests gone from the board (still in colony.json's quests)
+    v = await t.refresh();
+    assert.deepEqual(v.byProject.map(p => [p.name, p.tokens]), [['recipe-box', 10], ['Vega', 0]], 'recipe-box has built, so it stays even without a card later');
+    cards = [];
+    v = await t.refresh();
+    assert.deepEqual(v.byProject.map(p => p.name), ['recipe-box', 'Vega']);
     await t.close();
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });

@@ -10,8 +10,9 @@
 //   years of transcripts starts at zero like a new one. The corner readout's total is all time (allTime: every line read,
 //   whenever written), never a stage.
 // - Every project Star Quest knows has a district from the start, at zero tokens (an empty lot): each added repo (repos())
-//   and each quest's repo (cards(), and colony.json's quests), and Vega's home. A project with tokens but no longer known
-//   keeps its district too.
+//   and each quest's repo on the board (cards()), and Vega's home. A project with tokens but no longer known keeps its
+//   district; an empty lot no longer known goes, and with every plot taken, a project that starts spending takes an empty
+//   lot's plot (assignPlots), so idle repos never shut out one being worked on.
 // - Vega's own sessions (cwd: <config dir>/billion) are the "Vega" district.
 // - A worker's sessions (cwd: its worktree, <config dir>/worktrees/<quest id>-<suffix>) count toward its quest's repo
 //   (quests.js's card). A finished quest's worktree may be gone, but its transcripts stay, and colony.json remembers each
@@ -138,16 +139,21 @@ function transcripts(dir, depth = 0) {
 }
 
 // Each project keeps the plot it was given; a new one (a known project, at zero tokens too) takes the first free plot, most
-// tokens first, then by key. totals: { key: tokens }, plots: { key: index } (changed in place). Returns plots
+// tokens first, then by key. With every plot taken, a project with tokens takes the plot of an empty lot (zero tokens: nothing
+// built there yet), so lots of idle repos never shut out one being worked on; a project that has built keeps its plot.
+// totals: { key: tokens }, plots: { key: index } (changed in place). Returns plots
 export function assignPlots(totals, plots, max = MAX_PLOTS) {
   const taken = new Set(Object.values(plots));
   const waiting = Object.keys(totals).filter(k => Number.isFinite(totals[k]) && totals[k] >= 0 && plots[k] == null).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b));
   for (const k of waiting) {
     let i = 0;
     while (taken.has(i)) i++;
-    if (i >= max) break;
-    plots[k] = i;
-    taken.add(i);
+    if (i < max) { plots[k] = i; taken.add(i); continue; }
+    if (!(totals[k] > 0)) continue;
+    const lot = Object.keys(plots).filter(o => !(totals[o] > 0)).sort((a, b) => plots[b] - plots[a])[0]; // the last-placed empty lot
+    if (lot == null) break;
+    plots[k] = plots[lot];
+    delete plots[lot];
   }
   return plots;
 }
@@ -188,12 +194,15 @@ export function createTokens({ configDir, claudeDir = process.env.CLAUDE_CONFIG_
   }
 
   const keyFor = k => (k === vegaDir ? VEGA : k); // a quest on Vega's own desk is its home
-  // Every project Star Quest knows, each put in totals at zero if it has none yet: an empty lot. Returns whether one was new
+  // Every project Star Quest knows now (Vega's home, the added repos, the cards' repos), each put in totals at zero if it has
+  // none yet: an empty lot. An empty lot no longer known (a repo removed, its quests' cards gone) is taken off, plot and all;
+  // a project that has built keeps its district. Returns whether anything changed
   function know() {
-    let added = false;
-    const keys = [VEGA, ...(() => { try { return repos(); } catch { return []; } })(), ...cards().map(c => c?.repo), ...Object.values(data.quests)];
-    for (const k of keys) if (typeof k === 'string' && k && !(keyFor(k) in data.totals)) { data.totals[keyFor(k)] = 0; added = true; }
-    return added;
+    let changed = false;
+    const keys = new Set([VEGA, ...(() => { try { return repos(); } catch { return []; } })(), ...cards().map(c => c?.repo)].filter(k => typeof k === 'string' && k).map(keyFor));
+    for (const k of keys) if (!(k in data.totals)) { data.totals[k] = 0; changed = true; }
+    for (const k of Object.keys(data.totals)) if (!keys.has(k) && !(data.totals[k] > 0) && !data.hold?.keys?.includes(k)) { delete data.totals[k]; delete data.plots[k]; changed = true; }
+    return changed;
   }
   let turn = null; // the user's turn of Vega's now: { at, cap: the timer that ends its pour at POUR_MAX_MS }; its projects are data.hold.keys
   if (data.hold && data.hold.ended == null) data.hold.ended = 0; // open when the server stopped: it lands at the first count
