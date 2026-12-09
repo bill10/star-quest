@@ -4,12 +4,13 @@
 // protects: "It doesn't need to send a rocket for every message I send. It could be different animation. For example, if
 //   I send a message for project A, then A's site starts building with tokens 'pour' into it." (owner 12/7)
 // fails_when: a call that names a repo or project doesn't aim the pour at its district, a call that names none does, a
-//   project Star Quest knows has no district until it has tokens, the pour waits for the turn's end, a turn with no project pours
-//   anywhere but Vega's home, a worker at work trickles nowhere, or a turn's tokens stay at home after it worked on a
-//   project (or move when it didn't)
+//   project Star Quest knows has no district until it has tokens, the pour waits for the turn's end, a turn with no project aims at
+//   any district (Vega is none: owner 12/8, "It is not a project and it is always on forever"; the page pours it onto the
+//   landing pad), a worker at work trickles nowhere, or a turn's tokens stay with Vega after it worked on a project (or
+//   land on a district when it didn't)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { homedir, tmpdir } from 'os';
 import { join } from 'path';
 import { callTargets, POUR_TOOLS } from '../server/pour.js';
@@ -17,7 +18,9 @@ import { createTokens, POUR_MAX_MS, projectKey, SETTLE_MS, VEGA } from '../serve
 
 const REPOS = ['/Users/alex/code/garden-planner', '/Users/alex/code/recipe-box', '/Users/alex/work/recipe-box-api'];
 const CARDS = { qaaaa0001: { id: 'qaaaa0001', repo: REPOS[0] }, qaaaa0002: { id: 'qaaaa0002', repo: REPOS[1] } };
-const ctx = { repos: REPOS, card: id => CARDS[id] ?? null, named: [...REPOS.map(r => ({ key: r, name: r.split('/').pop() })), { key: VEGA, name: 'Vega' }] };
+const ctx = { repos: REPOS, card: id => CARDS[id] ?? null, named: REPOS.map(r => ({ key: r, name: r.split('/').pop() })) };
+// Vega's own spend since the colony began, as colony.json keeps it: in the corner's total, never a district (so never in byProject)
+const vegaOf = w => JSON.parse(readFileSync(join(w.configDir, 'colony.json'), 'utf8')).totals[VEGA] ?? 0;
 
 test('post_job aims at the repo it names (path or folder name), or the only repo; never adds one', () => {
   assert.deepEqual(callTargets('post_job', { repo: 'garden-planner', title: 'x' }, ctx), [REPOS[0]]);
@@ -40,7 +43,7 @@ test('read_job, close_job and merge_quest aim at their quest\'s repo', () => {
 test('notify_user, post_note and show_email_draft aim at their project, matched by name', () => {
   assert.deepEqual(callTargets('notify_user', { text: 'Merge?', project: 'Garden Planner' }, ctx), [REPOS[0]], 'case, spaces and dashes aside');
   assert.deepEqual(callTargets('post_note', { text: 'n', project: 'recipe box' }, ctx), [REPOS[1]]);
-  assert.deepEqual(callTargets('show_email_draft', { project: 'Vega' }, ctx), [VEGA]);
+  assert.deepEqual(callTargets('show_email_draft', { project: 'Vega' }, ctx), [], 'Vega is no project');
   assert.deepEqual(callTargets('post_note', { text: 'n', project: 'general' }, ctx), [], '"general" is no project');
   assert.deepEqual(callTargets('post_note', { text: 'n' }, ctx), [], 'none given');
   assert.deepEqual(callTargets('notify_user', { project: 'Tax Return' }, ctx), [], 'a project with no repo or district');
@@ -71,7 +74,7 @@ function world() {
   return { root, configDir, claudeDir, vega, cards, clock };
 }
 
-test('a user\'s turn pours into Vega\'s home until it touches a project, then into that project\'s district, mid-turn', async () => {
+test('a user\'s turn aims at no district until it touches a project (the page pours onto the pad), then into that project\'s, mid-turn', async () => {
   const w = world(), seen = [];
   const tokens = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, now: w.clock.now, intervalMs: 0, onChange: v => seen.push(v) });
   try {
@@ -81,7 +84,12 @@ test('a user\'s turn pours into Vega\'s home until it touches a project, then in
     assert.deepEqual(v0.trickle, [plot('recipe-box')], 'the worker at work on recipe-box trickles into it; a stopped one does not');
 
     tokens.turn(w.clock.now());
-    assert.deepEqual(seen.at(-1).pour, { plots: [plot('Vega')], names: ['Vega'], at: 1_000_000 }, 'the send: Vega\'s home, at once');
+    assert.equal(v0.byProject.some(p => p.name === 'Vega'), false, 'Vega is no district');
+    assert.equal('homePlot' in v0, false);
+    assert.deepEqual(tokens.named().map(p => p.key).includes(VEGA), false, 'nor a project a call can name');
+    assert.deepEqual(seen.at(-1).pour, { plots: [], names: [], at: 1_000_000 }, 'the send: a turn at once, aimed at no district');
+    tokens.target([join(w.configDir, 'billion')]); // a call about Vega's own desk: still no district
+    assert.deepEqual(seen.at(-1).pour, { plots: [], names: [], at: 1_000_000 });
     assert.equal(tokens.target([REPOS[0]]), true);
     assert.deepEqual(seen.at(-1).pour.plots, [plot('garden-planner')], 'the first call naming a project redirects it, before the turn ends');
     assert.equal(tokens.target([REPOS[0]]), false, 'the same project again changes nothing');
@@ -96,14 +104,14 @@ test('a user\'s turn pours into Vega\'s home until it touches a project, then in
     // for them yet), then it ends
     appendFileSync(w.vega, line('msg_v1', 40_000));
     const mid = await tokens.refresh();
-    assert.equal(mid.byProject.find(p => p.name === 'Vega').tokens, 50_000, 'held, not counted to Vega\'s home');
+    assert.equal(vegaOf(w), 50_000, 'held, not counted to Vega');
     appendFileSync(w.vega, line('msg_v2', 20_000));
     tokens.turn(null);
     assert.equal(seen.at(-1).pour, null, 'the turn over: the pour stops');
     w.clock.add(SETTLE_MS);
     const v1 = await tokens.refresh();
     const tok = name => v1.byProject.find(p => p.name === name)?.tokens;
-    assert.equal(tok('Vega'), 50_000, 'the turn\'s 60k never landed at Vega\'s home');
+    assert.equal(vegaOf(w), 50_000, 'the turn\'s 60k never landed with Vega');
     assert.equal(tok('garden-planner'), 330_000, 'half to garden-planner');
     assert.equal(tok('recipe-box-api'), 30_000, 'half to recipe-box-api, its empty lot built on');
     assert.ok(Number.isInteger(v1.byProject.find(p => p.name === 'recipe-box-api').plot));
@@ -114,7 +122,7 @@ test('a user\'s turn pours into Vega\'s home until it touches a project, then in
   }
 });
 
-test('a turn that touches no project keeps its tokens at home; a background turn pours nothing', async () => {
+test('a turn that touches no project lands on no district, only the total; a background turn pours nothing', async () => {
   const w = world(), seen = [];
   const tokens = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, now: w.clock.now, intervalMs: 0, onChange: v => seen.push(v) });
   try {
@@ -126,7 +134,9 @@ test('a turn that touches no project keeps its tokens at home; a background turn
     tokens.turn(null);
     w.clock.add(SETTLE_MS);
     const v = await tokens.refresh();
-    assert.equal(v.byProject.find(p => p.name === 'Vega').tokens, 57_000);
+    assert.equal(vegaOf(w), 57_000, 'kept with Vega\'s own spend (the total), on no district');
+    assert.equal(v.byProject.some(p => p.name === 'Vega'), false, 'no district for it');
+    assert.equal(seen.filter(x => x.pour).every(x => !x.pour.plots.length), true, 'no district ever worked for it');
     assert.equal(v.byProject.find(p => p.name === 'garden-planner').tokens, 300_000);
   } finally {
     await tokens.close();
@@ -144,7 +154,7 @@ test('the tokens land at the count after the Stop, or when the next turn begins,
     appendFileSync(w.vega, line('msg_v1', 10_000));
     tokens.turn(null);
     let v = await tokens.refresh(); // at once: the transcript may not have its last line yet
-    assert.equal(v.byProject.find(p => p.name === 'Vega').tokens, 50_000, 'held until it lands');
+    assert.equal(vegaOf(w), 50_000, 'held until it lands');
     assert.equal(v.byProject.find(p => p.name === 'recipe-box').tokens, 2_000);
     w.clock.add(500);
     tokens.turn(w.clock.now()); // the next send, before the move
@@ -157,7 +167,7 @@ test('the tokens land at the count after the Stop, or when the next turn begins,
     w.clock.add(SETTLE_MS);
     v = await tokens.refresh();
     assert.equal(v.byProject.find(p => p.name === 'garden-planner').tokens, 304_000, 'the second turn moves only its own');
-    assert.equal(v.byProject.find(p => p.name === 'Vega').tokens, 50_000);
+    assert.equal(vegaOf(w), 50_000);
   } finally {
     await tokens.close();
     rmSync(w.root, { recursive: true, force: true });
@@ -184,7 +194,7 @@ test('a turn whose Stop never comes pours for POUR_MAX_MS at most; a hold left b
     tokens = createTokens({ configDir: w.configDir, claudeDir: w.claudeDir, cards: () => w.cards, now: w.clock.now, intervalMs: 0 });
     const v = await tokens.refresh();
     assert.equal(v.byProject.find(p => p.name === 'garden-planner').tokens, 309_000, 'landed where it worked after the restart');
-    assert.equal(v.byProject.find(p => p.name === 'Vega').tokens, 50_000);
+    assert.equal(vegaOf(w), 50_000);
   } finally {
     await tokens.close();
     rmSync(w.root, { recursive: true, force: true });
