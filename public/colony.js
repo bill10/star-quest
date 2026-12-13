@@ -32,16 +32,24 @@
 //   fresh burst goes to that district. When a turn's tokens land
 //   (the next count after its Stop) the district pulses, the count it spent floats up ("−42k"), and if it crossed a
 //   threshold it then rises to its new stage from the ground; a new one rises from its plot. A turn that touched no
-//   project lands on no district: only the corner's total ticks up. A worker at work (colony-state's trickle) draws a thin steady trickle down from the sky into its repo's site.
+//   project lands on no district: only the corner's total ticks up. A worker at work (colony-state's trickle) has a thin steady
+//   trickle fall into its repo's site, from the builder drone over it.
+// - The builder drone (owner, 12/13: "How about removing the crane, have a flying machine that drops those token streams into the site...
+//   kinda like 3D printing"): one per trickling site, a raster sprite painted to match the art (theme.json scene.sprites.drone). It
+//   flies in when the trickle starts, hovers with a slow bob over the site's work, the streams falling from its nozzle, and flies
+//   off when the trickle stops. The worker's trickle only: a send's pour brings no craft. The painted sites have no crane: the drone
+//   is the builder. CSS alone moves it (mock.css .drone: transform and opacity), so several at once cost no script and no layout
 // - Ambient life, so it is never a still picture: rovers on the art's roads (painted with the art, theme.json scene.sprites, each
 //   facing the way it drives), a painted crew at each site at work (owner 12/8: "The people on the construction sites don't move"), beacons and windows blinking on their own
-//   clocks, steam over the sites at work, haze drifting. No craft flies in: no rocket per send (owner 12/7), none on its own (12/8).
+//   clocks, steam over the sites at work, haze drifting. No craft flies in for a send (no rocket: owner
+//   12/7) or on its own (12/8); the one that does is a working site's builder drone (above).
 // - Raster or nothing (owner 12/8 on the drawn work crane: "your hand drawn crane looks bad compared to the crane in the image.
 //   Please don't draw your toy stuff"): nothing drawn in flat SVG or CSS shapes sits over a painted site. What shows on Space's
-//   planet is the painted art, a raster sprite painted to match it (a site's sheet, the rovers, the crew), or light (halo, glow,
+//   planet is the painted art, a raster sprite painted to match it (a site's sheet, the rovers, the crew, the builder drone), or light (halo, glow,
 //   welding flashes and sparks, steam, the pour and the trickle, lit windows and beacons). The SVG sprites and rover below are
 //   kept only as the fallback for a plot with no painted site, or a theme with no rover sheet (never the case on Space, whose
-//   every plot has a site and which has its rover and worker sheets). A working site has no crane of its own: the cranes are the art's.
+//   every plot has a site and which has its rover and worker sheets). No crane stands on a painted site, drawn or
+//   painted (owner 12/13): the builder drone does that work.
 // - Quiet: no labels, a district's name shows on hover; one small readout of the total in the room's corner, the exact
 //   number on hover. Decoration only (aria-hidden), never on a phone, nothing moves under prefers-reduced-motion (the
 //   districts still show at their stage). mock.css "the colony" draws it.
@@ -52,7 +60,7 @@
 // in a day or two and a tower within a week or two, and is complete in about a month
 export const STAGES = [
   { at: 0, name: 'lot' }, // an empty lot: graded ground, survey stakes, lamps and a flag, no building
-  { at: 30e3, name: 'scaffold' }, // a foundation, scaffolding and a crane: the first real session
+  { at: 30e3, name: 'scaffold' }, // a foundation and scaffolding: the first real session
   { at: 2e6, name: 'low' }, // the building's shell going up (a busy project's day or two)
   { at: 10e6, name: 'tower' }, // nearly done (about a week of busy work)
   { at: 40e6, name: 'crowned' }, // complete, lit, its beacon on (about a month)
@@ -226,6 +234,16 @@ export function artPoint(img, set, [px, py]) {
   return { x: (w - nw * k) * (Number.isNaN(posX) ? .5 : posX) + px / 100 * nw * k, y: (h - nh * k) * posY + py / 100 * nh * k, k, nw };
 }
 
+// The builder drone's size, as a share of the art's width, on the nearest ground (smaller toward the horizon, as all there)
+export const DRONE_W = .044;
+// How high its nozzle hovers over the site's work, in --e (a building's width at the art's size): just clear of the building's
+// top, so it prints into it, never past SKY (where the trickle falls from with no drone). All in px: work, how far down the room
+// the work is; top, how far the building's top is over the work; e; h, the drone's height. room: the menu's strip, which it
+// stays under (a tall site on a short window brings it lower, to a third of --e at least)
+export const SKY = 1.1;
+export function hoverOf({ work, top, e, h }, room = 64) {
+  return Math.max(.33, Math.min(SKY, Math.max(.6, top / e + .35), (work - room - h * 1.1) / e));
+}
 export const PAD = 'pad'; // a stream's target when it is the landing pad, not a district's plot
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wide = () => matchMedia('(min-width: 761px)').matches;
@@ -321,7 +339,7 @@ export function createColony({ set, art, total, source = () => null }) {
   const show = (el, text) => {
     tip.textContent = text;
     tip.hidden = false;
-    // over the drawing's own top (the sprite's box has headroom for a crane or a tower it may not have)
+    // over the drawing's own top (the sprite's box has headroom for a tower it may not have)
     const r = el.getBoundingClientRect(), s = set.getBoundingClientRect();
     const d = [...shown.values()].find(x => x.el === el), site = d && siteOf(d.plot);
     let top = 0;
@@ -354,9 +372,17 @@ export function createColony({ set, art, total, source = () => null }) {
     // crowned complex fills its whole site); a drawn one smaller toward the horizon
     const s = p.nw * p.k * (site ? look.w / 100 : .095 * depthAt(at[1]));
     d.el.style.setProperty('--s', `${s.toFixed(1)}px`);
+    // its drone: the same craft over every site, so sized by how far off it stands, not by its box; it comes from the nearer side
+    const drone = p.nw * p.k * DRONE_W * depthAt(at[1]);
+    d.el.style.setProperty('--drone', `${drone.toFixed(1)}px`);
+    d.el.style.setProperty('--from', at[0] < 50 ? '-1' : '1');
     // --u: what its work is drawn at (crew, sparks, steam, lit windows), as a share of its box: a whole painted complex
     // (a city, a base) is a wide box, but its workers are the art's size, as on a single building's
-    d.el.style.setProperty('--u', (site ? Math.min(1, p.nw * p.k * EFFECT_W / s) : 1).toFixed(3));
+    const u = site ? Math.min(1, p.nw * p.k * EFFECT_W / s) : 1, tall = 1.25 * s; // tall: its box's height
+    d.el.style.setProperty('--u', u.toFixed(3));
+    const [, hy] = hotOf(site, d.drawn ?? 0), over = site ? (hy - site.stages[d.drawn ?? 0].top) / 100 * tall : Infinity;
+    const up = scene()?.sprites?.drone ? hoverOf({ work: p.y + (hy - 90) / 100 * tall, top: over, e: s * u, h: drone * 129 / 256 }) : SKY;
+    d.el.style.setProperty('--up', up.toFixed(3));
   }
   function draw(d, stage, from = null) {
     d.drawn = stage; // the stage its sprite shows (d.stage runs ahead of it while a rise waits for the pulse)
@@ -408,9 +434,10 @@ export function createColony({ set, art, total, source = () => null }) {
     const el = doc.createElement('div');
     el.className = 'district';
     // its work-light halo while tokens pour in, the sprites, welding flashes and sparks at
-    // the work, the flare, ring and count when they land, steam over a site at work, a worker's trickle
+    // the work, the flare, ring and count when they land, steam over a site at work, a worker's trickle and the
+    // builder drone it falls from (both there from the start, so a drone called back on its way out turns round where it is)
     const sparks = Array.from({ length: 10 }, (_, k) => `<i style="--sx:${((Math.random() * 2 - 1) * .32).toFixed(2)};--sy:${(-.06 - Math.random() * .22).toFixed(2)};animation-delay:${(-k * .13 - Math.random() * .1).toFixed(2)}s"></i>`).join('');
-    el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="spend"></b><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="crew"></span><i class="hit"></i>`;
+    el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="spend"></b><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="crew"></span><span class="drone"><b></b></span><i class="hit"></i>`;
     el.style.setProperty('--k', Math.random().toFixed(2)); // its beacons' phase
     const d = { el, plot: i, name: p.name, stage: -1, tokens: 0 };
     const hit = el.querySelector('.hit');
@@ -432,6 +459,8 @@ export function createColony({ set, art, total, source = () => null }) {
     }
     const sprites = scene()?.sprites;
     layer.style.setProperty('--worker-sheet', sprites?.worker ? `url("${sprites.worker}")` : 'none');
+    layer.style.setProperty('--drone-img', sprites?.drone ? `url("${sprites.drone}")` : 'none'); // without one, the trickle falls from the sky
+    layer.classList.toggle('drones', !!sprites?.drone);
     const want = new Map();
     for (const p of at ? colony.byProject ?? [] : []) if (Number.isInteger(p.plot) && p.plot < at.length && stageOf(p.tokens) >= 0) want.set(p.plot, p);
     for (const [i, d] of shown) if (!want.has(i)) { d.el.remove(); shown.delete(i); hide(); } // its tip goes with it (no pointerleave comes)
@@ -486,7 +515,7 @@ export function createColony({ set, art, total, source = () => null }) {
     const aims = pourPlots(), target = new Set(aims.filter(p => shown.has(p)));
     for (const [i, d] of shown) {
       d.el.classList.toggle('pouring', target.has(i)); // its halo builds, sparks fly, its crew works
-      d.el.classList.toggle('trickling', trickle.has(i));
+      d.el.classList.toggle('trickling', trickle.has(i)); // its drone flies in, hovers and drops the streams; off it goes when this does
       const busy = target.has(i) || trickle.has(i);
       // the work stops: its crew keeps at it while it fades out going in (mock.css .winding), then the site is quiet
       if (!busy && d.el.classList.contains('busy')) { d.el.classList.add('winding'); clearTimeout(d.windTimer); d.windTimer = setTimeout(() => d.el.classList.remove('winding'), 950); }
@@ -804,7 +833,7 @@ export function createColony({ set, art, total, source = () => null }) {
   total?.addEventListener('pointerleave', () => { hide(); tip.classList.remove('below'); });
   const api = {
     update, pourSoon, pourOff, layout,
-    districts: () => [...shown.entries()].map(([plot, d]) => ({ plot, name: d.name, stage: STAGES[d.stage].name, pouring: d.el.classList.contains('pouring'), trickling: d.el.classList.contains('trickling') })),
+    districts: () => [...shown.entries()].map(([plot, d]) => ({ plot, name: d.name, stage: STAGES[d.stage].name, pouring: d.el.classList.contains('pouring'), trickling: d.el.classList.contains('trickling'), drone: layer.classList.contains('drones') && d.el.classList.contains('trickling') })),
     // the streams flowing now (not drying up), and each one's arc and tokens in flight, in the viewport's px
     streams: () => [...streams.values()].filter(st => st.ending == null).map(st => st.plot),
     pour: () => [...streams.values()].map(st => ({ plot: st.plot, ending: st.ending != null, motes: st.motes.filter(m => clock >= m.t0).length, from: st.geo && { x: st.geo.x0 + box.left, y: st.geo.y0 + box.top }, to: st.geo && { x: st.geo.x1 + box.left, y: st.geo.y1 + box.top } })),

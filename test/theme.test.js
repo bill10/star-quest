@@ -124,6 +124,7 @@ test('the two built-in themes are folders with a manifest: Space and Library, ea
   // and the sprites painted with it for what moves on it: the rover's five views and the worker's eight poses (public/colony.js)
   assert.match(space.scene.sprites.rover, /^\/themes\/space\/rover\.webp\?v=\d+$/);
   assert.match(space.scene.sprites.worker, /^\/themes\/space\/worker\.webp\?v=\d+$/);
+  assert.match(space.scene.sprites.drone, /^\/themes\/space\/drone\.webp\?v=\d+$/); // and the builder drone
   assert.equal(library.scene, null);
   // the small avatar beside the box on a desktop: each drawn so its head and shoulders fill the frame
   assert.deepEqual([space, library].map(t => [t.vars['--t-av-h'], t.vars['--t-av-y']]), [['18rem', '-2.2rem'], ['18rem', '-1rem']]);
