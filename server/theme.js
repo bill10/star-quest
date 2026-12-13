@@ -26,7 +26,7 @@ export const POSES = ['idle', 'talk', 'work', 'listen'];
 // idle, a bob while talking, a soft pulse while working), off under prefers-reduced-motion. "none", the default, is still
 export const MOTIONS = ['portrait', 'none'];
 // scene.sprites: the sheets a scene may give its moving things (public/colony.js)
-export const SPRITES = ['rover', 'worker'];
+export const SPRITES = ['rover', 'worker', 'drone'];
 // layout → the fields it takes, and the CSS variables (mock.css) they set. aside's x, and voice's, belong to the layout
 // (where the paper leaves room); a phone's Voice is its phone placement, 1.2× as tall
 export const LAYOUTS = {
@@ -103,7 +103,8 @@ export function readTheme(dir, id, builtin = false) {
     // sprites: raster sheets painted to match the scene, for what moves on it (public/colony.js): rover, one rover seen from
     // the scene's camera five ways across (driving toward the viewer, down-right, right, up-right, away; the left-hand ones are
     // these mirrored); worker, one worker in eight poses across (three walking right, two carrying a crate, two welding, one
-    // standing facing the viewer). Without them, the rovers are drawn in SVG and there are no workers
+    // standing facing the viewer); drone, one builder craft seen from in front, its nozzle at its foot's middle, which hovers over
+    // a site a worker is at work on. Without them, no drone, the rovers are drawn in SVG and there are no workers
     const raster = Object.fromEntries(Object.entries(IMAGE).filter(([e]) => e !== '.svg'));
     if (sc?.sprites != null && (typeof sc.sprites !== 'object' || Array.isArray(sc.sprites) || Object.keys(sc.sprites).some(k => !SPRITES.includes(k)))) throw new Error(`scene.sprites: an object of ${SPRITES.join(', ')}, each a raster file`);
     const sprites = sc?.sprites && Object.fromEntries(Object.entries(sc.sprites).map(([k, f]) => [k, url(fileIn(dir, f, `scene.sprites.${k}`, raster))]));

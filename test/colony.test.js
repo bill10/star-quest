@@ -5,7 +5,7 @@
 // fails_when: the pour is not shorter for a short message or exceeds its cap, a district gets more than one top-up per turn, a stage's threshold moves without its docs, a painted site gets anything drawn in SVG over it (a work crane or any other prop), a project with no tokens yet shows anything but an empty lot, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boxMap, CREW, POUR_FULL, POUR_MIN, POUR_CAP, pourDensity, pourSeconds, topUpSeconds, crewHtml, exactTokens, headingView, lookOf, PAD, rasterSprite, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
+import { boxMap, CREW, POUR_FULL, POUR_MIN, POUR_CAP, pourDensity, pourSeconds, topUpSeconds, crewHtml, exactTokens, hoverOf, SKY, headingView, lookOf, PAD, rasterSprite, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
 
 test('five stages from the colony\'s start: an empty lot, scaffold, low building, tower, complete in about a month', () => {
   assert.deepEqual(STAGES.map(s => [s.name, s.at]), [['lot', 0], ['scaffold', 30e3], ['low', 2e6], ['tower', 10e6], ['crowned', 40e6]]);
@@ -128,4 +128,16 @@ test('a district added mid-turn gets one brief top-up, never more than the minim
   assert.equal(topUpSeconds(.6, 4, topped), .6);
   assert.equal(topUpSeconds(.5, 5, topped), .5, 'never longer than the send');
   assert.equal(topUpSeconds(2, 6, new Set()), POUR_MIN, 'a new turn tops up again');
+});
+
+// protects: "have a flying machine that drops those token streams into the site... kinda like 3D printing" (owner, 12/13)
+// fails_when: the drone hovers inside a building, higher than the trickle ever fell from, or behind the menu
+test('the builder drone hovers just clear of its building, never past the sky the trickle fell from, and under the menu', () => {
+  const at = o => hoverOf({ work: 400, top: 20, e: 100, h: 30, ...o });
+  assert.equal(at({}), .6, 'a low building: a fair drop still');
+  assert.ok(Math.abs(at({ top: 50 }) - .85) < 1e-9, 'a taller one: over its top');
+  assert.equal(at({ top: 200 }), SKY);
+  assert.equal(at({ top: Infinity }), SKY, 'a drawn sprite, its top not known');
+  assert.ok(Math.abs(at({ work: 167, top: 50 }) - .7) < 1e-9, 'near the room\'s top: lower, clear of the menu');
+  assert.equal(at({ work: 60 }), .33, 'never down on the work');
 });

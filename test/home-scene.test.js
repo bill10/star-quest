@@ -19,6 +19,10 @@
 //   or moves under reduced motion, or anything of it shows on a phone; a painted rover faces another way than it drives, or a
 //   site being worked on has no moving crew (owner 12/8: "The rovers only face one way even when they drive diagonally" / "The
 //   people on the construction sites don't move")
+// protects: "How about removing the crane, have a flying machine that drops those token streams into the site... kinda like 3D
+//   printing" (owner, 12/13)
+// fails_when: a site a worker is at work on has no drone over its work (or a quiet one, or one only poured into, has), the streams
+//   don't start at its nozzle or start before it is there, it stays when the work stops, or it moves under reduced motion
 // seam=docs/mocks/mock.css .avatar, the colony, .pour; public/home.js pourFrom, colony.pourSoon(); public/colony.js; server/pour.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -295,7 +299,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     app.quests.post({ title: 'Export the pantry list', repo: repos.finnamon, detail: 'FAKE:wait' });
     await page.until('document.querySelector(".colony .district.trickling")', 5000);
     assert.equal(await page.evaluate('document.querySelector(".colony .district.trickling").dataset.stage'), 'tower');
-    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".district.trickling .trickle i")).animationName'), 'trickle');
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".site-sky.trickling .trickle i")).animationName'), 'trickle');
 
     // a tapped choice is a send too: a question, then its button
     await page.evaluate('(i => { i.value = "ask about the merge"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
@@ -351,6 +355,84 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await new Promise(r => setTimeout(r, 300));
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony")).display'), 'none');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".colony-total")).display'), 'none');
+  } finally {
+    await page.close();
+    await app.close();
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(claudeDir, { recursive: true, force: true });
+  }
+});
+
+test('desktop Home: a builder drone flies in over each site a worker is at work on, drops the trickle from its nozzle and leaves after', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+  const dir = seededDir(), claudeDir = mkdtempSync(join(tmpdir(), 'sq-claude-'));
+  seedQuests(dir);
+  seedColony(dir, claudeDir);
+  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 }, colony: { claudeDir } });
+  const page = await chrome();
+  // colony-state as the server sends it, with the plots the workers are on (and a turn's pour, if any)
+  const state = (trickle, pour = null) => page.evaluate(`(s => { s.update({ type: "colony-state", total: 1, byProject: s.districts().map(x => ({ name: x.name, plot: x.plot, tokens: 3e7 })), trickle: ${JSON.stringify(trickle)}, pour: ${JSON.stringify(pour)} }); })(document.querySelector(".set").colony), 1`);
+  const drones = () => page.evaluate('document.querySelector(".set").colony.districts().filter(d => d.drone).map(d => d.plot).sort().join()');
+  // each drone seen: where its nozzle is from its site's work, in the trickle's own height (--e), how solid it and its streams are
+  const seen = () => page.evaluate(`[...document.querySelectorAll('.colony .site-sky')].filter(d => getComputedStyle(d.querySelector('.drone')).visibility === 'visible').map(d => {
+    const el = d.querySelector('.drone'), r = el.getBoundingClientRect(), t = d.querySelector('.trickle'), b = d.getBoundingClientRect(), cs = getComputedStyle(d), w = { left: b.left + b.width * parseFloat(cs.getPropertyValue('--hx')) / 100, top: b.top + b.height * parseFloat(cs.getPropertyValue('--hy')) / 100 }, e = parseFloat(cs.getPropertyValue('--s')) * cs.getPropertyValue('--u');
+    return { dx: (r.left + r.width / 2 - w.left) / e, up: (w.top - r.top) / e, w: r.width, o: +getComputedStyle(el).opacity, at: +cs.getPropertyValue('--up'), y: r.top - r.height, streams: getComputedStyle(t).display === 'none' ? null : +getComputedStyle(t).opacity, bob: getComputedStyle(el.querySelector('b')).animationName, img: getComputedStyle(el.querySelector('b')).backgroundImage };
+  })`);
+  try {
+    await app.colony.refresh();
+    await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1440, height: 900 });
+    await page.until('document.querySelectorAll(".colony .district").length === 4 && document.querySelector(".colony .district").style.left');
+    await state([]);
+    assert.equal(await drones(), '', 'no worker, no drone');
+    assert.deepEqual(await seen(), []);
+    await state([], { plots: [1], at: 1 });
+    assert.equal(await drones(), '', 'a send\'s pour brings none');
+
+    await state([0]);
+    assert.equal(await drones(), '0');
+    const [coming] = await seen();
+    assert.ok(coming.up > coming.at + .1 && coming.dx < -.2 && coming.streams < .1, `flying in from its side, nothing dropped yet (${JSON.stringify(coming)})`);
+    const there = '[...document.querySelectorAll(".site-sky.trickling .trickle")].every(t => getComputedStyle(t).opacity === "1")';
+    await page.until(there, 5000);
+    await state([0, 2]);
+    assert.equal(await drones(), '0,2', 'one per site');
+    await page.until(there, 5000);
+    const over = await seen();
+    assert.equal(over.length, 2);
+    for (const d of over) {
+      assert.ok(Math.abs(d.dx) < .02 && Math.abs(d.up - d.at) < .02 && d.y > 56, `its nozzle over the work, where the streams start under the menu (${JSON.stringify(d)})`);
+      assert.ok(d.o === 1 && d.bob === 'drone-bob' && d.w > 35 && d.w < 110, JSON.stringify(d));
+      assert.match(d.img, /\/themes\/space\/drone\.webp/, 'painted, not drawn');
+    }
+    // over every site, so a nearer one's painted ground never cuts a drone behind it (the open lot's, by the city)
+    assert.ok(await page.evaluate('[...document.querySelectorAll(".colony .district")].every(d => !d.querySelector(".drone") && getComputedStyle(d).zIndex === "auto") && [...document.querySelectorAll(".colony .site-sky")].every(d => getComputedStyle(d).zIndex === "1")'));
+    // its site rises a stage under it: it glides from where it was to over the new work, never a jump
+    const nozzle = '(r => [r.left + r.width / 2, r.bottom, r.width])(document.querySelector(".site-sky.trickling .drone").getBoundingClientRect())';
+    await state([0]);
+    await page.until(there, 5000);
+    const rise = await page.evaluate(`(() => { const c = document.querySelector(".set").colony, a = ${nozzle};
+      c.update({ type: "colony-state", total: 1, byProject: c.districts().map(x => ({ name: x.name, plot: x.plot, tokens: 5e7 })), trickle: [0], pour: null });
+      return new Promise(ok => { const t0 = performance.now(), el = document.querySelector(".site-sky.trickling .drone"); let last = a, most = 0, gaps = 0;
+        (function look() { const b = ${nozzle}, n = el.getAnimations().find(x => x.effect.getKeyframes()[0].translate); if (n && !gaps++) { n.pause(); n.currentTime = 0; const s = ${nozzle}; most = Math.hypot(s[0] - last[0], s[1] - last[1]); n.play(); } else if (!gaps) last = b;
+          performance.now() - t0 < 3200 ? requestAnimationFrame(look) : ok({ a, b, most, gaps }); })(); }); })()`);
+    assert.ok(rise.gaps && rise.most < 3, `it leaves from where it was (${JSON.stringify(rise)})`);
+    assert.ok(Math.hypot(rise.b[0] - rise.a[0], rise.b[1] - rise.a[1]) > 10, 'for the new work');
+    await state([0, 2]);
+    await page.until(there, 5000);
+    // one worker stops: its drone flies off, the other stays
+    await state([2]);
+    assert.equal(await drones(), '2');
+    await page.until('[...document.querySelectorAll(".colony .drone")].filter(d => getComputedStyle(d).visibility === "visible").length === 1', 4000);
+
+    // reduced motion: there at once, still, and gone at once
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await state([]);
+    await state([0]);
+    const [still, ...rest] = await seen();
+    assert.ok(!rest.length && Math.abs(still.up - still.at) < .02 && still.o === 1 && still.bob === 'none' && still.streams === null, JSON.stringify(still));
+    assert.equal(await page.evaluate(`document.getAnimations().filter(a => a.effect?.target?.closest?.('.drone, .trickle')).length`), 0, 'nothing of it animates');
+    await page.until(`!document.getAnimations().some(a => a.effect?.target?.closest?.('.colony'))`, 3000); // what was mid-fade when it was asked for is over
+    await state([]);
+    assert.deepEqual(await seen(), []);
   } finally {
     await page.close();
     await app.close();
