@@ -2322,7 +2322,9 @@ body.space { background: #0b0908; }
   [data-scene] [data-view="home"] .set .colony { display: block; position: absolute; inset: 0; pointer-events: none; }
   .colony-defs { position: absolute; }
   /* a district: its ground point at (left, top), its sprite --s wide (80×100, ground at 90%) */
-  .colony .district { --e: calc(var(--s, 4rem) * var(--u, 1)); position: absolute; width: var(--s, 4rem); aspect-ratio: 4 / 5; translate: -50% -90%; }
+  .colony :is(.district, .site-sky) { --e: calc(var(--s, 4rem) * var(--u, 1)); position: absolute; width: var(--s, 4rem); aspect-ratio: 4 / 5; translate: -50% -90%; }
+  /* its drone and trickle, in the same box over every district: a nearer site's painted ground never cuts them (colony.js make()) */
+  .colony .site-sky { z-index: 1; pointer-events: none; }
   /* --u (colony.js): a wide painted site (a whole complex on one sheet) draws its work at the art's size, not its box's: its crew,
      sparks, steam and lit windows are --e, a building's size, wherever its box is wider */
   .colony .sprites, .colony .sprite { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -2376,10 +2378,10 @@ body.space { background: #0b0908; }
   /* the builder drone (colony.js): a painted craft over a site a worker is at work on, its nozzle where the trickle starts, --up
      of --e over the work (colony.js hoverOf: just clear of the building, under the menu). Away, it is up and off to its side of the art, unseen. Under reduced motion it is
      there, still, or not. Its light is light: a warm glow under its nozzle */
-  .colony .drone { position: absolute; z-index: 2; left: var(--hx); top: calc(var(--hy) - var(--e) * var(--up, 1.1)); width: var(--drone, 3.5rem); aspect-ratio: 256 / 129; margin-left: calc(var(--drone, 3.5rem) / -2); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(calc(var(--from, 1) * var(--drone, 3.5rem) * 3.2), calc(var(--drone, 3.5rem) * -2.1)) rotate(calc(var(--from, 1) * -9deg)) scale(.8); }
+  .colony .drone { position: absolute; left: var(--hx); top: calc(var(--hy) - var(--e) * var(--up, 1.1)); width: var(--drone, 3.5rem); aspect-ratio: 256 / 129; margin-left: calc(var(--drone, 3.5rem) / -2); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(calc(var(--from, 1) * var(--drone, 3.5rem) * 3.2), calc(var(--drone, 3.5rem) * -2.1)) rotate(calc(var(--from, 1) * -9deg)) scale(.8); }
   .colony .drone b { position: absolute; left: 0; right: 0; bottom: 100%; height: 100%; background: var(--drone-img) 50% 100% / 100% auto no-repeat; filter: brightness(.94) saturate(.9); }
   .colony .drone b::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 46%; aspect-ratio: 1; translate: -50% 50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 226 160 / .7), rgb(255 180 90 / .22) 50%, transparent); mix-blend-mode: screen; }
-  .colony.drones .district.trickling .drone { opacity: 1; visibility: visible; transform: none; }
+  .colony.drones .site-sky.trickling .drone { opacity: 1; visibility: visible; transform: none; }
 }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
   /* a new stage: it rises from the ground, the old one fading under it */
@@ -2449,21 +2451,21 @@ body.space { background: #0b0908; }
   @keyframes steam { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 18% { opacity: .75; } 100% { opacity: 0; transform: translate(calc(var(--e) * .14), calc(var(--e) * -.55)) scale(1.9); } }
   /* the drone flies in (a transition, so one called back mid-way turns round where it is), hovers with a slow bob, and flies off */
   .colony .drone { transition: transform 1.5s cubic-bezier(.5, 0, .9, .6), opacity .5s ease 1s, visibility 0s 1.5s; }
-  .colony.drones .district.trickling .drone { transition: transform 1.9s cubic-bezier(.15, .6, .25, 1), opacity .5s ease, visibility 0s; }
-  .colony.drones .district.trickling .drone b { animation: drone-bob 3.8s ease-in-out calc(var(--k, .5) * -3.8s) infinite; }
+  .colony.drones .site-sky.trickling .drone { transition: transform 1.9s cubic-bezier(.15, .6, .25, 1), opacity .5s ease, visibility 0s; }
+  .colony.drones .site-sky.trickling .drone b { animation: drone-bob 3.8s ease-in-out calc(var(--k, .5) * -3.8s) infinite; }
   @keyframes drone-bob { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-7%) rotate(1deg); } }
   /* a worker's trickle: a thin steady fall of glints from its drone's nozzle into its site, lighter than a send's pour but seen.
      It starts once the drone is over the work */
   .colony .trickle { display: block; position: absolute; left: var(--hx); top: var(--hy); width: 0; height: 0; opacity: 0; }
-  .colony .district.trickling .trickle { opacity: 1; }
-  .colony.drones .district.trickling .trickle { transition: opacity .5s ease 1.6s; }
+  .colony .site-sky.trickling .trickle { opacity: 1; }
+  .colony.drones .site-sky.trickling .trickle { transition: opacity .5s ease 1.6s; }
   .colony .trickle i { position: absolute; width: 3px; height: calc(var(--e) * .16); margin-left: -1.5px; border-radius: 2px; background: linear-gradient(transparent, #ffe6b0); box-shadow: 0 0 5px rgb(255 200 110 / .7); opacity: 0; }
-  .colony .district.trickling .trickle i { animation: trickle 2.4s cubic-bezier(.5, 0, 1, 1) infinite; }
-  .colony .district.trickling .trickle i:nth-child(2) { left: calc(var(--e) * .04); animation-delay: -.4s; }
-  .colony .district.trickling .trickle i:nth-child(3) { left: calc(var(--e) * -.035); animation-delay: -.8s; }
-  .colony .district.trickling .trickle i:nth-child(4) { left: calc(var(--e) * .015); animation-delay: -1.2s; }
-  .colony .district.trickling .trickle i:nth-child(5) { left: calc(var(--e) * -.015); animation-delay: -1.6s; }
-  .colony .district.trickling .trickle i:nth-child(6) { left: calc(var(--e) * .028); animation-delay: -2s; }
+  .colony .site-sky.trickling .trickle i { animation: trickle 2.4s cubic-bezier(.5, 0, 1, 1) infinite; }
+  .colony .site-sky.trickling .trickle i:nth-child(2) { left: calc(var(--e) * .04); animation-delay: -.4s; }
+  .colony .site-sky.trickling .trickle i:nth-child(3) { left: calc(var(--e) * -.035); animation-delay: -.8s; }
+  .colony .site-sky.trickling .trickle i:nth-child(4) { left: calc(var(--e) * .015); animation-delay: -1.2s; }
+  .colony .site-sky.trickling .trickle i:nth-child(5) { left: calc(var(--e) * -.015); animation-delay: -1.6s; }
+  .colony .site-sky.trickling .trickle i:nth-child(6) { left: calc(var(--e) * .028); animation-delay: -2s; }
   @keyframes trickle { 0% { opacity: 0; transform: translateY(calc(var(--e) * var(--up, 1.1) * -1)); } 20% { opacity: .9; } 88% { opacity: .9; } 100% { opacity: 0; transform: translateY(calc(var(--e) * -.1)); } }
   /* ambient: a few windows go dark now and then on their own clocks (colony.js draw()), the beacons breathe */
   .colony .sprite .w.blink { animation: win-blink var(--bd, 11s) var(--bl, 0s) infinite; }

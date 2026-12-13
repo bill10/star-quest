@@ -361,30 +361,44 @@ export function createColony({ set, art, total, source = () => null }) {
     const ref = layer.querySelector('.rover');
     for (const el of want) layer.insertBefore(el, ref);
   }
+  const both = (d, prop, v) => { for (const b of [d.el, d.sky]) b.style.setProperty(prop, v); }; // the district's box, and its drone's over it
   function place(d, plot) {
     const site = siteOf(d.plot), look = site && lookOf(site, d.drawn ?? 0), at = look?.at ?? plot;
     d.at = at; // where it stands now (depthOrder)
     const img = art(), p = img && artPoint(img, set, at);
     if (!p) { img?.addEventListener('load', layout, { once: true }); return; } // placed once the scene has loaded
-    d.el.style.left = `${p.x}px`;
-    d.el.style.top = `${p.y}px`;
+    for (const b of [d.el, d.sky]) b.style.left = `${p.x}px`;
+    for (const b of [d.el, d.sky]) b.style.top = `${p.y}px`;
     // a painted site at the art's own scale (its stage's frame is w percent of the art wide: a lot is small wherever it is, a
     // crowned complex fills its whole site); a drawn one smaller toward the horizon
     const s = p.nw * p.k * (site ? look.w / 100 : .095 * depthAt(at[1]));
-    d.el.style.setProperty('--s', `${s.toFixed(1)}px`);
-    // its drone: the same craft over every site, so sized by how far off it stands, not by its box; it comes from the nearer side
+    both(d, '--s', `${s.toFixed(1)}px`);
+    // its drone: the same craft over every site, so sized by how far off it stands, not by its box
     const drone = p.nw * p.k * DRONE_W * depthAt(at[1]);
-    d.el.style.setProperty('--drone', `${drone.toFixed(1)}px`);
-    d.el.style.setProperty('--from', at[0] < 50 ? '-1' : '1');
+    d.sky.style.setProperty('--drone', `${drone.toFixed(1)}px`);
     // --u: what its work is drawn at (crew, sparks, steam, lit windows), as a share of its box: a whole painted complex
     // (a city, a base) is a wide box, but its workers are the art's size, as on a single building's
     const u = site ? Math.min(1, p.nw * p.k * EFFECT_W / s) : 1, tall = 1.25 * s; // tall: its box's height
-    d.el.style.setProperty('--u', u.toFixed(3));
+    both(d, '--u', u.toFixed(3));
     const [, hy] = hotOf(site, d.drawn ?? 0), over = site ? (hy - site.stages[d.drawn ?? 0].top) / 100 * tall : Infinity;
     const up = scene()?.sprites?.drone ? hoverOf({ work: p.y + (hy - 90) / 100 * tall, top: over, e: s * u, h: drone * 129 / 256 }) : SKY;
-    d.el.style.setProperty('--up', up.toFixed(3));
+    d.sky.style.setProperty('--up', up.toFixed(3));
   }
   function draw(d, stage, from = null) {
+    // a site that rises with its drone over it: its work moves, so the drone glides from where it was to over the new work, and
+    // the streams start again once it is there
+    const drone = d.sky.querySelector('.drone'), was0 = d.drawn != null && d.sky.classList.contains('trickling') && moving() ? drone.getBoundingClientRect() : null;
+    redraw(d, stage, from);
+    if (!was0?.width) return;
+    for (const a of d.glide ?? []) a.cancel();
+    const r = drone.getBoundingClientRect(), dx = was0.left + was0.width / 2 - r.left - r.width / 2, dy = was0.top + was0.height / 2 - r.top - r.height / 2;
+    if (!r.width || Math.hypot(dx, dy) < 2) return;
+    d.glide = [
+      drone.animate([{ translate: `${dx}px ${dy}px`, scale: was0.width / r.width }, { translate: '0 0', scale: 1 }], { duration: 1600, easing: 'cubic-bezier(.4, 0, .2, 1)' }),
+      d.sky.querySelector('.trickle').animate([{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], { duration: 2000 }),
+    ];
+  }
+  function redraw(d, stage, from) {
     d.drawn = stage; // the stage its sprite shows (d.stage runs ahead of it while a rise waits for the pulse)
     d.el.dataset.stage = STAGES[stage].name;
     const site = siteOf(d.plot), was = from != null && from >= 0, img = art(), plot = plots()?.[d.plot];
@@ -417,8 +431,8 @@ export function createColony({ set, art, total, source = () => null }) {
       d.el.classList.toggle('footed', foot != null);
       d.el.style.setProperty('--foot', foot != null ? `${foot}%` : '');
     }
-    d.el.style.setProperty('--hx', `${hx / .8}%`);
-    d.el.style.setProperty('--hy', `${hy}%`);
+    both(d, '--hx', `${hx / .8}%`);
+    both(d, '--hy', `${hy}%`);
     const at = plots()?.[d.plot];
     if (at) place(d, at); // its box is this stage's size: its hover, crew, sparks and the pour's aim follow it
     // a few of its lit windows go dark now and then, each on its own slow clock (mock.css .w.blink)
@@ -434,16 +448,23 @@ export function createColony({ set, art, total, source = () => null }) {
     const el = doc.createElement('div');
     el.className = 'district';
     // its work-light halo while tokens pour in, the sprites, welding flashes and sparks at
-    // the work, the flare, ring and count when they land, steam over a site at work, a worker's trickle and the
-    // builder drone it falls from (both there from the start, so a drone called back on its way out turns round where it is)
+    // the work, the flare, ring and count when they land, steam over a site at work
     const sparks = Array.from({ length: 10 }, (_, k) => `<i style="--sx:${((Math.random() * 2 - 1) * .32).toFixed(2)};--sy:${(-.06 - Math.random() * .22).toFixed(2)};animation-delay:${(-k * .13 - Math.random() * .1).toFixed(2)}s"></i>`).join('');
-    el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="spend"></b><span class="steam"><i></i><i></i><i></i></span><span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="crew"></span><span class="drone"><b></b></span><i class="hit"></i>`;
+    el.innerHTML = `<i class="halo"></i><i class="glow"></i><div class="sprites"></div><i class="weld"></i><span class="sparks">${sparks}</span><i class="flare"></i><i class="ring"></i><b class="spend"></b><span class="steam"><i></i><i></i><i></i></span><span class="crew"></span><i class="hit"></i>`;
     el.style.setProperty('--k', Math.random().toFixed(2)); // its beacons' phase
-    const d = { el, plot: i, name: p.name, stage: -1, tokens: 0 };
+    // a worker's trickle and the builder drone it falls from, in a box of their own over every district: a nearer site's sheet is
+    // painted ground well past its building, and would cut a drone behind it (both there from the start, so a drone called back
+    // on its way out turns round where it is)
+    const sky = doc.createElement('div');
+    sky.className = 'site-sky';
+    sky.innerHTML = '<span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="drone"><b></b></span>';
+    sky.style.setProperty('--k', el.style.getPropertyValue('--k'));
+    sky.style.setProperty('--from', plots()[i][0] < 50 ? '-1' : '1'); // it comes from the nearer side (from the start: set later, it would drift across unseen)
+    const d = { el, sky, plot: i, name: p.name, stage: -1, tokens: 0 };
     const hit = el.querySelector('.hit');
     hit.addEventListener('pointerenter', () => show(el, d.name));
     hit.addEventListener('pointerleave', hide);
-    layer.append(el);
+    layer.append(el, sky);
     shown.set(i, d);
     return d;
   }
@@ -463,7 +484,7 @@ export function createColony({ set, art, total, source = () => null }) {
     layer.classList.toggle('drones', !!sprites?.drone);
     const want = new Map();
     for (const p of at ? colony.byProject ?? [] : []) if (Number.isInteger(p.plot) && p.plot < at.length && stageOf(p.tokens) >= 0) want.set(p.plot, p);
-    for (const [i, d] of shown) if (!want.has(i)) { d.el.remove(); shown.delete(i); hide(); } // its tip goes with it (no pointerleave comes)
+    for (const [i, d] of shown) if (!want.has(i)) { d.el.remove(); d.sky.remove(); shown.delete(i); hide(); } // its tip goes with it (no pointerleave comes)
     for (const [i, p] of want) {
       const had = shown.get(i), d = had ?? make(i, p), stage = stageOf(p.tokens);
       // new tokens landed on it (a turn's, once it ended and was counted; a worker's), an empty lot's first too: it pulses, a
@@ -515,7 +536,8 @@ export function createColony({ set, art, total, source = () => null }) {
     const aims = pourPlots(), target = new Set(aims.filter(p => shown.has(p)));
     for (const [i, d] of shown) {
       d.el.classList.toggle('pouring', target.has(i)); // its halo builds, sparks fly, its crew works
-      d.el.classList.toggle('trickling', trickle.has(i)); // its drone flies in, hovers and drops the streams; off it goes when this does
+      if (d.glide && !moving()) { for (const a of d.glide) a.cancel(); d.glide = null; } // reduced motion asked for mid-glide
+      for (const b of [d.el, d.sky]) b.classList.toggle('trickling', trickle.has(i)); // its drone flies in, hovers and drops the streams; off it goes when this does
       const busy = target.has(i) || trickle.has(i);
       // the work stops: its crew keeps at it while it fades out going in (mock.css .winding), then the site is quiet
       if (!busy && d.el.classList.contains('busy')) { d.el.classList.add('winding'); clearTimeout(d.windTimer); d.windTimer = setTimeout(() => d.el.classList.remove('winding'), 950); }
