@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.14.1] - 2026-12-14
+
+### Changed
+
+- **Home colony: the builder drone prints its building.** Over a site being worked on, the drone now passes slowly back and forth above the building instead of holding one spot. Each token drops straight down from where it was let go, lands on the roof below and leaves a small glow that cools, so the streams cover the building like a 3D printer's. On a wide complex the drone keeps to the part being worked on. With reduced motion it still hovers still.
+
 ## [0.14.0] - 2026-12-13
 
 ### Changed
