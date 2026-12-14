@@ -2358,7 +2358,7 @@ body.space { background: #0b0908; }
      and fades out just below it, so it never lights what stands in front (Space's landing pad, before the base: owner 12/8) */
   .colony .painted.footed .glow { top: calc(var(--foot) - 72%); bottom: calc(92% - var(--foot)); }
   .colony .painted.footed .halo { top: calc(var(--foot) - 12%); }
-  .colony .flare, .colony .ring, .colony .spend, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .rover, .colony .haze, .colony .pad-glow { display: none; }
+  .colony .flare, .colony .ring, .colony .spend, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .falls, .colony .rover, .colony .haze, .colony .pad-glow { display: none; }
   /* a send that names no project pours onto the landing pad (colony.js PAD); under reduced motion its glow alone shows, still */
   .colony .pad-glow.lit { display: block; position: absolute; z-index: 2; aspect-ratio: 3 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 204 128 / .45), transparent); opacity: .85; }
   .colony-total:hover { opacity: 1; color: var(--ink); }
@@ -2375,10 +2375,12 @@ body.space { background: #0b0908; }
   .colony .crew .carrier .crew-reel { translate: -37.5% 0; }
   .colony .district.busy .crew > i, .colony .district:is([data-stage="scaffold"], [data-stage="low"], [data-stage="tower"]):not(.winding) .crew .walker { opacity: 1; }
   .colony .district:is(.busy, .winding) .crew .walker .crew-reel { translate: 0 0; }
-  /* the builder drone (colony.js): a painted craft over a site a worker is at work on, its nozzle where the trickle starts, --up
+  /* the builder drone (colony.js): a painted craft over a site a worker is at work on, its nozzle where its tokens start, --up
      of --e over the work (colony.js hoverOf: just clear of the building, under the menu). Away, it is up and off to its side of the art, unseen. Under reduced motion it is
      there, still, or not. Its light is light: a warm glow under its nozzle */
   .colony .drone { position: absolute; left: var(--hx); top: calc(var(--hy) - var(--e) * var(--up, 1.1)); width: var(--drone, 3.5rem); aspect-ratio: 256 / 129; margin-left: calc(var(--drone, 3.5rem) / -2); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(calc(var(--from, 1) * var(--drone, 3.5rem) * 3.2), calc(var(--drone, 3.5rem) * -2.1)) rotate(calc(var(--from, 1) * -9deg)) scale(.8); }
+  /* its place on its pass over the building (drone-pass): its origin is the nozzle, so it leans round it */
+  .colony .drone .pass { position: absolute; inset: 0; transform-origin: 50% 0; }
   .colony .drone b { position: absolute; left: 0; right: 0; bottom: 100%; height: 100%; background: var(--drone-img) 50% 100% / 100% auto no-repeat; filter: brightness(.94) saturate(.9); }
   .colony .drone b::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 46%; aspect-ratio: 1; translate: -50% 50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 226 160 / .7), rgb(255 180 90 / .22) 50%, transparent); mix-blend-mode: screen; }
   .colony.drones .site-sky.trickling .drone { opacity: 1; visibility: visible; transform: none; }
@@ -2449,16 +2451,29 @@ body.space { background: #0b0908; }
   .colony .steam i:nth-child(2) { left: calc(var(--e) * .06); animation-delay: -2.2s; }
   .colony .steam i:nth-child(3) { left: calc(var(--e) * -.05); animation-delay: -4.4s; }
   @keyframes steam { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 18% { opacity: .75; } 100% { opacity: 0; transform: translate(calc(var(--e) * .14), calc(var(--e) * -.55)) scale(1.9); } }
-  /* the drone flies in (a transition, so one called back mid-way turns round where it is), hovers with a slow bob, and flies off */
+  /* the drone flies in (a transition, so one called back mid-way turns round where it is), passes slowly back and forth over the
+     building with a small bob, and flies off. The pass (colony.js lay(): its ends --x0 and --x1 from the work, its period and start its
+     own, so no two are in step) goes on while it flies in and off, so nothing of it starts or stops with a jerk */
   .colony .drone { transition: transform 1.5s cubic-bezier(.5, 0, .9, .6), opacity .5s ease 1s, visibility 0s 1.5s; }
   .colony.drones .site-sky.trickling .drone { transition: transform 1.9s cubic-bezier(.15, .6, .25, 1), opacity .5s ease, visibility 0s; }
   .colony.drones .site-sky.trickling .drone b { animation: drone-bob 3.8s ease-in-out calc(var(--k, .5) * -3.8s) infinite; }
-  @keyframes drone-bob { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-7%) rotate(1deg); } }
-  /* a worker's trickle: a thin steady fall of glints from its drone's nozzle into its site, lighter than a send's pour but seen.
-     It starts once the drone is over the work */
+  @keyframes drone-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5%); } }
+  .colony .site-sky.printing .pass { animation: drone-pass var(--pass, 9s) cubic-bezier(.32, 0, .68, 1) var(--start, 0s) infinite; } /* the easing is colony.js PASS_EASE */
+  @keyframes drone-pass { 0%, 100% { translate: var(--x0, 0); rotate: 0deg; } 14%, 36% { rotate: 2.5deg; } 50% { translate: var(--x1, 0); rotate: 0deg; } 64%, 86% { rotate: -2.5deg; } }
+  /* its tokens (colony.js lay()): each stands where it lands, under the point of the pass it is let go at, and falls --drop straight
+     down to there once a pass, so it never moves sideways with the drone; then a small glow, pure light, cools where it landed */
+  .colony.drones .falls { display: block; position: absolute; left: var(--hx); top: var(--hy); width: 0; height: 0; opacity: 0; transition: opacity .4s ease; }
+  .colony.drones .site-sky.trickling .falls { opacity: 1; transition: opacity .3s ease 1.5s; }
+  .colony .falls i { position: absolute; width: 0; height: 0; }
+  .colony .falls i::before { content: ""; position: absolute; left: -1.5px; bottom: 0; width: 3px; height: calc(var(--e) * .13); border-radius: 2px; background: linear-gradient(transparent, #ffe6b0); box-shadow: 0 0 5px rgb(255 200 110 / .7); opacity: 0; animation: print-fall var(--pass, 9s) var(--wait, 0s) infinite; }
+  .colony .falls i::after { content: ""; position: absolute; left: calc(var(--e) * -.07); top: calc(var(--e) * -.045); width: calc(var(--e) * .14); height: calc(var(--e) * .09); border-radius: 50%; background: radial-gradient(closest-side, rgb(255 236 190 / .9), rgb(255 190 100 / .35) 45%, transparent); opacity: 0; animation: print-glow var(--pass, 9s) var(--wait, 0s) infinite; }
+  @keyframes print-fall { 0% { opacity: 0; transform: translateY(calc(var(--e) * .13 - var(--drop))); animation-timing-function: cubic-bezier(.333, .1, .667, .433); } 2% { opacity: .9; } 17% { opacity: .9; transform: none; } 17.6%, 100% { opacity: 0; transform: none; } }
+  @keyframes print-glow { 0%, 16.8% { opacity: 0; transform: scale(.5); } 17.6% { opacity: .75; transform: scale(.8); animation-timing-function: ease-out; } 29%, 100% { opacity: 0; transform: none; } }
+  /* a worker's trickle in a theme with no drone: a thin steady fall of glints from the sky into its site, lighter than a send's
+     pour but seen */
   .colony .trickle { display: block; position: absolute; left: var(--hx); top: var(--hy); width: 0; height: 0; opacity: 0; }
   .colony .site-sky.trickling .trickle { opacity: 1; }
-  .colony.drones .site-sky.trickling .trickle { transition: opacity .5s ease 1.6s; }
+  .colony.drones .trickle { display: none; }
   .colony .trickle i { position: absolute; width: 3px; height: calc(var(--e) * .16); margin-left: -1.5px; border-radius: 2px; background: linear-gradient(transparent, #ffe6b0); box-shadow: 0 0 5px rgb(255 200 110 / .7); opacity: 0; }
   .colony .site-sky.trickling .trickle i { animation: trickle 2.4s cubic-bezier(.5, 0, 1, 1) infinite; }
   .colony .site-sky.trickling .trickle i:nth-child(2) { left: calc(var(--e) * .04); animation-delay: -.4s; }
@@ -2486,6 +2501,6 @@ body.space { background: #0b0908; }
   .colony .haze { display: block; position: absolute; aspect-ratio: 5 / 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(168 180 222 / .2), transparent); animation: haze-drift 150s ease-in-out infinite alternate; }
   .colony .haze.near { aspect-ratio: 4 / 1; background: radial-gradient(closest-side, rgb(196 186 168 / .1), transparent); animation-duration: 110s; animation-direction: alternate-reverse; }
   @keyframes haze-drift { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
-  /* a hidden tab: all of it holds still */
-  .colony.asleep *, .pour.asleep * { animation-play-state: paused !important; }
+  /* a hidden tab: all of it holds still (the tokens too, or they would come back out of step with their drone) */
+  .colony.asleep *, .colony.asleep .falls i::before, .colony.asleep .falls i::after, .pour.asleep * { animation-play-state: paused !important; }
 }

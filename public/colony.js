@@ -36,9 +36,17 @@
 //   trickle fall into its repo's site, from the builder drone over it.
 // - The builder drone (owner, 12/13: "How about removing the crane, have a flying machine that drops those token streams into the site...
 //   kinda like 3D printing"): one per trickling site, a raster sprite painted to match the art (theme.json scene.sprites.drone). It
-//   flies in when the trickle starts, hovers with a slow bob over the site's work, the streams falling from its nozzle, and flies
+//   flies in when the trickle starts, hovers over the site's work, the streams falling from its nozzle, and flies
 //   off when the trickle stops. The worker's trickle only: a send's pour brings no craft. The painted sites have no crane: the drone
-//   is the builder. CSS alone moves it (mock.css .drone: transform and opacity), so several at once cost no script and no layout
+//   is the builder.
+//   While it hovers it passes slowly back and forth over the building (owner, 12/13: "make it move around a little bit so the token
+//   streams drop around the building like 'printing' the building"), easing at the turns, leaning a little into its way. Each token
+//   falls straight down from where it was let go, so the falling ones trace where the drone has just been, and lands on the
+//   building with a small glow. Where it passes and how high they land come from what the theme gives (span, hot, foot, and the
+//   roofline read off the stage's painted frame: passOf, rooflineOf); on a wide complex, only the part being worked on, and never
+//   where a nearer site's ground covers the building. CSS
+//   alone moves it all (mock.css: transform and opacity): the tokens loop with the pass (lay()), so several sites at once cost no
+//   script and no layout per frame
 // - Ambient life, so it is never a still picture: rovers on the art's roads (painted with the art, theme.json scene.sprites, each
 //   facing the way it drives), a painted crew at each site at work (owner 12/8: "The people on the construction sites don't move"), beacons and windows blinking on their own
 //   clocks, steam over the sites at work, haze drifting. No craft flies in for a send (no rocket: owner
@@ -244,6 +252,45 @@ export const SKY = 1.1;
 export function hoverOf({ work, top, e, h }, room = 64) {
   return Math.max(.33, Math.min(SKY, Math.max(.6, top / e + .35), (work - room - h * 1.1) / e));
 }
+// --- The builder drone's pass over its building (mock.css drone-pass, print-fall, print-glow), as a 3D printer's head goes over its
+// piece. One loop of PASS_N tokens as long as the pass, so each is let go at the same point of it every time: its x is the nozzle's at that
+// moment and never changes, and CSS alone runs it all, set once per site and stage, nothing per frame.
+export const PASS_N = 24, PASS_EASE = [.32, 0, .68, 1]; // the tokens of one full pass (over and back); the easing of each way (mock.css drone-pass has the same)
+const ARRIVE = 1.8, LEAVE = 1600; // seconds until the drone is there and its first token falls; ms until it is gone (mock.css .drone)
+const frac = n => n - Math.floor(n);
+// Where the nozzle is along its way (0: the left end, 1: the right) at a phase of the pass (0 to 1: over, and back)
+export function nozzleAt(phase) {
+  const p = frac(phase) * 2, t = p > 1 ? 2 - p : p, [a, , b] = PASS_EASE; // over and back mirror each other: the easing is symmetric
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2, x = 3 * (1 - m) ** 2 * m * a + 3 * (1 - m) * m * m * b + m ** 3; if (x < t) lo = m; else hi = m; }
+  return lo * lo * (3 - 2 * lo);
+}
+// Each plot's own period and start, so drones at work together are never in step
+export const passTime = plot => { const period = 8.4 + 2 * frac(plot * .618); return { period, start: frac(plot * .382 + .1) * period }; };
+// A building's roofline, read off its painted frame: in each of its w columns (percent of the box's height), the first row, going
+// down, where the frame is not the sheet's bare ground (its frame 0: theme.json scene.sites), null where nothing stands. Thin
+// things (a mast, a lamp's post) and narrow dips are passed over. frame, bare: RGBA pixels, w by h
+export function rooflineOf(frame, bare, w, h) {
+  const built = i => Math.abs(frame[i + 3] - bare[i + 3]) + (Math.abs(frame[i] - bare[i]) + Math.abs(frame[i + 1] - bare[i + 1]) + Math.abs(frame[i + 2] - bare[i + 2])) * Math.min(1, Math.max(frame[i + 3], bare[i + 3]) / 255) > 67;
+  const tops = Array.from({ length: w }, (_, x) => { for (let y = 0; y < h - 4; y++) if (built((y * w + x) * 4) && [1, 2, 3, 4].filter(k => built(((y + k) * w + x) * 4)).length > 2) return y; return h; });
+  const over = (list, r, pick) => list.map((_, x) => pick(list.slice(Math.max(0, x - r), x + r + 1)));
+  const solid = over(tops, 2, near => near.sort((a, b) => a - b)[near.length >> 1]);
+  // a narrow dip is no gap in it (glass shows the ground behind): filled to the lower of its sides
+  return over(over(solid, 3, near => Math.min(...near)), 3, near => Math.max(...near)).map(y => (y < h ? y / h * 100 : null));
+}
+// The part of its box (percent across) the pass covers: the building its work is on, out from the work (hot) as far as it stands,
+// within span, and on a wide complex no more than about a building's width at the art's size (u). roof: its roofline (a
+// bare lot's, flat, is its staked ground); null when it can't be read (a little either side of the work)
+export function passOf({ hot, span, u, roof, flat = false }) {
+  const [lo, hi] = span ?? [18, 82], reach = 40 * u;
+  let l = hot, r = hot;
+  const at = x => roof?.[Math.min(roof.length - 1, Math.max(0, Math.floor(x / 100 * roof.length)))] ?? null;
+  if (at(hot) != null) { while (l - 1 >= lo && at(l - 1) != null) l--; while (r + 1 <= hi && at(r + 1) != null) r++; }
+  else { l = hot - 8 * u; r = hot + 8 * u; }
+  l = Math.max(l, hot - reach); r = Math.min(r, hot + reach);
+  const edge = (r - l) * (flat ? .16 : .07); // in from its edges (a lot's staked ground narrows to a point there)
+  return [l + edge, r - edge];
+}
 export const PAD = 'pad'; // a stream's target when it is the landing pad, not a district's plot
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wide = () => matchMedia('(min-width: 761px)').matches;
@@ -383,21 +430,110 @@ export function createColony({ set, art, total, source = () => null }) {
     const [, hy] = hotOf(site, d.drawn ?? 0), over = site ? (hy - site.stages[d.drawn ?? 0].top) / 100 * tall : Infinity;
     const up = scene()?.sprites?.drone ? hoverOf({ work: p.y + (hy - 90) / 100 * tall, top: over, e: s * u, h: drone * 129 / 256 }) : SKY;
     d.sky.style.setProperty('--up', up.toFixed(3));
+    d.geo = { x: p.x, y: p.y, s, u, up };
   }
-  function draw(d, stage, from = null) {
-    // a site that rises with its drone over it: its work moves, so the drone glides from where it was to over the new work, and
-    // the streams start again once it is there
-    const drone = d.sky.querySelector('.drone'), was0 = d.drawn != null && d.sky.classList.contains('trickling') && moving() ? drone.getBoundingClientRect() : null;
-    redraw(d, stage, from);
-    if (!was0?.width) return;
+  // A painted site's stage read off its sheet once, small: its roofline (rooflineOf) and how solid each point of it is (alpha).
+  // Null until it has loaded, then the passes are laid again
+  const READ_W = 100, READ_H = 125, read = new Map();
+  function readStage(look) {
+    const key = `${look.sheet}#${look.frame}`;
+    if (read.has(key)) return read.get(key);
+    read.set(key, null);
+    const img = new Image();
+    img.src = look.sheet;
+    img.decode().then(() => {
+      const c = doc.createElement('canvas'), fw = img.naturalWidth / 5;
+      c.width = READ_W; c.height = READ_H;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      const px = f => { g.clearRect(0, 0, READ_W, READ_H); g.drawImage(img, f * fw, 0, fw, img.naturalHeight, 0, 0, READ_W, READ_H); return g.getImageData(0, 0, READ_W, READ_H).data; };
+      const now = px(look.frame);
+      read.set(key, { roof: look.frame ? rooflineOf(now, px(0), READ_W, READ_H) : null, alpha: now.filter((_, i) => i % 4 === 3) });
+      relay();
+    }).catch(() => {}); // unreadable: the pass keeps close to the work
+    return null;
+  }
+  // Whether a nearer site's painted ground covers a point (px in the room) of this one: no work shows there
+  function covered(d, x, y) {
+    for (const o of shown.values()) {
+      const site = o !== d && o.geo && o.at[1] > d.at[1] && siteOf(o.plot);
+      if (!site) continue;
+      const cx = Math.floor(((x - o.geo.x) / o.geo.s + .5) * READ_W), cy = Math.floor(((y - o.geo.y) / (1.25 * o.geo.s) + .9) * READ_H);
+      if (cx >= 0 && cx < READ_W && cy >= 0 && cy < READ_H && readStage(lookOf(site, o.drawn))?.alpha[cy * READ_W + cx] > 128) return true;
+    }
+    return false;
+  }
+  // The drone's pass for the stage drawn now (l to r, percent across its box) and its roofline, as it shows; key: what it comes from
+  function planOf(d) {
+    const { x, y, s, u, up } = d.geo, site = siteOf(d.plot), look = site && lookOf(site, d.drawn), flat = !!look && look.frame === 0;
+    const ground = site?.stages[d.drawn].foot ?? 90; // what barely stands over it is ground or a bush beside the building
+    const line = flat ? Array(READ_W).fill(hotOf(site, d.drawn)[1]) : look && readStage(look)?.roof;
+    const roof = line?.map((top, k) => (top == null || top > ground - 5 || covered(d, x + (k + .5 - 50) / 100 * s, y + (top - 90) / 100 * 1.25 * s) ? null : top)) ?? null;
+    const [l, r] = passOf({ hot: hotOf(site, d.drawn)[0] / .8, span: look?.span, u, roof, flat });
+    return { l, r, roof, flat, key: [d.drawn, look?.sheet, s, u, up, l, r, !!roof].join() };
+  }
+  // The drone's pass and where each of its tokens lands, set in px from the work, where the drone hovers
+  function lay(d, plan = planOf(d)) {
+    if (d.laid === plan.key) return;
+    d.laid = plan.key;
+    const { s, u, up } = d.geo, { l, r, roof, flat } = plan, site = siteOf(d.plot), e = s * u, tall = 1.25 * s;
+    const [hx, hy] = hotOf(site, d.drawn), x = t => (l + (r - l) * t - hx / .8) / 100 * s, foot = ((site?.stages[d.drawn].foot ?? 90) - hy) / 100 * tall;
+    const { period, start } = passTime(d.plot), px = n => `${n.toFixed(1)}px`, set = (el, k, v) => el.style.setProperty(k, v);
+    set(d.sky, '--x0', px(x(0)));
+    set(d.sky, '--x1', px(x(1)));
+    set(d.sky, '--pass', `${period.toFixed(3)}s`);
+    set(d.sky, '--start', `${(-start).toFixed(3)}s`);
+    [...d.sky.querySelectorAll('.falls i')].forEach((el, k) => {
+      const wait = ARRIVE + k / PASS_N * period, t = nozzleAt((start + wait) / period);
+      // on the roof there, a little into its depth (it is seen from above; a lot's ground either side of its middle), but a fair
+      // drop under the nozzle: down the front of a building so tall the drone can't clear it
+      const top = roof?.[Math.min(roof.length - 1, Math.floor((l + (r - l) * t) / 100 * roof.length))] ?? hy, into = (flat ? -.05 : .02) + .06 * frac(k * .618);
+      const y = Math.min(foot, Math.max((top - hy) / 100 * tall + e * into, e * (.25 - up)));
+      set(el, 'left', px(x(t)));
+      set(el, 'top', px(y));
+      set(el, '--drop', px(y + e * up));
+      set(el, '--wait', `${wait.toFixed(3)}s`);
+    });
+  }
+  // What a pass comes from may have changed (a sheet read, a neighbour that rose over it): only then is it laid again, its drone gliding to it
+  function relay() {
+    for (const d of shown.values()) {
+      if (!d.geo || !d.sky.classList.contains('printing')) continue;
+      const plan = planOf(d);
+      if (plan.key !== d.laid) glide(d, () => lay(d, plan));
+    }
+  }
+  // A site's drone at work: its pass and its tokens are there from its flying in until it has flown off
+  function print(d, on) {
+    const at = d.sky.classList.contains('printing');
+    if (on) {
+      clearTimeout(d.printTimer); d.printTimer = 0;
+      if (at) return;
+      d.sky.querySelector('.falls').innerHTML = '<i></i>'.repeat(PASS_N);
+      d.sky.classList.add('printing');
+      d.laid = null;
+      if (d.geo) lay(d);
+    } else if (at && !moving()) { clearTimeout(d.printTimer); d.printTimer = 0; printed(d); }
+    else if (at && !d.printTimer) d.printTimer = setTimeout(() => { d.printTimer = 0; printed(d); }, LEAVE);
+  }
+  function printed(d) { d.sky.classList.remove('printing'); d.sky.querySelector('.falls').innerHTML = ''; }
+  // Its work moves under its drone (a site that rises): the drone glides from where it was to its pass over the new work, which
+  // goes on all the while, and the streams start again once it is there
+  function glide(d, change) {
+    const pass = d.sky.querySelector('.pass'), was = d.drawn != null && d.sky.classList.contains('trickling') && moving() ? pass.getBoundingClientRect() : null;
+    change();
+    if (!was?.width) return;
     for (const a of d.glide ?? []) a.cancel();
-    const r = drone.getBoundingClientRect(), dx = was0.left + was0.width / 2 - r.left - r.width / 2, dy = was0.top + was0.height / 2 - r.top - r.height / 2;
+    // scaled round the drone's own middle (ox, oy), off which it stands by its pass
+    const r = pass.getBoundingClientRect(), b = d.sky.getBoundingClientRect(), drone = d.sky.querySelector('.drone'), k = was.width / r.width;
+    const ox = b.left + drone.offsetLeft + drone.offsetWidth / 2, oy = b.top + drone.offsetTop + drone.offsetHeight / 2;
+    const dx = was.left + was.width / 2 - ox - k * (r.left + r.width / 2 - ox), dy = was.top + was.height / 2 - oy - k * (r.top + r.height / 2 - oy);
     if (!r.width || Math.hypot(dx, dy) < 2) return;
     d.glide = [
-      drone.animate([{ translate: `${dx}px ${dy}px`, scale: was0.width / r.width }, { translate: '0 0', scale: 1 }], { duration: 1600, easing: 'cubic-bezier(.4, 0, .2, 1)' }),
-      d.sky.querySelector('.trickle').animate([{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], { duration: 2000 }),
+      drone.animate([{ translate: `${dx}px ${dy}px`, scale: k }, { translate: '0 0', scale: 1 }], { duration: 1600, easing: 'cubic-bezier(.4, 0, .2, 1)' }),
+      ...[...d.sky.querySelectorAll('.trickle, .falls')].map(el => el.animate([{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], { duration: 2000 })),
     ];
   }
+  const draw = (d, stage, from = null) => glide(d, () => redraw(d, stage, from));
   function redraw(d, stage, from) {
     d.drawn = stage; // the stage its sprite shows (d.stage runs ahead of it while a rise waits for the pulse)
     d.el.dataset.stage = STAGES[stage].name;
@@ -435,6 +571,7 @@ export function createColony({ set, art, total, source = () => null }) {
     both(d, '--hy', `${hy}%`);
     const at = plots()?.[d.plot];
     if (at) place(d, at); // its box is this stage's size: its hover, crew, sparks and the pour's aim follow it
+    if (d.geo && d.sky.classList.contains('printing')) lay(d);
     // a few of its lit windows go dark now and then, each on its own slow clock (mock.css .w.blink)
     const lit = [...d.el.querySelectorAll('.sprite:not(.old) .w')];
     for (let k = 0; k < 3 && lit.length; k++) {
@@ -457,7 +594,7 @@ export function createColony({ set, art, total, source = () => null }) {
     // on its way out turns round where it is)
     const sky = doc.createElement('div');
     sky.className = 'site-sky';
-    sky.innerHTML = '<span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="drone"><b></b></span>';
+    sky.innerHTML = '<span class="trickle"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="falls"></span><span class="drone"><i class="pass"><b></b></i></span>';
     sky.style.setProperty('--k', el.style.getPropertyValue('--k'));
     sky.style.setProperty('--from', plots()[i][0] < 50 ? '-1' : '1'); // it comes from the nearer side (from the start: set later, it would drift across unseen)
     const d = { el, sky, plot: i, name: p.name, stage: -1, tokens: 0 };
@@ -484,7 +621,7 @@ export function createColony({ set, art, total, source = () => null }) {
     layer.classList.toggle('drones', !!sprites?.drone);
     const want = new Map();
     for (const p of at ? colony.byProject ?? [] : []) if (Number.isInteger(p.plot) && p.plot < at.length && stageOf(p.tokens) >= 0) want.set(p.plot, p);
-    for (const [i, d] of shown) if (!want.has(i)) { d.el.remove(); d.sky.remove(); shown.delete(i); hide(); } // its tip goes with it (no pointerleave comes)
+    for (const [i, d] of shown) if (!want.has(i)) { d.el.remove(); d.sky.remove(); clearTimeout(d.printTimer); shown.delete(i); hide(); } // its tip goes with it (no pointerleave comes)
     for (const [i, p] of want) {
       const had = shown.get(i), d = had ?? make(i, p), stage = stageOf(p.tokens);
       // new tokens landed on it (a turn's, once it ended and was counted; a worker's), an empty lot's first too: it pulses, a
@@ -505,7 +642,7 @@ export function createColony({ set, art, total, source = () => null }) {
         // first state everything just stands
         const rise = seen && stage > d.stage && moving(), from = d.drawn ?? d.stage; // from what is on screen, even with a rise still waiting
         clearTimeout(d.riseTimer);
-        if (rise && landed) d.riseTimer = setTimeout(() => { draw(d, d.stage, from); replay(d.el, 'rise'); if (plots()) depthOrder(plots()); aim(); }, RISE_AFTER); // its box moved: drawn in depth, poured into where it is now
+        if (rise && landed) d.riseTimer = setTimeout(() => { draw(d, d.stage, from); replay(d.el, 'rise'); if (plots()) depthOrder(plots()); relay(); aim(); }, RISE_AFTER); // its box moved: drawn in depth, poured into where it is now
         else { draw(d, stage, rise ? from : null); if (rise) replay(d.el, 'rise'); }
         d.stage = stage;
       } else if (d.sheet !== (siteOf(i)?.sheet ?? null)) draw(d, stage); // a theme changed live: drawn in its own buildings
@@ -513,6 +650,7 @@ export function createColony({ set, art, total, source = () => null }) {
       place(d, at[i]);
     }
     if (at) depthOrder(at);
+    relay();
     seen = !!at; // only districts drawn on plots count as had: a theme switched to plots stands its districts, never raises them
     serverPour = Array.isArray(colony.pour?.plots) ? colony.pour.plots : null;
     const at0 = serverPour ? colony.pour.at : null;
@@ -538,6 +676,7 @@ export function createColony({ set, art, total, source = () => null }) {
       d.el.classList.toggle('pouring', target.has(i)); // its halo builds, sparks fly, its crew works
       if (d.glide && !moving()) { for (const a of d.glide) a.cancel(); d.glide = null; } // reduced motion asked for mid-glide
       for (const b of [d.el, d.sky]) b.classList.toggle('trickling', trickle.has(i)); // its drone flies in, hovers and drops the streams; off it goes when this does
+      print(d, trickle.has(i) && moving() && layer.classList.contains('drones'));
       const busy = target.has(i) || trickle.has(i);
       // the work stops: its crew keeps at it while it fades out going in (mock.css .winding), then the site is quiet
       if (!busy && d.el.classList.contains('busy')) { d.el.classList.add('winding'); clearTimeout(d.windTimer); d.windTimer = setTimeout(() => d.el.classList.remove('winding'), 950); }
@@ -847,6 +986,7 @@ export function createColony({ set, art, total, source = () => null }) {
     const at = plots();
     if (!at) return;
     for (const [i, d] of shown) if (at[i]) place(d, at[i]);
+    for (const d of shown.values()) if (d.geo && d.sky.classList.contains('printing')) lay(d);
     ambient();
     syncPour(); // a window widened to a desktop's mid-turn starts its stream; then each is aimed from where the chat is now
   }

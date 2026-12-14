@@ -5,7 +5,8 @@
 // fails_when: the pour is not shorter for a short message or exceeds its cap, a district gets more than one top-up per turn, a stage's threshold moves without its docs, a painted site gets anything drawn in SVG over it (a work crane or any other prop), a project with no tokens yet shows anything but an empty lot, a project with tokens shows nothing, a painted site shows another stage's frame or loses its lights, or the readout misreads a count
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boxMap, CREW, POUR_FULL, POUR_MIN, POUR_CAP, pourDensity, pourSeconds, topUpSeconds, crewHtml, exactTokens, hoverOf, SKY, headingView, lookOf, PAD, rasterSprite, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
+import { readFileSync } from 'node:fs';
+import { boxMap, CREW, nozzleAt, PASS_EASE, passOf, passTime, rooflineOf, POUR_FULL, POUR_MIN, POUR_CAP, pourDensity, pourSeconds, topUpSeconds, crewHtml, exactTokens, hoverOf, SKY, headingView, lookOf, PAD, rasterSprite, ROVER_VIEWS, shortTokens, spriteSvg, stageOf, STAGES } from '../public/colony.js';
 
 test('five stages from the colony\'s start: an empty lot, scaffold, low building, tower, complete in about a month', () => {
   assert.deepEqual(STAGES.map(s => [s.name, s.at]), [['lot', 0], ['scaffold', 30e3], ['low', 2e6], ['tower', 10e6], ['crowned', 40e6]]);
@@ -140,4 +141,42 @@ test('the builder drone hovers just clear of its building, never past the sky th
   assert.equal(at({ top: Infinity }), SKY, 'a drawn sprite, its top not known');
   assert.ok(Math.abs(at({ work: 167, top: 50 }) - .7) < 1e-9, 'near the room\'s top: lower, clear of the menu');
   assert.equal(at({ work: 60 }), .33, 'never down on the work');
+});
+
+// protects: "make it move around a little bit so the token streams drop around the building like 'printing' the building" (owner, 12/13)
+// fails_when: the pass jumps at a turn, its easing differs from the stylesheet's (tokens would leave beside the nozzle), two
+//   plots' drones are in step, or the pass leaves the building, a wide complex's part being worked on, or the lot's staked ground
+test('the drone\'s pass: over and back, easing at the turns, each plot\'s on its own clock', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-4, `${a} is not ${b}`);
+  for (const [phase, at] of [[0, 0], [.25, .5], [.5, 1], [.75, .5], [1, 0], [3.5, 1]]) near(nozzleAt(phase), at);
+  for (const p of [.05, .2, .4]) near(nozzleAt(p), nozzleAt(1 - p));
+  assert.ok(nozzleAt(.02) < .01 && nozzleAt(.27) - nozzleAt(.25) > .05, 'slow at a turn, quicker in the middle');
+  const css = readFileSync(new URL('../docs/mocks/mock.css', import.meta.url), 'utf8');
+  const ease = css.match(/animation: drone-pass [^;]*cubic-bezier\(([^)]+)\)/)[1].split(',').map(Number);
+  assert.deepEqual(ease, PASS_EASE, 'the stylesheet moves it as the tokens are laid out');
+  const times = Array.from({ length: 8 }, (_, i) => passTime(i));
+  assert.equal(new Set(times.map(t => t.period.toFixed(2))).size, 8);
+  assert.ok(times.every(t => t.period > 8 && t.period < 11 && t.start >= 0 && t.start < t.period), 'several seconds a pass');
+});
+
+test('the pass covers the building its work is on: never past it, a part of a wide complex, the staked ground of a bare lot', () => {
+  const roof = (l, r) => Array.from({ length: 100 }, (_, x) => (x >= l && x <= r ? 50 : null)), inside = ([a, b], l, r) => a >= l && b <= r && b > a;
+  const one = passOf({ hot: 46, u: 1, roof: roof(25, 70) });
+  assert.ok(inside(one, 25, 70) && one[1] - one[0] > 30, `${one}: most of a single building`);
+  const wide = passOf({ hot: 47, span: [3, 90], u: .3, roof: roof(5, 95) });
+  assert.ok(inside(wide, 35, 59), `${wide}: a building's width about the work`);
+  assert.ok(inside(passOf({ hot: 46, span: [38, 58], u: 1, roof: roof(10, 95) }), 38, 58), 'within its span');
+  assert.ok(inside(passOf({ hot: 49, u: 1, roof: roof(0, 99), flat: true }), 24, 76), 'a lot: inside its stakes');
+  assert.ok(inside(passOf({ hot: 49, u: 1, roof: roof(42, 99), flat: true }), 42, 76), 'and off what a nearer site covers of it');
+  assert.ok(inside(passOf({ hot: 49, u: 1, roof: null }), 40, 58), 'a roofline not known: close to the work');
+});
+
+test('a roofline is read off the painted frame: where it is not the bare ground, thin masts and narrow dips passed over', () => {
+  const W = 40, H = 50, paint = rects => { const px = new Uint8ClampedArray(W * H * 4); for (let i = 0; i < W * H; i++) px.set([60, 90, 100, 255], i * 4); for (const [x0, x1, y0, y1] of rects) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px.set([190, 170, 200, 255], (y * W + x) * 4); return px; };
+  const roof = rooflineOf(paint([[10, 18, 20, 45], [20, 30, 30, 45], [13, 14, 5, 20]]), paint([]), W, H);
+  assert.equal(roof.length, W);
+  assert.ok(roof[5] === null && roof[35] === null, 'bare ground: nothing');
+  assert.equal(roof[13], 40, 'the roof under the mast');
+  assert.equal(roof[25], 60);
+  assert.equal(roof[19], 60, 'a narrow dip takes its lower side');
 });
