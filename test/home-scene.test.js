@@ -450,6 +450,12 @@ test('desktop Home: a builder drone flies in over each site a worker is at work 
     assert.ok(Math.hypot(rise.b[0] - rise.a[0], rise.b[1] - rise.a[1]) > 10, 'for the new work');
     await state([0, 2]);
     await page.until(there, 5000);
+    // an empty lot partly under a nearer, bigger site's painted ground (plot 3, by the city): its pass keeps to what shows of it
+    const lot = city => page.evaluate(`(s => { window.colonyState({ type: "colony-state", total: 1, byProject: s.districts().map(x => ({ name: x.name, plot: x.plot, tokens: x.plot === 3 ? 0 : ${city} })), trickle: [3], pour: null }); const k = [...document.querySelectorAll('.site-sky')].find(k => k.classList.contains('trickling')); return new Promise(ok => setTimeout(() => ok(['--x0', '--x1'].map(p => parseFloat(k.style.getPropertyValue(p)))), 2500)); })(document.querySelector(".set").colony)`);
+    const open = await lot(0), under = await lot(5e7);
+    assert.ok(under[0] > open[0] + 5 && Math.abs(under[1] - open[1]) < 6, `only its covered side is left out (${open} to ${under})`);
+    await state([0, 2]);
+    await page.until(there, 5000);
     // one worker stops: its drone flies off, the other stays
     await state([2]);
     assert.equal(await drones(), '2');

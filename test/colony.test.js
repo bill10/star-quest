@@ -166,7 +166,8 @@ test('the pass covers the building its work is on: never past it, a part of a wi
   const wide = passOf({ hot: 47, span: [3, 90], u: .3, roof: roof(5, 95) });
   assert.ok(inside(wide, 35, 59), `${wide}: a building's width about the work`);
   assert.ok(inside(passOf({ hot: 46, span: [38, 58], u: 1, roof: roof(10, 95) }), 38, 58), 'within its span');
-  assert.ok(inside(passOf({ hot: 49, u: 1, roof: null, flat: true }), 24, 76), 'a lot: inside its stakes');
+  assert.ok(inside(passOf({ hot: 49, u: 1, roof: roof(0, 99), flat: true }), 24, 76), 'a lot: inside its stakes');
+  assert.ok(inside(passOf({ hot: 49, u: 1, roof: roof(42, 99), flat: true }), 42, 76), 'and off what a nearer site covers of it');
   assert.ok(inside(passOf({ hot: 49, u: 1, roof: null }), 40, 58), 'a roofline not known: close to the work');
 });
 

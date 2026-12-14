@@ -658,8 +658,8 @@ body:not(.speaking) .asking .portrait:not(.listen) { opacity: 0; }
 .ci { --coat: #2c5a43; display: inline-flex; align-items: center; gap: .4rem; min-height: 2.5rem; padding: 0 .9rem 0 .7rem; background: var(--coat); color: var(--paper); border-radius: 4px; font-weight: 700; white-space: nowrap; }
 .prints { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 1.75rem; min-height: 0; padding-bottom: 4px; } /* room for the tilt */
 .prints::after { content: ""; position: absolute; left: 50%; top: 50%; width: 1rem; height: 1.4rem; margin: -.7rem 0 0 -.5rem; background: var(--c); clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.drops { display: grid; grid-template-rows: minmax(0, 1fr) auto; margin: 0; padding: .6rem .6rem 0; background: var(--paper); color: var(--paper-ink); box-shadow: var(--shadow); rotate: -.4deg; min-height: 0; }
-.print + .drops { rotate: .35deg; }
+.print { display: grid; grid-template-rows: minmax(0, 1fr) auto; margin: 0; padding: .6rem .6rem 0; background: var(--paper); color: var(--paper-ink); box-shadow: var(--shadow); rotate: -.4deg; min-height: 0; }
+.print + .print { rotate: .35deg; }
 .shot { position: relative; overflow: hidden; background: var(--ground); min-height: 0; }
 .shot .ptag { position: absolute; z-index: 1; left: .7rem; top: .6rem; }
 .shot .ptag::before { background: var(--paper-ink); outline: 1px solid var(--line-2); }
@@ -716,7 +716,7 @@ body:not(.speaking) .asking .portrait:not(.listen) { opacity: 0; }
   .case .ci { position: absolute; right: .75rem; top: .5rem; min-height: 1.9rem; padding: 0 .6rem 0 .45rem; }
   .prints { gap: .75rem; }
   .prints::after { top: 42%; width: .7rem; height: 1rem; margin: -.5rem 0 0 -.35rem; }
-  .print, .print + .drops { padding: .35rem .35rem 0; rotate: 0deg; }
+  .print, .print + .print { padding: .35rem .35rem 0; rotate: 0deg; }
   .print figcaption { padding: .35rem .15rem .45rem; font-size: .92rem; }
   .letters { align-self: start; max-height: 100%; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .5rem; }
   .letter, .letter.draft { padding: .6rem .85rem .65rem; font-size: 1rem; line-height: 1.4; rotate: 0deg; translate: none; }

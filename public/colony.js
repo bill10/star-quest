@@ -279,14 +279,13 @@ export function rooflineOf(frame, bare, w, h) {
   return over(over(solid, 3, near => Math.min(...near)), 3, near => Math.max(...near)).map(y => (y < h ? y / h * 100 : null));
 }
 // The part of its box (percent across) the pass covers: the building its work is on, out from the work (hot) as far as it stands,
-// within span, and on a wide complex no more than about a building's width at the art's size (u). roof: its roofline; null on
-// a bare lot (flat: all of the staked ground), or when it can't be read (a little either side of the work)
+// within span, and on a wide complex no more than about a building's width at the art's size (u). roof: its roofline (a
+// bare lot's, flat, is its staked ground); null when it can't be read (a little either side of the work)
 export function passOf({ hot, span, u, roof, flat = false }) {
   const [lo, hi] = span ?? [18, 82], reach = 40 * u;
   let l = hot, r = hot;
   const at = x => roof?.[Math.min(roof.length - 1, Math.max(0, Math.floor(x / 100 * roof.length)))] ?? null;
-  if (flat) { l = lo; r = hi; }
-  else if (at(hot) != null) { while (l - 1 >= lo && at(l - 1) != null) l--; while (r + 1 <= hi && at(r + 1) != null) r++; }
+  if (at(hot) != null) { while (l - 1 >= lo && at(l - 1) != null) l--; while (r + 1 <= hi && at(r + 1) != null) r++; }
   else { l = hot - 8 * u; r = hot + 8 * u; }
   l = Math.max(l, hot - reach); r = Math.min(r, hot + reach);
   const edge = (r - l) * (flat ? .16 : .07); // in from its edges (a lot's staked ground narrows to a point there)
@@ -467,7 +466,8 @@ export function createColony({ set, art, total, source = () => null }) {
   function planOf(d) {
     const { x, y, s, u, up } = d.geo, site = siteOf(d.plot), look = site && lookOf(site, d.drawn), flat = !!look && look.frame === 0;
     const ground = site?.stages[d.drawn].foot ?? 90; // what barely stands over it is ground or a bush beside the building
-    const roof = look && !flat ? readStage(look)?.roof?.map((top, k) => (top == null || top > ground - 5 || covered(d, x + (k + .5 - 50) / 100 * s, y + (top - 90) / 100 * 1.25 * s) ? null : top)) ?? null : null;
+    const line = flat ? Array(READ_W).fill(hotOf(site, d.drawn)[1]) : look && readStage(look)?.roof;
+    const roof = line?.map((top, k) => (top == null || top > ground - 5 || covered(d, x + (k + .5 - 50) / 100 * s, y + (top - 90) / 100 * 1.25 * s) ? null : top)) ?? null;
     const [l, r] = passOf({ hot: hotOf(site, d.drawn)[0] / .8, span: look?.span, u, roof, flat });
     return { l, r, roof, flat, key: [d.drawn, look?.sheet, s, u, up, l, r, !!roof].join() };
   }
