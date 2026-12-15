@@ -7,6 +7,7 @@
 // commands to run instead. As Agent 007's settings.js renderVersion, in the Star Quest look.
 import { connect, version, badges, shortDate, applyAccent, applyTheme } from './billion.js';
 import { PRESETS, tokensOf } from './accent.js';
+import { infotip } from './infotip.js';
 import { readVoiceSetup } from './voice.js';
 import { readAloudSupported, speakSample, stopSample, useServer, serverVoices, chosenServerVoice, savedServerVoice,
   saveServerVoice, serverVoiceLabel, SPEEDS, chosenSpeed, saveSpeed } from './readaloud.js';
@@ -104,6 +105,7 @@ $('.rem').addEventListener('click', async e => {
 // a colour of your own. A pick shows at once; the server saves it (config.json) and tells every open page (theme-state,
 // accent-state), this one included.
 const themeBox = $('.themes'), themeErr = $('.theme-err'), skippedBox = $('.skipped');
+$('.theme-hint').append(' ', infotip('Saved on the computer running Star Quest, so your phone and every other device show the same one.', 'Where the theme is saved'));
 const accentBox = $('.accents'), accentErr = $('.accent-err'), accentNote = $('.accent-note');
 let catalog = null, themeDrawn = '', accentDrawn = '', custom = null; // custom: the colour of your own, as last picked
 const boot = () => window.starQuestTheme;
