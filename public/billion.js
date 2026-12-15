@@ -296,6 +296,23 @@ export function logRows(messages) {
   }
   return rows;
 }
+// A message of yours Home didn't send itself, to show as it shows its own send (your box over Vega's status until Vega's
+// reply): an answer, a choice, a note's reply or Done given on the Bulletin, or a message from Home on another device. It is
+// your newest row in the Log (rows: logRows'), with no line of Vega's after it that answers it: its reply, or a line said
+// to you outside any other message's turn (a tapped choice's reply is bound to nothing). A reply to another message of
+// yours, a line said mid-turn, a line of Vega's own work (background), a screen or a notice don't: the answer typed while
+// Vega was still replying to your last message is still waiting. seen: the ids of your rows Home had already looked at,
+// and one of those is never taken up twice; null when Home has only just opened, and then it is taken up if it was given
+// within RECENT_OWN_MS or Vega is still busy (so a page opened hours later doesn't wait on an old message). Else null
+export const RECENT_OWN_MS = 60 * 60e3;
+export function sentElsewhere(rows, seen, { now = Date.now(), busy = false } = {}) {
+  const i = rows.findLastIndex(m => m.from === 'owner'), r = rows[i];
+  if (!r || seen?.has(r.id)) return null;
+  const answers = m => m.from === 'billion' && !m.screen && !m.notice && !m.midTurn && (m.replyTo ? m.replyTo === r.id : !m.background);
+  if (rows.slice(i + 1).some(answers)) return null;
+  if (seen) return r;
+  return busy || now - Date.parse(r.deliveredAt || r.at) < RECENT_OWN_MS ? r : null;
+}
 export function view(state) {
   const live = state.messages.filter(m => !m.cancelled);
   const said = live.findLast(m => m.from === 'billion' && !m.screen) ?? null;

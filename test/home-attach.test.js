@@ -49,12 +49,12 @@ test('your box on Home shows the image you sent, with or without words: after th
     const mine = { text: 'Here is the error people see', files: [{ name: 'login-error.png', href, img: true }] };
     assert.deepEqual(JSON.parse(await page.evaluate(MINE)), mine);
     assert.equal(await page.evaluate(`fetch(${JSON.stringify(href)}).then(r => r.status)`), 200, 'the link opens it');
-    // A reload during its turn: Vega's last message (the seed's), and when the reply comes, Next shows it under your box, file and all
+    // A reload during its turn: your message, file and all, in your box at once (Home takes it up, as one sent here), and the
+    // reply comes into Vega's box under it
     await page.open(url, { cookie: app.cookie });
-    await page.until('!document.querySelector(".say .next").hidden', 20000);
-    await page.evaluate('document.querySelector(".say .next").click()');
     await page.until(`(${MINE})?.includes(${JSON.stringify(href)})`, 5000);
     assert.deepEqual(JSON.parse(await page.evaluate(MINE)), mine);
+    await page.until(`document.querySelector('[aria-label="Vega\\'s message"]')?.textContent.startsWith('Done.') && (${MINE})?.includes(${JSON.stringify(href)})`, 20000);
     // Files alone, no words: still an entry of yours, with the file
     await page.evaluate(PASTE('screen.png'));
     await page.until('!!document.querySelector(".picked .text")');
