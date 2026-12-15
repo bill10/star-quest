@@ -2311,6 +2311,8 @@ body.space { background: #0b0908; }
      from a little over the box's top edge down, so nothing on Home reads against the art's busy ground. --scene-zoom (theme.json
      scene.zoom): the scene's box reaches that much below the room, its top on the room's, so the art is drawn that much larger
      and the room keeps its upper part (Space: the landing pad near the box's top edge, the colony above it); the room clips the rest */
+  /* the scene keeps the tint of the theme it comes from (--scene-veil: Space's on Library's desktop Home), the avatar's glow too */
+  [data-scene] [data-view="home"] { --veil: var(--scene-veil); }
   [data-scene] [data-view="home"] .set { background-image: var(--scene); background-position: var(--scene-x, 50%) var(--scene-y, 34%); height: calc(100% * var(--scene-zoom, 1)); container-type: size; }
   [data-scene] [data-view="home"]::after { background:
     linear-gradient(to top, rgb(var(--veil) / .9), rgb(var(--veil) / .82) var(--box, 14rem), rgb(var(--veil) / .3) calc(var(--box, 14rem) + 7rem), transparent calc(var(--box, 14rem) + 13rem)),

@@ -160,7 +160,7 @@ export function readTheme(dir, id, builtin = false) {
     const theme = {
       id, builtin, name: m.name.trim(), description: m.description?.trim() ?? '',
       background: url(bgFile), veil: veilOf(bg.veil ?? '#14110e'), menuVeil: bg.menuVeil ?? 0,
-      scene: sceneFile ? { src: url(sceneFile), focus: sc.focus ?? null, zoom: sc.zoom ?? null, pad: sc.pad ?? null, plots: sc.plots ?? null, sites, paths: sc.paths ?? null, sprites: sprites ?? null } : null,
+      scene: sceneFile ? { src: url(sceneFile), veil: veilOf(bg.veil ?? '#14110e'), focus: sc.focus ?? null, zoom: sc.zoom ?? null, pad: sc.pad ?? null, plots: sc.plots ?? null, sites, paths: sc.paths ?? null, sprites: sprites ?? null } : null,
       accent: accentValue(m.accent) ?? DEFAULT_ACCENT, thumbnail: thumb && url(thumb),
       alt: ch.alt?.trim() || 'Vega', poses, vars, motion: ch.motion ?? 'none',
     };
@@ -194,7 +194,7 @@ export function listThemes(configDir) {
 
 // The theme config.json names, if there is one by that name; else Space (and if even Space is broken, the first that works).
 // Desktop Home's planet and its colony are Star Quest's own look, whatever the theme: one with no scene of its own (Library)
-// is handed Space's, plots, sites, paths and sprites and all, so on a wide Home the theme changes only Vega's avatar and the
+// is handed Space's, plots, sites, paths, sprites and its veil (the vignette's tint over it) and all, so on a wide Home the theme changes only Vega's avatar and the
 // colony keeps its plots. A theme that brings its own scene keeps it. Phones and the other pages draw background, as before
 export function currentTheme(configDir, list = listThemes(configDir).themes) {
   const id = readConfig(configDir).theme;

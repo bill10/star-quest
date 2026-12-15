@@ -175,6 +175,7 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
     assert.deepEqual(Object.values(full.poses).map(p => [p.src.replace(/\?.*/, ''), p.video]), [['/themes/full/me.png', false], ['/themes/full/talk.apng', false], ['/themes/full/work.webm', true], ['/themes/full/me.png', false]]);
     assert.deepEqual(full.vars, { '--t-desk-h': '90svh', '--t-desk-x': '40%', '--t-phone-y': '-1rem', '--t-av-h': '14rem', '--t-av-y': '4px' });
     assert.match(full.scene.src, /^\/themes\/full\/art\/bg\.webp\?v=/);
+    assert.equal(full.scene.veil, '0 0 16', 'a scene carries its theme\'s tint');
     assert.deepEqual(full.scene.pad, [40, 60.5]);
     assert.deepEqual(full.scene.plots, [[20, 50], [70.5, 55]]);
     assert.match(full.scene.sites[0].sheet, /^\/themes\/full\/art\/hut\.png\?v=/, 'a plot\'s building, served from the theme');
@@ -257,6 +258,8 @@ test('desktop Home is always a planet: a theme with no scene of its own is hande
     // and on a wide Home, Space's planet with every plot, site, road and sprite: the colony keeps its districts where they stand
     assert.deepEqual(library.scene, space.scene);
     assert.match(library.scene.src, /^\/themes\/space\/planet\.webp\?v=\d+$/);
+    assert.equal(library.scene.veil, '7 8 18', 'under Space\'s tint, not the hall\'s');
+    assert.equal(library.veil, '20 17 14', 'the hall keeps its own on phones and the other pages');
     assert.equal(themeFile(dir, 'space', 'planet.webp')?.type, 'image/webp', 'served while Library is the theme');
     assert.equal(listThemes(dir).themes.find(t => t.id === 'library').scene, null, 'the catalog is the folders as they are');
     assert.ok(library.files instanceof Map && !Object.keys(library).includes('files'), 'its files kept, and still not sent to the pages');
@@ -472,6 +475,7 @@ test('Settings → Theme: Space with no config; picking Library changes Home ope
     assert.equal(await home.evaluate(art), 'planet');
     assert.equal(await home.evaluate('document.documentElement.dataset.scene'), 'pad');
     assert.match(await home.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--set")'), /\/themes\/library\/hall\.svg/);
+    assert.equal(await home.evaluate('getComputedStyle(document.querySelector(".room")).getPropertyValue("--veil").trim()'), '7 8 18', 'the planet under Space\'s tint');
     assert.equal(cfgOf(dir).theme, 'library');
     // Library: the steward in every pose, at once, in the page's accent
     await home.until(`${poses} === "/themes/library/billion.svg /themes/library/billion.svg#talk /themes/library/billion.svg#work /themes/library/billion.svg#listen"`);
