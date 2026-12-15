@@ -25,7 +25,7 @@ test('a tool that is on has a filled accent plate, in every preset accent and a 
       const lum = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
       const ratio = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + .05) / (y + .05); };
       const st = e => getComputedStyle(e), box = st(document.querySelector('.plate')).backgroundColor;
-      return [...document.querySelectorAll('.tools .tool')].map(t => ({ bg: st(t).backgroundColor, color: st(t).color, text: ratio(st(t).color, st(t).backgroundColor), plate: ratio(st(t).backgroundColor, box) }));
+      return [...document.querySelectorAll('.tools .tool:not(.once)')].map(t => ({ bg: st(t).backgroundColor, color: st(t).color, text: ratio(st(t).color, st(t).backgroundColor), plate: ratio(st(t).backgroundColor, box) }));
     })()`;
     for (const accent of [...Object.keys(PRESETS), '#1e3a8a', '#22c55e', '#ff0000', '#ffffff', '#5a3324']) {
       await page.evaluate(`starQuestTheme.setAccent(${JSON.stringify({ value: accent, tokens: tokensOf(accent) })}); document.querySelector('.tool[aria-pressed]').setAttribute('aria-pressed', 'false'); document.querySelector('.tool[aria-controls=log]').setAttribute('aria-expanded', 'false')`);

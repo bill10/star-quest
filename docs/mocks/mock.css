@@ -50,6 +50,8 @@ kbd { font: 700 .8rem var(--mono); border: 1px solid var(--line-2); border-botto
 .i-reply { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H10l-4 4v-4H4z'/%3E%3C/svg%3E"); }
 .i-alert { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5L21.5 20h-19zM12 10v4.5M12 17.2v.1'/%3E%3C/svg%3E"); }
 .i-edit { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.5 4.5l4 4L8 20H4v-4zM13 7l4 4'/%3E%3C/svg%3E"); }
+.i-hear { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M7.500 5.500v13l11-6.500z'/%3E%3C/svg%3E"); } /* Read this: an outlined play triangle, once */
+.i-stop { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='6.500' y='6.500' width='11' height='11' rx='1.500'/%3E%3C/svg%3E"); }
 .i-play { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000'%3E%3Cpath d='M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z'/%3E%3C/svg%3E"); } /* a solid play triangle */
 .i-x { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E"); }
 .i-tick { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4.500 4.500L19 7'/%3E%3C/svg%3E"); }
@@ -133,6 +135,9 @@ kbd { font: 700 .8rem var(--mono); border: 1px solid var(--line-2); border-botto
    better in every accent; the plate is 6:1 or better against the box), so on and off differ by more than a shade of label, Space grey too */
 .tool[aria-pressed="true"], .tool[aria-expanded="true"] { background: var(--c); color: var(--on-c); }
 .tool[aria-pressed="true"]:hover, .tool[aria-expanded="true"]:hover { background: var(--c-hi); }
+/* Read this while it speaks: the accent's icon and label, Stop, on no plate (it isn't a switch) */
+.tool.once.on { color: var(--c); }
+.tool.once:disabled { opacity: .4; cursor: default; background: none; }
 /* Vega on a message a few minutes with nothing new on its screen: a dot on the Terminal tool asks you to look */
 .tool.quiet { position: relative; color: var(--ink); }
 .tool.quiet::after { content: ""; position: absolute; top: .5rem; left: 1.45rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--surface); }

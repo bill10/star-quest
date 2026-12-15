@@ -28,7 +28,7 @@ const live = $('.live'), lineEl = $('.live .line'), subEl = $('.live .sub'), oop
 const list = $('.choices'), also = $('.also'), form = $('.reply'), input = $('#say');
 const papers = $('.papers'), ledger = $('.ledger'), rows = $('.ledger ol');
 const lineup = $('.lineup'), notes = $('.lineup ol'), note = $('#note'), moreQ = $('.lineup .more-q');
-const termTool = $('.tool[aria-haspopup=dialog]'), termEl = $('#term'), readTool = $('.tool[aria-pressed]');
+const termTool = $('.tool[aria-haspopup=dialog]'), termEl = $('#term'), readTool = $('.tool[aria-pressed]'), onceTool = $('.tool.once');
 const lettersEl = $('.letters'), cameEl = $('.letter.came'), draftLetter = $('.letter.draft'), draftEl = $('#draft');
 
 const phone = matchMedia('(max-width: 760px)');
@@ -160,7 +160,7 @@ function words(m) {
   if (c) frag.append(c);
   return frag;
 }
-let shownKey = null, shownId = null;
+let shownKey = null, shownId = null, shownMsg = null; // shownMsg: the message in the box (Read this says it)
 function renderBox() {
   const rs = rowsNow();
   const i = at ? rs.findIndex(m => m.id === at) : -1, m = awaiting ? null : rs[i] ?? null;
@@ -175,6 +175,8 @@ function renderBox() {
     const moved = (show?.id ?? null) !== shownId;
     shownKey = key;
     shownId = show?.id ?? null;
+    shownMsg = show;
+    renderOnce();
     msgEl.replaceChildren(...(show ? [words(show)] : idle ? [Object.assign(document.createElement('p'), { className: 'chose', textContent: 'Sent. Nothing back from me yet.' })] : []), ...(mail ? [controls(mail)] : []));
     msgEl.hidden = !show && !idle && !mail;
     msgEl.dataset.id = show && show.id !== 'hello' ? show.id : '';
@@ -1039,9 +1041,34 @@ readTool.addEventListener('click', () => { // mock.js flips aria-pressed first; 
 aloud.onReadChange(renderRead);
 renderRead();
 addEventListener('keydown', e => {
-  if (e.key !== 'r' && e.key !== 'R' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open || readTool.hidden || e.target.closest('input, textarea, [contenteditable]')) return;
+  if (e.key !== 'r' && e.key !== 'R' || e.shiftKey || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open || readTool.hidden || e.target.closest('input, textarea, [contenteditable]')) return;
   e.preventDefault();
   readTool.click();
+});
+// Read this (key Shift+R, never while typing): the message in the box, said once now, whether Read is on or off, which it
+// leaves as it was. Pressed while the voice speaks (this, or Read's own line), it says Stop and stops it. The press is
+// the tap the browser needs, so a message shown when the page opened is heard at once. Not there without Kokoro, like Read
+function renderOnce() {
+  const speaking = aloud.speaking();
+  onceTool.hidden = !aloud.readAloudSupported();
+  onceTool.disabled = !speaking && !shownMsg;
+  onceTool.classList.toggle('on', speaking);
+  onceTool.querySelector('.i').className = `i ${speaking ? 'i-stop' : 'i-hear'}`;
+  onceTool.querySelector('span').textContent = speaking ? 'Stop' : 'Read this';
+  onceTool.querySelector('.vh').textContent = speaking ? ' reading aloud' : ' message aloud';
+  onceTool.title = speaking ? 'Stop reading aloud (Shift+R)' : 'Read this message aloud, once (Shift+R)';
+}
+onceTool.addEventListener('click', () => {
+  if (aloud.speaking()) aloud.stop();
+  else if (shownMsg) aloud.speakOnce(aloud.speakableText(shownMsg), shownMsg.id === 'hello' ? null : shownMsg.id);
+  renderOnce();
+});
+aloud.onReadChange(renderOnce);
+renderOnce();
+addEventListener('keydown', e => {
+  if (e.key !== 'R' || !e.shiftKey || e.repeat || e.metaKey || e.ctrlKey || e.altKey || termEl.open || onceTool.hidden || e.target.closest('input, textarea, [contenteditable]')) return;
+  e.preventDefault();
+  onceTool.click();
 });
 // The first tap or key on the page lets it speak (the Read tool's own click and R do that themselves)
 const gesture = e => { if (!e.target.closest?.('.tool[aria-pressed], input, textarea, [contenteditable]') && (e.key === 'r' || e.key === 'R')) return; if (!e.target.closest?.('.tool[aria-pressed]')) aloud.unlock(); };

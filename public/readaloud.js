@@ -284,6 +284,18 @@ export function stopSample() {
   stop(false);
 }
 
+// --- Home's Read this: one message, once, now (a tap or Shift+R) ---
+// Speak this text once, whether Read is on or off, and leave Read as it was. The press is the tap the browser needs,
+// so it speaks at once (no Resume). Cuts off whatever was speaking; stop() stops it, as a send or Next does. heardId:
+// marked heard, so Read doesn't say it again. Resolves true once it has all been said, false when stopped or given up.
+export function speakOnce(text, heardId = null) {
+  stop(false);
+  if (!readAloudSupported()) return Promise.resolve(false);
+  unlocked = true;
+  primeAudio(); // inside the press, so Safari and iOS let the voice play after it
+  return new Promise(done => speakServer({ text, done, id: heardId }));
+}
+
 // Read is on: switched on in this browser, and Kokoro is there to speak (without it, Read is off whatever was saved)
 export const readOn = () => store.get(ON_KEY) === '1' && readAloudSupported();
 export const speaking = () => !!speakingNow;
