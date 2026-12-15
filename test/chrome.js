@@ -44,9 +44,9 @@ export async function chrome() {
       await until(() => evaluate('document.readyState === "complete"'));
     },
     // A key as typed: text keys type their text into whatever has the focus
-    async key(key, { ctrl = false } = {}) {
+    async key(key, { ctrl = false, shift = false } = {}) {
       const code = KEYS[key] ?? key.toUpperCase().charCodeAt(0), text = key.length === 1 && !ctrl ? key : key === 'Enter' ? '\r' : undefined;
-      const base = { key, windowsVirtualKeyCode: code, modifiers: ctrl ? 2 : 0 };
+      const base = { key, windowsVirtualKeyCode: code, modifiers: (ctrl ? 2 : 0) | (shift ? 8 : 0) };
       await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...base, text });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
     },

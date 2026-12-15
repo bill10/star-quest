@@ -4,6 +4,8 @@
 // protects: Read on → each message the box moves to spoken in pieces, a question's choices last; Next reads the next; a reload not reading it
 //   again; Resume until the page's first tap; R and the tool turning it off, which stops the voice; without Kokoro on
 //   the server no Read tool at all, R doing nothing, and a Read left on in this browser reading nothing
+//   Read this (Shift+R): the message on screen said once, one there since the page opened too, with no Resume; Stop while
+//   it speaks, pressed again it stops; Read left on or off as it was; not there without Kokoro
 // fails_when: Read stays the mock's switch, a line is read again on every visit, statuses are read, or Read off leaves
 //   it talking, or the tool shows (or the browser's speechSynthesis speaks) without Kokoro
 // seam=window.__said (each piece's text, per page load) and window.__cancels from the fake
@@ -113,6 +115,85 @@ test('Read reads Billion\'s new lines aloud once, in pieces; a reload doesn\'t r
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('Read this says the message in the box once, Read off or on, and leaves Read as it was; pressed again it stops', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sq-read-once-'));
+  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 } });
+  const page = await chrome();
+  const home = `http://127.0.0.1:${app.port}/`;
+  const ONCE = 'document.querySelector(".tool.once")';
+  try {
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: STUB });
+    await page.open(home, { cookie: app.cookie });
+    await page.until(`${LINE}.length > 0`);
+    await page.evaluate('document.querySelector("#say").focus()');
+    await page.type('hello there');
+    await page.key('Enter');
+    await page.until(`${LINE}.includes("About “hello there")`, 20000);
+
+    // A reload: the reply is on screen from the start, Read off, nothing tapped yet. Read this says it at once, no Resume
+    await page.open(home, { cookie: app.cookie });
+    await page.until(`${LINE}.includes("About “hello there")`);
+    await page.until(`!${ONCE}.hidden`);
+    assert.equal(await page.evaluate(`${ONCE}.textContent`), 'Read this message aloud');
+    await sleep(500);
+    assert.equal(await page.evaluate(SAID), '', 'nothing is read by itself');
+    await page.evaluate(`window.__ttsMs = 4000; ${ONCE}.click()`);
+    await page.until(`${SAID}.includes("hello there")`, 5000);
+    assert.equal(await page.evaluate(PRESSED), 'false', 'Read stays off');
+    assert.equal(await page.evaluate('localStorage.getItem("sq.read")'), null);
+    assert.equal(await page.evaluate(LABEL), 'Read');
+    assert.equal(await page.evaluate(`${ONCE}.querySelector("span").textContent`), 'Stop', 'while it speaks it says Stop');
+
+    // Pressed again while it speaks: it stops, and nothing plays on
+    const cancels = await page.evaluate('window.__cancels');
+    await page.evaluate(`${ONCE}.click()`);
+    assert.ok(await page.evaluate('window.__cancels') > cancels, 'the voice is cut off');
+    assert.equal(await page.evaluate(`${ONCE}.querySelector("span").textContent`), 'Read this');
+    const ended = await page.evaluate('window.__ended.length'), asked = await page.evaluate('window.__said.length');
+    await sleep(400);
+    assert.equal(await page.evaluate('window.__ended.length'), ended, 'nothing plays on');
+    assert.equal(await page.evaluate('window.__said.length'), asked, 'no more pieces are asked for');
+
+    // Said through to its end, once: it isn't said again by itself
+    await page.evaluate('window.__ttsMs = 30; window.__said.length = 0; document.activeElement?.blur()');
+    await page.key('R', { shift: true }); // Shift+R is Read this, not the Read switch
+    await page.until(`${SAID}.includes("hello there")`, 5000);
+    await page.until(`${ONCE}.querySelector("span").textContent === "Read this"`, 5000);
+    const once = await page.evaluate('window.__said.length');
+    await sleep(500);
+    assert.equal(await page.evaluate('window.__said.length'), once, 'said once, then it stops');
+    assert.equal(await page.evaluate(PRESSED), 'false', 'Shift+R doesn\'t switch Read on');
+
+    // Shift+R typed into the input is a letter
+    await page.evaluate('document.querySelector("#say").focus()');
+    await page.key('R', { shift: true });
+    assert.equal(await page.evaluate('document.querySelector("#say").value'), 'R');
+    assert.equal(await page.evaluate('window.__said.length'), once);
+
+    // Read on: Read this still says the message on screen, and Read stays on
+    await page.evaluate('document.querySelector("#say").value = ""; document.querySelector(".tool[aria-pressed]").click()');
+    await page.until(`${SAID}.includes("Reading Vega's new messages aloud.")`);
+    await page.until(`${ONCE}.querySelector("span").textContent === "Read this"`, 5000); // its own line said (while it speaks, this is Stop)
+    await page.evaluate(`window.__said.length = 0; ${ONCE}.click()`);
+    await page.until(`${SAID}.includes("hello there")`, 5000);
+    assert.equal(await page.evaluate(PRESSED), 'true', 'Read stays on');
+    assert.equal(await page.evaluate('localStorage.getItem("sq.read")'), '1');
+
+    // Read on after a reload, a new line waiting for a tap (Resume): a real tap on Read this says the line on screen, and
+    // isn't taken by the page's first-tap unlock (which would start the waiting line and have the click stop it)
+    await page.open(home, { cookie: app.cookie });
+    await page.until(`!${ONCE}.hidden`);
+    await page.evaluate('window.__ttsMs = 4000; document.activeElement?.blur(); (i => { i.value = "Is the backup done?"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
+    await page.until(`${LINE}.includes("About “Is the backup done?")`, 20000);
+    await page.until(`${LABEL} === "Resume"`, 5000);
+    const [x, y] = JSON.parse(await page.evaluate(`JSON.stringify((r => [r.x + r.width / 2, r.y + r.height / 2])(${ONCE}.getBoundingClientRect()))`));
+    for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    await page.until(`${SAID}.includes("Is the backup done?")`, 5000);
+    assert.equal(await page.evaluate(`${ONCE}.querySelector("span").textContent`), 'Stop', 'it speaks, not stopped by its own tap');
+    assert.equal(await page.evaluate(PRESSED), 'true');
+  } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('without Kokoro on the server there is no Read: no tool, R does nothing, a Read left on reads nothing, never the browser\'s voice', { skip: !CHROME && 'no Chrome to drive' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sq-read-none-'));
   const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 } });
@@ -126,6 +207,7 @@ test('without Kokoro on the server there is no Read: no tool, R does nothing, a 
     await sleep(800); // GET /api/voice has answered
     assert.equal(await page.evaluate('document.querySelector(".tool[aria-pressed]").hidden'), true, 'no Read tool');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".tool[aria-pressed]")).display'), 'none');
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".tool.once")).display'), 'none', 'no Read this either');
     assert.equal(await page.evaluate('localStorage.getItem("sq.read.voice")'), null, 'the old browser voice is dropped');
     await page.evaluate('document.activeElement?.blur()');
     await page.key('r');
