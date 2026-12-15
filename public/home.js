@@ -1070,8 +1070,9 @@ addEventListener('keydown', e => {
   e.preventDefault();
   onceTool.click();
 });
-// The first tap or key on the page lets it speak (the Read tool's own click and R do that themselves)
-const gesture = e => { if (!e.target.closest?.('.tool[aria-pressed], input, textarea, [contenteditable]') && (e.key === 'r' || e.key === 'R')) return; if (!e.target.closest?.('.tool[aria-pressed]')) aloud.unlock(); };
+// The first tap or key on the page lets it speak (the Read tool's and Read this's own clicks, R and Shift+R do that themselves:
+// unlocking first would start a waiting line that the click then takes for speech to stop)
+const gesture = e => { if (!e.target.closest?.('.tool[aria-pressed], .tool.once, input, textarea, [contenteditable]') && (e.key === 'r' || e.key === 'R')) return; if (!e.target.closest?.('.tool[aria-pressed], .tool.once')) aloud.unlock(); };
 addEventListener('pointerdown', gesture, true);
 addEventListener('keydown', gesture, true);
 

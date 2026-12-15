@@ -178,6 +178,19 @@ test('Read this says the message in the box once, Read off or on, and leaves Rea
     await page.until(`${SAID}.includes("hello there")`, 5000);
     assert.equal(await page.evaluate(PRESSED), 'true', 'Read stays on');
     assert.equal(await page.evaluate('localStorage.getItem("sq.read")'), '1');
+
+    // Read on after a reload, a new line waiting for a tap (Resume): a real tap on Read this says the line on screen, and
+    // isn't taken by the page's first-tap unlock (which would start the waiting line and have the click stop it)
+    await page.open(home, { cookie: app.cookie });
+    await page.until(`!${ONCE}.hidden`);
+    await page.evaluate('window.__ttsMs = 4000; document.activeElement?.blur(); (i => { i.value = "Is the backup done?"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
+    await page.until(`${LINE}.includes("About “Is the backup done?")`, 20000);
+    await page.until(`${LABEL} === "Resume"`, 5000);
+    const [x, y] = JSON.parse(await page.evaluate(`JSON.stringify((r => [r.x + r.width / 2, r.y + r.height / 2])(${ONCE}.getBoundingClientRect()))`));
+    for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    await page.until(`${SAID}.includes("Is the backup done?")`, 5000);
+    assert.equal(await page.evaluate(`${ONCE}.querySelector("span").textContent`), 'Stop', 'it speaks, not stopped by its own tap');
+    assert.equal(await page.evaluate(PRESSED), 'true');
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
