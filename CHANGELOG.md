@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.16.0] - 2026-12-15
+
+### Changed
+
+- **Desktop Home always shows the planet and its colony.** Whatever theme you pick, a wide-screen Home keeps Space's scene with every district where it stands; the theme changes Vega's avatar there. Phones, the other pages and the accent follow the theme as before. A theme that brings its own scene still uses it.
+
 ## [0.15.0] - 2026-12-15
 
 ### Added
