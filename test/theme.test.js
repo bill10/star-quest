@@ -158,7 +158,7 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
     assert.equal(dunes.alt, 'Vega');
     assert.equal(dunes.accent, 'grey');
     assert.deepEqual(dunes.vars, {}, 'no placement: mock.css\'s own');
-    assert.equal(dunes.scene, null, 'no scene: Home shows the background');
+    assert.equal(dunes.scene, null, 'no scene of its own (currentTheme lends it Space\'s)');
     assert.equal(dunes.veil, '20 17 14');
     assert.equal(dunes.motion, 'none', 'still unless the theme asks');
     // a talk pose of its own, a video for work, a thumbnail, a placement and an accent
@@ -239,6 +239,36 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
     assert.equal(themeFile(dir, 'no-bg', 'me.png'), null, 'a skipped theme serves nothing');
     assert.equal(themeFile(dir, 'library', 'billion.svg').rim, true, 'an SVG pose takes the accent');
     assert.equal(themeFile(dir, 'library', 'hall.svg').rim, false, 'the art does not');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('desktop Home is always a planet: a theme with no scene of its own is handed Space\'s, plots and all; one with its own keeps it', () => {
+  const dir = tmp();
+  try {
+    const space = currentTheme(dir);
+    assert.equal(space.id, 'space');
+    saveTheme(dir, 'library');
+    const library = currentTheme(dir);
+    // still Library everywhere else: its hall on phones and the other pages, its steward as the avatar, its own accent
+    assert.equal(library.id, 'library');
+    assert.match(library.background, /^\/themes\/library\/hall\.svg/);
+    assert.match(library.poses.idle.src, /^\/themes\/library\/billion\.svg/);
+    assert.deepEqual(library.vars, listThemes(dir).themes.find(t => t.id === 'library').vars);
+    // and on a wide Home, Space's planet with every plot, site, road and sprite: the colony keeps its districts where they stand
+    assert.deepEqual(library.scene, space.scene);
+    assert.match(library.scene.src, /^\/themes\/space\/planet\.webp\?v=\d+$/);
+    assert.equal(themeFile(dir, 'space', 'planet.webp')?.type, 'image/webp', 'served while Library is the theme');
+    assert.equal(listThemes(dir).themes.find(t => t.id === 'library').scene, null, 'the catalog is the folders as they are');
+    assert.ok(library.files instanceof Map && !Object.keys(library).includes('files'), 'its files kept, and still not sent to the pages');
+    assert.match(themeScript(library, readAccent(dir, library)), /"id":"library".*"scene":\{"src":"\/themes\/space\/planet\.webp/);
+    // a user theme with no scene: the planet too; one that brings its own: its own
+    userTheme(dir, 'dunes', MINIMAL);
+    saveTheme(dir, 'dunes');
+    assert.deepEqual(currentTheme(dir).scene, space.scene);
+    userTheme(dir, 'oasis', { ...MINIMAL, name: 'Oasis', scene: { file: 'bg.png', pad: [40, 50], plots: [[20, 50]] } });
+    saveTheme(dir, 'oasis');
+    assert.match(currentTheme(dir).scene.src, /^\/themes\/oasis\/bg\.png/);
+    assert.deepEqual(currentTheme(dir).scene.plots, [[20, 50]]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -335,6 +365,7 @@ test('the server: boots on an old config.json, serves the theme to the pages, li
     assert.equal(r.headers.get('cache-control'), 'no-store');
     const js = await r.text();
     assert.match(js, /starQuestTheme\.start\(\{"id":"library",/);
+    assert.match(js, /"scene":\{"src":"\/themes\/space\/planet\.webp/, 'Library\'s desktop Home is the planet');
     assert.match(js, /\{"value":"orange","tokens":\{"c":"#ff9b42"/);
     assert.equal((await get('/theme.js', null)).status, 401, 'behind the cookie like every page');
     assert.equal((await get('/themes/library/hall.svg', null)).status, 401);
@@ -436,9 +467,11 @@ test('Settings → Theme: Space with no config; picking Library changes Home ope
     await settings.until(`${art} === "hall"`);
     assert.equal(await settings.evaluate(thumbs), '/themes/space/vega.svg /themes/library/billion.svg', 'still, in the Library');
 
-    await home.until(`${art} === "hall"`); // Library has no scene: its hall stays behind Home
-    assert.equal(await home.evaluate('document.documentElement.dataset.scene'), undefined);
-    assert.equal(await home.evaluate('document.documentElement.dataset.themeArt'), 'library');
+    await home.until('document.documentElement.dataset.themeArt === "library"');
+    // Library has no scene: desktop Home keeps Space's planet and colony, the hall underneath it for a phone
+    assert.equal(await home.evaluate(art), 'planet');
+    assert.equal(await home.evaluate('document.documentElement.dataset.scene'), 'pad');
+    assert.match(await home.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--set")'), /\/themes\/library\/hall\.svg/);
     assert.equal(cfgOf(dir).theme, 'library');
     // Library: the steward in every pose, at once, in the page's accent
     await home.until(`${poses} === "/themes/library/billion.svg /themes/library/billion.svg#talk /themes/library/billion.svg#work /themes/library/billion.svg#listen"`);
@@ -528,15 +561,16 @@ test('a user theme end to end: a PNG background and a PNG Vega from the themes f
   const page = await chrome();
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1000, height: 800 });
-    assert.match(await page.evaluate('getComputedStyle(document.querySelector(".room .set")).backgroundImage'), /\/themes\/dunes\/bg\.png\?v=\d+/);
+    assert.match(await page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--set")'), /\/themes\/dunes\/bg\.png\?v=\d+/);
     assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".portrait")].map(i => new URL(i.src).pathname)'), Array(4).fill('/themes/dunes/me.png'), 'every pose falls back to the idle one');
     assert.equal(await page.evaluate('document.querySelector(".portrait").alt'), 'Vega as a lantern keeper');
     await page.until('[...document.querySelectorAll(".portrait")].every(i => i.complete && i.naturalWidth === 1)');
     assert.ok(await page.evaluate('!document.querySelector(".portrait").src.includes("accent=")'), 'a raster has no rim light to draw');
-    // Home on a desktop: the small avatar beside the box, drawn at the theme's own avatar placement; no scene, so its own art behind
+    // Home on a desktop: the small avatar beside the box, drawn at the theme's own avatar placement; no scene of its own, so Space's planet behind
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".portrait")).height'), '240px', 'its own avatar placement: 15rem');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".portrait")).top'), '6px');
-    assert.equal(await page.evaluate('document.documentElement.dataset.scene'), undefined);
+    assert.equal(await page.evaluate('document.documentElement.dataset.scene'), 'pad');
+    assert.match(await page.evaluate('getComputedStyle(document.querySelector(".room .set")).backgroundImage'), /\/themes\/space\/planet\.webp\?v=\d+/);
     assert.equal(await page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--c").trim()'), '#7fe0c4', 'the theme\'s own accent');
     // a pose that is a video is a muted looping <video> in the <img>'s place, with its classes; a theme without one swaps it back
     userTheme(dir, 'reel', { ...MINIMAL, name: 'Reel', character: { poses: { idle: 'me.png', work: 'work.webm' } } }, { 'bg.png': PNG, 'me.png': PNG, 'work.webm': PNG });

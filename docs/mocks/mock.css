@@ -1905,6 +1905,9 @@ dialog.inspect .facts .note { grid-column: 1 / -1; color: var(--ink-2); font-siz
 .skipped { display: grid; gap: .3rem; margin: 0; padding: 0 0 0 .8rem; border-left: 3px solid var(--line-2); list-style: none; color: var(--ink-2); font-size: .92rem; line-height: 1.4; }
 .skipped b { color: var(--ink); font: 400 .9rem var(--mono); }
 .skipped[hidden] { display: none; }
+/* Theme's hint, then how to add one: one group, the second line close under the first; none at all without a folder to name */
+.theme-hint + .add-theme { margin-top: .35rem; }
+.add-theme:empty { display: none; }
 .setting .hint code, .accent-note code { font: 400 .88rem var(--mono); overflow-wrap: anywhere; }
 .accent-note { color: var(--ink-2); line-height: 1.45; }
 .accent-note[hidden] { display: none; }
