@@ -86,7 +86,7 @@ let undoAnswer = null; // { id: the question, undo }: a tapped answer the server
 // page's own sends is already in the box. seenOwn: your messages Home has looked at (null until the thread is here)
 let seenOwn = null;
 function takeUp(rs) {
-  const r = sentElsewhere(rs, seenOwn, { busy: v.working || v.queue.length > 0 || !!server.state.status.working });
+  const r = sentElsewhere(rs, seenOwn, { pending: server.state.status.pending });
   seenOwn = new Set(rs.filter(m => m.from === 'owner').map(m => m.id));
   if (!r || awaiting?.box?.id === r.id) return;
   const mine = (awaiting?.box?.nonce && r.utterance === `chat-${awaiting.box.nonce}`) || (expecting?.nonce && r.utterance === `chat-${expecting.nonce}`)

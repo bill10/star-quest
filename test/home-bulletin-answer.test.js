@@ -5,7 +5,8 @@
 // protects: "I answered Q192 on the Bulletin and Home still shows my last message, and Vega's status doesn't change" (user 12/14)
 // fails_when: a Bulletin answer, choice, note reply, email Send or Done is in the thread but sentElsewhere doesn't return it
 //   to a Home that opens after it while Vega works on it; or it still returns it once Vega's reply is in; or a reply to
-//   another message of yours, a mid-turn or background line counts as its reply; or an old one is taken up at open
+//   another message of yours, a mid-turn or background line counts as its reply; or an old one, or one the server settled,
+//   is taken up
 // seam=public/billion.js sentElsewhere, logRows; server/chat.js answer(), userSays(); server/bulletin.js done(); public/home.js takeUp
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,13 +35,21 @@ test('sentElsewhere: your newest message until Vega answers it', () => {
   assert.equal(taken([vega('a1', -5)]), null, 'none of yours');
 });
 
-test('sentElsewhere: each new one once, and at open only a recent one or one Vega is still on', () => {
-  const rows = [vega('a1', -90), you('o1', -70)];
-  assert.equal(taken(rows, new Set()), 'o1', 'new since Home last looked');
+test('sentElsewhere: each new one once, and only while it waits or was given minutes ago', () => {
+  const asked = you('o1', -70, { awaitsReply: true });
+  const rows = [vega('a1', -90), asked];
   assert.equal(taken(rows, new Set(['o1'])), null, 'seen already: never twice');
   assert.equal(taken(rows), null, `given over ${RECENT_OWN_MS / 60e3} minutes before Home opened: not waited on`);
-  assert.equal(taken(rows, null, { busy: true }), 'o1', 'unless Vega is busy');
-  assert.equal(taken([vega('a1', -90), you('o1', -2)]), 'o1', 'given just now');
+  assert.equal(taken(rows, new Set()), null, 'nor when it first comes in hours late (a page woken from sleep)');
+  assert.equal(taken(rows, null, { pending: ['o1'] }), 'o1', 'unless the server says it still waits for its reply');
+  assert.equal(taken([vega('a1', -90), you('o1', -70, { awaitsReply: true, queued: true })]), 'o1', 'or it is still in the queue');
+  assert.equal(taken([vega('a1', -90), you('o1', -70, { re: 3, undelivered: true })]), 'o1', 'or not yet typed into Vega\'s terminal');
+  assert.equal(taken([vega('a1', -90), you('o1', -2, { re: 3 })]), 'o1', 'an answer given just now');
+  assert.equal(taken([vega('a1', -90), you('o1', -2, { re: 3 })], new Set()), 'o1', 'and as it comes in');
+  // One turn took two messages and replied once, bound to the first: the second is settled (no longer awaits a reply)
+  const two = [you('o1', -3, { awaitsReply: false }), you('o2', -2, { awaitsReply: false }), vega('a2', -1, { replyTo: 'o1' })];
+  assert.equal(taken(two), null, 'a message the server settled is not taken up');
+  assert.equal(taken([vega('a1', -9), you('o1', -2, { awaitsReply: false, cancelled: true })]), null, 'nor a withdrawn one');
 });
 
 // Value: protects=the 12/14 report end to end on the server: each way the Bulletin sends something reaches the thread a Home
@@ -59,7 +68,7 @@ test('the Bulletin\'s answers over the socket: a Home opened after each takes it
   });
   const mcp = (name, args) => fetch(`http://127.0.0.1:${app.port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${app.billion.token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }).then(r => r.json());
   // What a Home opening now takes up (seen: null), as the page passes Vega's state
-  const homeTakes = s => sentElsewhere(logRows(s.messages), null, { busy: !!s.status.working });
+  const homeTakes = s => sentElsewhere(logRows(s.messages), null, { pending: s.status.pending });
   const item = (s, pick) => s.bulletin.current.items.find(i => i.status === 'open' && pick(i));
   // One send from the Bulletin: Home takes up the user's message it made, while Vega works on it, until Vega's reply
   async function sent(what, send, check) {
