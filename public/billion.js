@@ -296,6 +296,27 @@ export function logRows(messages) {
   }
   return rows;
 }
+// A message of yours Home didn't send itself, to show as it shows its own send (your box over Vega's status until Vega's
+// reply): an answer, a choice, a note's reply or Done given on the Bulletin, or a message from Home on another device. It is
+// your newest row in the Log (rows: logRows'), with no line of Vega's after it that answers it: its reply, or a line said
+// to you outside any other message's turn (a tapped choice's reply is bound to nothing). A reply to another message of
+// yours, a line said mid-turn, a line of Vega's own work (background), a screen or a notice don't: the answer typed while
+// Vega was still replying to your last message is still waiting. A message (not an answer) the server has settled (it no
+// longer awaits a reply: one turn answered it with another, or it was withdrawn) is never taken up. seen: the ids of your
+// rows Home had already looked at, and one of those is never taken up twice (null when Home has only just opened).
+// pending: the server's ids of your messages still waiting for a reply (status.pending). Taken up only while it still
+// waits (in the queue, not yet typed into Vega's terminal, or pending) or if it was given within RECENT_OWN_MS, so a page
+// opened, or woken from sleep, hours later doesn't wait on an old message Vega never answered in a line. Else null
+export const RECENT_OWN_MS = 10 * 60e3;
+export function sentElsewhere(rows, seen, { now = Date.now(), pending = [] } = {}) {
+  const i = rows.findLastIndex(m => m.from === 'owner'), r = rows[i];
+  if (!r || seen?.has(r.id) || r.cancelled) return null;
+  if (!r.re && !r.awaitsReply && !r.queued) return null; // settled by the server
+  const answers = m => m.from === 'billion' && !m.screen && !m.notice && !m.midTurn && (m.replyTo ? m.replyTo === r.id : !m.background);
+  if (rows.slice(i + 1).some(answers)) return null;
+  const waits = r.queued || r.undelivered || (Array.isArray(pending) && pending.includes(r.id));
+  return waits || now - Date.parse(r.deliveredAt || r.at) < RECENT_OWN_MS ? r : null;
+}
 export function view(state) {
   const live = state.messages.filter(m => !m.cancelled);
   const said = live.findLast(m => m.from === 'billion' && !m.screen) ?? null;

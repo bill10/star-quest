@@ -15,7 +15,7 @@
 // Next is the hint (with how many wait), Enter on an empty input, or a tap on the box.
 // Beside it: the Queue and What I'm doing papers, an email draft's letters, Vega's terminal (term.js, Party's), Read aloud, the
 // mic and attachments. mock.js (loaded first, a classic script) supplies mark and the menu keys.
-import { connect, view, badges, fileSize, figures, logRows } from './billion.js';
+import { connect, view, badges, fileSize, figures, logRows, sentElsewhere } from './billion.js';
 import { terminal, restartIn } from './term.js';
 import { render as md } from './md.js';
 import { dictation, readVoiceSetup } from './voice.js';
@@ -80,6 +80,23 @@ function onSend(box) {
   return undo;
 }
 let undoAnswer = null; // { id: the question, undo }: a tapped answer the server may still refuse
+// A message of yours that came in from elsewhere (an answer, a choice, a reply or Done on the Bulletin; Home on another device;
+// or, as Home opens, one Vega hasn't answered yet): a send like one made here (onSend), so your box carries it, led by what it
+// answers, and Vega's box shows the status until the reply. Just given, it says On it… at once, as a send here does. One of this
+// page's own sends is already in the box. seenOwn: your messages Home has looked at (null until the thread is here)
+let seenOwn = null;
+function takeUp(rs) {
+  const r = sentElsewhere(rs, seenOwn, { pending: server.state.status.pending });
+  seenOwn = new Set(rs.filter(m => m.from === 'owner').map(m => m.id));
+  if (!r || awaiting?.box?.id === r.id) return;
+  const mine = (awaiting?.box?.nonce && r.utterance === `chat-${awaiting.box.nonce}`) || (expecting?.nonce && r.utterance === `chat-${expecting.nonce}`)
+    || (awaiting && !awaiting.box.nonce && !awaiting.box.id && r.reQ?.id === undoAnswer?.id); // a choice tapped here
+  if (mine) return;
+  if (!awaiting && after(rs, at).length) return; // Vega's messages wait behind Next: the box stays, as for a send here
+  hush();
+  awaiting = { after: awaiting?.after ?? at, box: { text: r.text, note: leadOf(r), files: r.files, id: r.id } };
+  if (Date.now() - Date.parse(r.at) < 10e3) expecting = { id: r.id, at: r.at };
+}
 
 // ----- the Log: a letter like any other evidence. Vega steps aside and it takes the paper's place. Every message, oldest first,
 // opened at the newest: what the box hasn't shown is here
@@ -447,7 +464,9 @@ let unsent = (() => { try { const u = JSON.parse(sessionStorage.getItem(UNSENT))
 const setUnsent = u => { unsent = u; try { if (u) sessionStorage.setItem(UNSENT, JSON.stringify(u)); else sessionStorage.removeItem(UNSENT); } catch {} };
 let encoding = false; // the files are being read: a second Enter must not send them twice
 let lastSaid = null; // the words of your last send, for the step paper until the thread has them
-let expecting = null; // { nonce, at }: you said it here and it hasn't settled yet (the server has it and Vega is on it, it waits, or Vega answered)
+let expecting = null; // { nonce, at }: you said it here and it hasn't settled yet (the server has it and Vega is on it, it waits, or Vega answered).
+// { id, at }: a message of yours sent from elsewhere that Home took up (takeUp), just given: the same On it… until it settles
+const expected = () => expecting && server.state.messages.find(m => (expecting.id ? m.id === expecting.id : m.utterance === `chat-${expecting.nonce}`));
 // A send gets an answer in the world: on a desktop, over a theme's scene with plots, tokens pour from the chat into the site of
 // the project Vega works on for it (public/colony.js; #25's ship per send is gone: owner 12/7, "It doesn't need to send a
 // rocket for every message I send"). Decoration only; never on a phone, and nothing moves with reduced motion
@@ -917,7 +936,7 @@ function render() {
     setUnsent(null);
   }
   // What you sent, settled: the server has it and Vega is on it, it waits in the queue, or Vega answered it (until then the live line says On it…)
-  const had = expecting && server.state.messages.find(m => m.utterance === `chat-${expecting.nonce}`);
+  const had = expected();
   if (had && (had.cancelled || v.working || v.queue.length || server.state.messages.some(m => m.replyTo === had.id) || Date.now() - Date.parse(expecting.at) > 10e3)) expecting = null;
   if (replyTo && !server.state.messages.some(m => m.q?.id === replyTo && m.q.status === 'open')) unreply(); // answered or dismissed elsewhere
   renderMail();
@@ -929,7 +948,9 @@ function render() {
   }
   if (opened && at && !rs.some(m => m.id === at)) at = rs.findLast(vega)?.id ?? null; // its message trimmed off the thread: the last
   if (awaiting?.after && !rs.some(m => m.id === awaiting.after)) awaiting.after = rs.findLast(vega)?.id ?? null;
-  const sent = awaiting?.box?.nonce && server.state.messages.find(m => m.utterance === `chat-${awaiting.box.nonce}`);
+  if (opened) takeUp(rs);
+  const sent = awaiting?.box?.nonce ? server.state.messages.find(m => m.utterance === `chat-${awaiting.box.nonce}`)
+    : awaiting?.box?.id ? server.state.messages.find(m => m.id === awaiting.box.id) : null;
   arrive(rs, (sent ? !!sent.awaitsReply : !!awaiting?.box?.nonce && !awaiting.box.note) && (!!expecting || v.working || v.queue.length > 0));
   const why = !v.connected ? 'I can\'t hear you right now: the connection dropped. Trying again…'
     : !v.running && !v.down ? 'I\'m not running yet, so I can\'t pick up your messages.' : '';
@@ -964,7 +985,7 @@ function render() {
   // it, else the paper's last row with its clock. The status on the paper before Vega has named a step: On it, as its one row
   const hold = holdText(v.held), now = mode !== 'status' || onPaper;
   // On the paper, the message Vega is on, or the one you just sent: quoted under the heading
-  const on = !onPaper ? null : v.working ? v.pinned : expecting ? server.state.messages.find(m => m.utterance === `chat-${expecting.nonce}`) ?? lastSaid : null;
+  const on = !onPaper ? null : v.working ? v.pinned : expecting ? expected() ?? lastSaid : null;
   if (v.working && (v.steps.length || !onPaper)) renderLedger(v.steps, v.since, { now, hold, on });
   else if (v.own) renderLedger(v.own.steps, v.own.steps[0].at, { now, hold, lead: 1 });
   else if (onPaper) renderLedger([{ text: 'On it…', at: v.working ? v.since : expecting?.at ?? v.queue[0]?.deliveredAt ?? v.queue[0]?.at ?? paperSince }], null, { now, hold, lead: 1, on });
