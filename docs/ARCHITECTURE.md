@@ -44,7 +44,7 @@ Its own config dir, `~/.star-quest` (`STAR_QUEST_DIR`), and its own port, 7077 (
                      "asksFirst": ["GitHub: alex"] (keys the ring shows a lock on; display only),
                      "allowedOrigins": ["https://<machine>.<tailnet>.ts.net"] (written by `npm start -- remote`),
                      "theme": "star-quest" | "space" | a folder of <config dir>/themes (written by Settings → Theme; missing, unknown or broken is "star-quest"),
-                     "themeIds": 2 (the theme ids are the new names; without it, an older "space" is read as "star-quest" and "library" as "space", and the server rewrites it once on start),
+                     "themeIdsFor": the theme's id again (it is in the new names; without it, or when it differs because an older build wrote the theme since, "space" is read as "star-quest" and "library" as "space", and the server rewrites it on start),
                      "accent": "citron" | "blue" | "grey" | "orange" | "violet" | "rose" | "#rrggbb" (Settings → Accent; missing or unknown is the theme's own)
   remote-token       the remote devices' sign-in token (0600; `npm start -- remote` makes it, `--off` deletes it)
   chat.json          the thread: messages, questions, step logs

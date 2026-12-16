@@ -270,7 +270,7 @@ test('a theme sets desktop Home too: Star Quest brings its planet and colony, Sp
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the theme ids renamed: an older config.json\'s "space" is Star Quest and its "library" the new Space, rewritten once, and a later pick of Space stays Space', () => {
+test('the theme ids renamed: an older config.json\'s "space" is Star Quest and its "library" the new Space, rewritten once, and a later pick of Space stays Space; a rollback\'s save is read in the old names', () => {
   const dir = tmp();
   try {
     const write = cfg => writeFileSync(join(dir, 'config.json'), JSON.stringify(cfg));
@@ -282,9 +282,9 @@ test('the theme ids renamed: an older config.json\'s "space" is Star Quest and i
     // the server's start rewrites it, beside the other keys, and says what it did
     write({ bulletinTimes: ['08:30'], theme: 'space', accent: 'orange' });
     assert.deepEqual(migrateThemeId(dir), { from: 'space', to: 'star-quest' });
-    assert.deepEqual(cfgOf(dir), { bulletinTimes: ['08:30'], theme: 'star-quest', accent: 'orange', themeIds: 2 });
+    assert.deepEqual(cfgOf(dir), { bulletinTimes: ['08:30'], theme: 'star-quest', accent: 'orange', themeIdsFor: 'star-quest' });
     assert.equal(migrateThemeId(dir), null, 'idempotent: a second start changes nothing');
-    assert.deepEqual(cfgOf(dir), { bulletinTimes: ['08:30'], theme: 'star-quest', accent: 'orange', themeIds: 2 });
+    assert.deepEqual(cfgOf(dir), { bulletinTimes: ['08:30'], theme: 'star-quest', accent: 'orange', themeIdsFor: 'star-quest' });
     write({ theme: 'library' });
     assert.deepEqual(migrateThemeId(dir), { from: 'library', to: 'space' });
     assert.equal(currentTheme(dir).id, 'space');
@@ -293,14 +293,21 @@ test('the theme ids renamed: an older config.json\'s "space" is Star Quest and i
     // a user theme's name, or none, is kept as it is
     write({ theme: 'dunes' });
     assert.deepEqual(migrateThemeId(dir), { from: 'dunes', to: 'dunes' });
-    assert.deepEqual(cfgOf(dir), { theme: 'dunes', themeIds: 2 });
+    assert.deepEqual(cfgOf(dir), { theme: 'dunes', themeIdsFor: 'dunes' });
+    for (const theme of [['library'], 'toString', '__proto__']) { write({ theme }); assert.equal(currentTheme(dir).id, 'star-quest', String(theme)); }
     write({ bulletinTimes: [] });
     assert.equal(migrateThemeId(dir), null);
     assert.deepEqual(cfgOf(dir), { bulletinTimes: [] }, 'no theme: nothing written');
     // a pick in Settings is written in the new names, so it is never mapped
     assert.deepEqual(saveTheme(dir, 'space'), { theme: 'space' });
-    assert.deepEqual(cfgOf(dir), { bulletinTimes: [], theme: 'space', themeIds: 2 });
+    assert.deepEqual(cfgOf(dir), { bulletinTimes: [], theme: 'space', themeIdsFor: 'space' });
     assert.equal(migrateThemeId(dir), null);
+    assert.equal(currentTheme(dir).id, 'space');
+    // rolled back to an older build, which saves "space" meaning the planet and keeps the key: the old names again
+    write({ theme: 'space', themeIdsFor: 'star-quest' });
+    assert.equal(currentTheme(dir).id, 'star-quest');
+    assert.deepEqual(migrateThemeId(dir), { from: 'space', to: 'star-quest' });
+    write({ theme: 'library', themeIdsFor: 'space' });
     assert.equal(currentTheme(dir).id, 'space');
     // a config.json that isn't JSON is never overwritten
     writeFileSync(join(dir, 'config.json'), '{ "theme": "space", ');
@@ -315,11 +322,11 @@ test('the theme: star-quest when missing, unknown or broken; saved beside the ot
     assert.equal(currentTheme(dir).id, 'star-quest', 'no config.json');
     writeFileSync(join(dir, 'config.json'), JSON.stringify({ bulletinTimes: ['08:30'], allowedOrigins: ['https://mac.tail.ts.net'] }));
     assert.equal(currentTheme(dir).id, 'star-quest', 'no theme key');
-    for (const theme of ['ocean', 7, null, ['library'], '../space']) { writeFileSync(join(dir, 'config.json'), JSON.stringify({ theme, themeIds: 2 })); assert.equal(currentTheme(dir).id, 'star-quest', String(theme)); }
-    writeFileSync(join(dir, 'config.json'), JSON.stringify({ bulletinTimes: ['08:30'], theme: 'library', themeIds: 2 }));
+    for (const theme of ['ocean', 7, null, ['library'], '../space', 'toString', '__proto__']) { writeFileSync(join(dir, 'config.json'), JSON.stringify({ theme, themeIdsFor: theme })); assert.equal(currentTheme(dir).id, 'star-quest', String(theme)); }
+    writeFileSync(join(dir, 'config.json'), JSON.stringify({ bulletinTimes: ['08:30'], theme: 'library', themeIdsFor: 'library' }));
     assert.equal(currentTheme(dir).id, 'star-quest', 'library, in the new names, is no theme');
     assert.deepEqual(saveTheme(dir, 'space'), { theme: 'space' });
-    assert.deepEqual(cfgOf(dir), { bulletinTimes: ['08:30'], theme: 'space', themeIds: 2 });
+    assert.deepEqual(cfgOf(dir), { bulletinTimes: ['08:30'], theme: 'space', themeIdsFor: 'space' });
     assert.match(saveTheme(dir, 'ocean').error, /no theme called "ocean": Star Quest, Space/);
     assert.equal(currentTheme(dir).id, 'space', 'a refused name changes nothing');
     // a user theme is a name like any other, while its folder is there and fine
@@ -400,7 +407,7 @@ test('the server: boots on an old config.json, serves the theme to the pages, li
   const a = open(), b = open();
   const get = (path, cookie = app.cookie) => fetch(`http://127.0.0.1:${app.port}${path}`, { headers: cookie ? { cookie } : {} });
   try {
-    assert.deepEqual(cfgOf(dir), { bulletinTimes: [], theme: 'space', accent: 'orange', themeIds: 2 }, 'renamed at the start, the other keys kept');
+    assert.deepEqual(cfgOf(dir), { bulletinTimes: [], theme: 'space', accent: 'orange', themeIdsFor: 'space' }, 'renamed at the start, the other keys kept');
     const r = await get('/theme.js');
     assert.equal(r.status, 200);
     assert.match(r.headers.get('content-type'), /javascript/);
@@ -453,10 +460,10 @@ test('the server: boots on an old config.json, serves the theme to the pages, li
     // picking it: every socket hears the theme, and the accent with it (none chosen would be the theme's own)
     assert.ok(a.setTheme('dunes'));
     await until(() => b.state.theme === 'dunes' && a.state.look?.name === 'Dunes');
-    assert.deepEqual(cfgOf(dir), { bulletinTimes: [], theme: 'dunes', accent: 'orange', themeIds: 2 });
+    assert.deepEqual(cfgOf(dir), { bulletinTimes: [], theme: 'dunes', accent: 'orange', themeIdsFor: 'dunes' });
     assert.ok(b.setAccent('theme'));
     await until(() => a.state.accent?.value === null && a.state.accent.tokens.c === '#7fe0c4');
-    assert.deepEqual(cfgOf(dir), { bulletinTimes: [], theme: 'dunes', themeIds: 2 });
+    assert.deepEqual(cfgOf(dir), { bulletinTimes: [], theme: 'dunes', themeIdsFor: 'dunes' });
     assert.ok(a.setTheme('star-quest'));
     await until(() => b.state.theme === 'star-quest' && b.state.accent?.tokens.c === '#c4ccd6');
 

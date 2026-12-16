@@ -193,19 +193,20 @@ export function listThemes(configDir) {
 }
 
 // Theme ids were renamed (v0.17): the planet look that was "space" is "star-quest", and "space" is now the ship's window
-// with the steward that was "library". A config.json from before says so by having no themeIds key; its theme is read
-// through LEGACY_IDS (library → space, space → star-quest). saveTheme, and migrateThemeId at the server's start, write the
-// new id with themeIds: 2, so the mapping is applied once and a later pick of the new Space is never mapped again.
-export const THEME_IDS = 2;
+// with the steward that was "library". saveTheme, and migrateThemeId at the server's start, write the id with
+// themeIdsFor: that same id, which says this theme is in the new names. A theme without it, or with a different one (an older
+// build wrote it since: a rollback picks "space" meaning the planet, and keeps the key), is read through LEGACY_IDS
+// (library → space, space → star-quest). So the mapping is applied once, and a later pick of the new Space is never mapped.
 export const LEGACY_IDS = { space: 'star-quest', library: 'space' };
-export const themeIdOf = cfg => (cfg?.themeIds === THEME_IDS ? cfg.theme : LEGACY_IDS[cfg?.theme] ?? cfg?.theme);
+const isNew = cfg => typeof cfg?.theme === 'string' && cfg.themeIdsFor === cfg.theme;
+export const themeIdOf = cfg => (isNew(cfg) || typeof cfg?.theme !== 'string' || !Object.hasOwn(LEGACY_IDS, cfg.theme) ? cfg?.theme : LEGACY_IDS[cfg.theme]);
 // Rewrites an older config.json's theme to its new id, once: { from, to } when it did, else null (nothing to do, or a
 // config.json that isn't an object, which is never overwritten)
 export function migrateThemeId(configDir) {
   const cfg = readConfig(configDir);
-  if (cfg.themeIds === THEME_IDS || typeof cfg.theme !== 'string') return null;
+  if (typeof cfg.theme !== 'string' || isNew(cfg)) return null;
   const to = themeIdOf(cfg);
-  try { editConfig(configDir, c => { c.theme = to; c.themeIds = THEME_IDS; }); } catch { return null; }
+  try { editConfig(configDir, c => { c.theme = to; c.themeIdsFor = to; }); } catch { return null; }
   return { from: cfg.theme, to };
 }
 
@@ -220,7 +221,7 @@ export function currentTheme(configDir, list = listThemes(configDir).themes) {
 export function saveTheme(configDir, id) {
   const { themes } = listThemes(configDir);
   if (typeof id !== 'string' || !themes.some(t => t.id === id)) return { error: `There is no theme called ${JSON.stringify(String(id)).slice(0, 40)}: ${themes.map(t => t.name).join(', ')}.` };
-  try { editConfig(configDir, c => { c.theme = id; c.themeIds = THEME_IDS; }); } catch (err) { return { error: err.message }; }
+  try { editConfig(configDir, c => { c.theme = id; c.themeIdsFor = id; }); } catch (err) { return { error: err.message }; }
   return { theme: id };
 }
 
