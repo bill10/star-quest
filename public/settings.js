@@ -115,7 +115,10 @@ function thumbHtml(t) {
   if (t.thumbnail) return `<span class="thumb" aria-hidden="true" style="--thumb: url(&quot;${esc(t.thumbnail)}&quot;)"></span>`;
   const p = t.poses.idle, src = esc(boot()?.poseSrc(p) ?? p.src + p.frag);
   const who = p.video ? `<video src="${src}" muted loop autoplay playsinline></video>` : `<img src="${src}" alt="">`;
-  return `<span class="thumb" aria-hidden="true" style="--thumb: url(&quot;${esc(t.background)}&quot;)">${who}</span>`;
+  // the room a desktop Home shows: a theme's scene when it has one (Star Quest's planet), else its background, so two themes
+  // that share a background (Star Quest and Space: the ship) still look like themselves
+  const art = t.scene?.src ?? t.background, at = t.scene?.focus ? `; --thumb-at: ${Number(t.scene.focus[0])}% ${Number(t.scene.focus[1])}%` : '';
+  return `<span class="thumb" aria-hidden="true" style="--thumb: url(&quot;${esc(art)}&quot;)${at}">${who}</span>`;
 }
 function drawThemes() {
   const { themes, skipped, folder } = catalog;

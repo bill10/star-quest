@@ -7,7 +7,7 @@
 //   send... if I send a message for project A, then A's site starts building with tokens 'pour' into it" (owner 12/7)
 // protects: "The token stream from the chat box to the site doesn't need to be there for a super long time." (owner)
 // fails_when: on a desktop the avatar is taller than 128px or not standing on the box's top edge, it covers the box's words, tools,
-//   input or the VEGA tag, Space's scene isn't behind Home, a send still launches a rocket; on a phone Vega isn't the big figure it
+//   input or the VEGA tag, Star Quest's scene isn't behind Home, a send still launches a rocket; on a phone Vega isn't the big figure it
 //   was; the projects' districts aren't on their plots at their stages above the box, a name shows without a hover, a send doesn't
 //   pour from the chat (onto the landing pad at once, then into the project the turn reads), Vega has a building or a site
 //   looks busy for a turn that names no project (owner 12/8: "Why does VEGA have a building on the site? It is not a project
@@ -60,7 +60,7 @@ test('desktop Home: a small Vega on the box\'s edge beside its tag, the colony b
       assert.ok(at.gap <= 1, `${w}: it stands on the box's top edge (${at.gap}px off)`);
       assert.ok(at.inRoom, `${w}: inside the room, under the menu`);
       assert.deepEqual(at.covers, [], `${w}: it covers nothing of the box`);
-      assert.match(at.art, /\/themes\/space\/planet\.webp/, `${w}: Space's colony behind Home`);
+      assert.match(at.art, /\/themes\/star-quest\/planet\.webp/, `${w}: Star Quest's colony behind Home`);
     }
     // a box so tall the avatar would reach the menu: Vega steps out until it shrinks back
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 650, deviceScaleFactor: 1, mobile: false });
@@ -98,7 +98,7 @@ test('phone Home keeps the big Vega over the theme\'s own art, and no colony or 
     await page.until('document.querySelector(".say .msg:not(:empty)")');
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".avatar")).display'), 'contents', 'the frame is no box on a phone');
     assert.ok(await page.evaluate('document.querySelector(".portrait").getBoundingClientRect().height') > 500, 'Vega is the big figure');
-    assert.match(await page.evaluate('getComputedStyle(document.querySelector(".room .set")).backgroundImage'), /\/themes\/space\/ship\.svg/, 'the ship\'s bridge, as before');
+    assert.match(await page.evaluate('getComputedStyle(document.querySelector(".room .set")).backgroundImage'), /\/themes\/star-quest\/ship\.svg/, 'the ship\'s bridge, as before');
     await page.evaluate('(i => { i.value = "Water the plants on Sunday"; i.closest("form").requestSubmit(); })(document.querySelector("#say"))');
     await new Promise(r => setTimeout(r, 500));
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".pour")).display'), 'none');
@@ -254,7 +254,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
       return { painted: r.classList.contains('painted'), n: views.length, sheet: getComputedStyle(views[0]).backgroundImage, out };
     })()`);
     assert.ok(legs.painted && legs.n === 8, 'a painted rover, a view per heading');
-    assert.match(legs.sheet, /\/themes\/space\/rover\.webp/);
+    assert.match(legs.sheet, /\/themes\/star-quest\/rover\.webp/);
     const { headingView } = await import('../public/colony.js');
     for (const { dx, dy, shown } of legs.out) assert.equal(shown, Array.from({ length: 8 }, (_, k) => +(k === headingView(dx, dy))).join(), `facing its way (${dx.toFixed(1)}, ${dy.toFixed(1)})`);
     assert.ok(new Set(legs.out.map(l => l.shown)).size >= 3, 'it turns as its road bends');
@@ -289,7 +289,7 @@ test('desktop Home: a district per project at its stage; a send pours into the p
     await page.until('+getComputedStyle(document.querySelector(".district.pouring .halo")).opacity > .5', 2000); // its work-light halo comes up
     // and its painted crew works (owner 12/8: "The people on the construction sites don't move"): the walker pacing, the carrier
     // fetching, the welder at it, all seen; a quiet site still being built (agent-007's low building) keeps one out standing
-    const crew = await page.evaluate(`Object.fromEntries([...document.querySelectorAll(".district.pouring .crew > i")].map(w => [w.className, [getComputedStyle(w).animationName, getComputedStyle(w.querySelector(".crew-reel")).animationName, getComputedStyle(w).backgroundImage, getComputedStyle(w.querySelector(".crew-reel")).backgroundImage.includes("/themes/space/worker.webp")]]))`);
+    const crew = await page.evaluate(`Object.fromEntries([...document.querySelectorAll(".district.pouring .crew > i")].map(w => [w.className, [getComputedStyle(w).animationName, getComputedStyle(w.querySelector(".crew-reel")).animationName, getComputedStyle(w).backgroundImage, getComputedStyle(w.querySelector(".crew-reel")).backgroundImage.includes("/themes/star-quest/worker.webp")]]))`);
     assert.deepEqual(Object.keys(crew), ['welder', 'carrier', 'walker']);
     assert.deepEqual(Object.values(crew).map(c => [c[0], c[1], c[3]]), [['none', 'crew-weld', true], ['crew-pace', 'crew-carry', true], ['crew-pace', 'crew-walk', true]]);
     await page.until('[...document.querySelectorAll(".district.pouring .crew > i")].every(w => getComputedStyle(w).opacity === "1")', 2000);
@@ -406,7 +406,7 @@ test('desktop Home: a builder drone flies in over each site a worker is at work 
     for (const d of over) {
       assert.ok(Math.abs(d.dx) < .02 && Math.abs(d.up - d.at) < .02 && d.y > 56, `its nozzle over the work, where the streams start under the menu (${JSON.stringify(d)})`);
       assert.ok(d.o === 1 && d.bob === 'drone-bob' && d.w > 35 && d.w < 110, JSON.stringify(d));
-      assert.match(d.img, /\/themes\/space\/drone\.webp/, 'painted, not drawn');
+      assert.match(d.img, /\/themes\/star-quest\/drone\.webp/, 'painted, not drawn');
     }
     // a hidden tab: the drones and their tokens hold still together
     assert.deepEqual(await page.evaluate(`(c => { c.classList.add('asleep'); const s = [...new Set([...c.querySelectorAll('.site-sky.trickling')].flatMap(k => k.getAnimations({ subtree: true })).filter(a => a.animationName).map(a => a.playState))]; c.classList.remove('asleep'); return s; })(document.querySelector('.colony'))`), ['paused']);

@@ -149,7 +149,7 @@ test('refused before anything is written: a bad or built-in id, no name, a bad c
   try {
     const files = inputs(dir), data = join(dir, 'data');
     const base = { id: 'dunes', name: 'Dunes', ...files, data, generate: false };
-    for (const [opts, why] of [[{ id: 'Dunes!' }, /--id: lower-case/], [{ id: 'space' }, /built-in/], [{ name: '' }, /--name/], [{ accent: 'sunset' }, /--accent: sunset is not a colour/], [{ character: join(dir, 'nope.png') }, /--character: .*nope\.png is not a file/]]) {
+    for (const [opts, why] of [[{ id: 'Dunes!' }, /--id: lower-case/], [{ id: 'space' }, /built-in/], [{ id: 'star-quest' }, /built-in/], [{ name: '' }, /--name/], [{ accent: 'sunset' }, /--accent: sunset is not a colour/], [{ character: join(dir, 'nope.png') }, /--character: .*nope\.png is not a file/]]) {
       await assert.rejects(makeTheme({ ...base, ...opts }, { tool: null }), why);
     }
     assert.ok(!existsSync(join(data, 'themes', 'dunes')));
@@ -174,7 +174,7 @@ test('with no image helper (not a Mac): the images are copied as they are, poses
     assert.equal(m.accent, '#ff7a3d');
     assert.deepEqual(readdirSync(join(data, 'themes', 'plain')).sort(), ['background.png', 'idle.png', 'theme.json']);
     assert.deepEqual(listThemes(data).skipped, [], 'the work and cache folders (dot folders) are not themes');
-    assert.deepEqual(listThemes(data).themes.map(t => t.id), ['space', 'library', 'plain']);
+    assert.deepEqual(listThemes(data).themes.map(t => t.id), ['star-quest', 'space', 'plain']);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -252,7 +252,7 @@ test('codex failing or missing: the theme is still made, every pose idle, with a
     r = await cli(['--id', 'nocodex', '--name', 'No codex', '--background', files.background, '--character', files.character, '--data', data, '--codex', join(dir, 'not-here')]);
     assert.equal(r.code ?? 0, 0, r.stderr);
     assert.match(r.stdout, /codex isn't here or doesn't run, so talk, work and listen are idle/);
-    assert.deepEqual(listThemes(data).themes.map(t => t.id), ['space', 'library', 'fails', 'nocodex']);
+    assert.deepEqual(listThemes(data).themes.map(t => t.id), ['star-quest', 'space', 'fails', 'nocodex']);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

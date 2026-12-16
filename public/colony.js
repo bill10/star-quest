@@ -1,4 +1,4 @@
-// The colony on Home (desktop, a theme whose scene names plots: Space's planet): a district per project, built up as its
+// The colony on Home (desktop, a theme whose scene names plots: Star Quest's planet): a district per project, built up as its
 // tokens are spent (server/tokens.js counts them from Claude Code's transcripts and sends colony-state). The quest's
 // direction (owner, 12/6-12/7): every message gets visible feedback, tokens are the resource, each project is a place on
 // the planet that workers build up, and the user never decides any spending.
@@ -6,7 +6,7 @@
 // - Each project Star Quest knows takes a plot of the theme's scene (theme.json scene.plots) from the start, the one the
 //   server gave it (most tokens first, then kept), and is drawn at its stage: STAGES, by its tokens since the colony began
 //   (server/tokens.js since; owner 12/8: "All projects should start an empty lot, right? Then as I work on them, they
-//   develop into more complete buildings"). So every project starts as an empty lot and grows. On Space the plots are the buildings
+//   develop into more complete buildings"). So every project starts as an empty lot and grows. On Star Quest the plots are the buildings
 //   painted in the planet art (owner 12/8: "the site you created looks much worse than the sites already on the planet, why
 //   not just use the site already there?"): the art shows their ground worked bare, and each stage is that building cut out
 //   of the art (crowned) or edited from it, frames of a raster sheet (scene.sites; rasterSprite), frame 0 the empty lot
@@ -52,10 +52,10 @@
 //   clocks, steam over the sites at work, haze drifting. No craft flies in for a send (no rocket: owner
 //   12/7) or on its own (12/8); the one that does is a working site's builder drone (above).
 // - Raster or nothing (owner 12/8 on the drawn work crane: "your hand drawn crane looks bad compared to the crane in the image.
-//   Please don't draw your toy stuff"): nothing drawn in flat SVG or CSS shapes sits over a painted site. What shows on Space's
+//   Please don't draw your toy stuff"): nothing drawn in flat SVG or CSS shapes sits over a painted site. What shows on Star Quest's
 //   planet is the painted art, a raster sprite painted to match it (a site's sheet, the rovers, the crew, the builder drone), or light (halo, glow,
 //   welding flashes and sparks, steam, the pour and the trickle, lit windows and beacons). The SVG sprites and rover below are
-//   kept only as the fallback for a plot with no painted site, or a theme with no rover sheet (never the case on Space, whose
+//   kept only as the fallback for a plot with no painted site, or a theme with no rover sheet (never the case on Star Quest, whose
 //   every plot has a site and which has its rover and worker sheets). No crane stands on a painted site, drawn or
 //   painted (owner 12/13): the builder drone does that work.
 // - Quiet: no labels, a district's name shows on hover; one small readout of the total in the room's corner, the exact

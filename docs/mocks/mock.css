@@ -1154,7 +1154,7 @@ body:not(.speaking) .asking .portrait:not(.listen) { opacity: 0; }
 .world { height: auto; min-height: 100svh; overflow: visible; }
 .world .set, .world::after { position: fixed; }
 /* A busy sky (Space's) is busier than the hall's shelves, and a menu screen sets its headings straight on it: one more even
-   veil there, as strong as the theme's menuVeil (Space .38, Library 0) */
+   veil there, as strong as the theme's menuVeil (both built-ins .38) */
 body:not(.space) .world::after { background: linear-gradient(rgb(var(--veil) / var(--menu-veil)), rgb(var(--veil) / var(--menu-veil))), linear-gradient(to top, rgb(var(--veil) / .7), transparent 34%), radial-gradient(ellipse 70% 90% at 50% 50%, transparent 55%, rgb(var(--veil) / .55)); }
 .world::before { display: none; }
 .pane { position: relative; z-index: 2; max-width: 80rem; margin: 0 auto; padding: 4.75rem 1rem 2.5rem; }
@@ -1892,7 +1892,7 @@ dialog.inspect .facts .note { grid-column: 1 / -1; color: var(--ink-2); font-siz
 .theme-pick:has(:checked) { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
 .theme-pick:has(:focus-visible) { outline: 3px solid var(--c); outline-offset: 3px; }
 .theme-pick input { position: absolute; opacity: 0; pointer-events: none; }
-.theme-pick .thumb { position: relative; overflow: hidden; aspect-ratio: 16 / 10; border-radius: 3px; background: var(--surface-2) var(--thumb, none) 50% 100% / cover no-repeat; }
+.theme-pick .thumb { position: relative; overflow: hidden; aspect-ratio: 16 / 10; border-radius: 3px; background: var(--surface-2) var(--thumb, none) var(--thumb-at, 50% 100%) / cover no-repeat; }
 .theme-pick .thumb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(20 17 14 / .55), transparent 40%); }
 .theme-pick .thumb :is(img, video) { position: absolute; left: 50%; top: 10%; height: 125%; width: auto; max-width: none; transform: translateX(-50%); }
 .theme-pick .tn { display: flex; align-items: center; gap: .4rem; padding: 0 .3rem; font: 800 1rem/1 var(--display); font-stretch: 112%; text-transform: uppercase; letter-spacing: .03em; }
@@ -2310,8 +2310,8 @@ body.space { background: #0b0908; }
   /* the scene covers the room, its colony band (the art's upper middle) above the box at any desktop window; the veil deepens
      from a little over the box's top edge down, so nothing on Home reads against the art's busy ground. --scene-zoom (theme.json
      scene.zoom): the scene's box reaches that much below the room, its top on the room's, so the art is drawn that much larger
-     and the room keeps its upper part (Space: the landing pad near the box's top edge, the colony above it); the room clips the rest */
-  /* the scene keeps the tint of the theme it comes from (--scene-veil: Space's on Library's desktop Home), the avatar's glow too */
+     and the room keeps its upper part (Star Quest: the landing pad near the box's top edge, the colony above it); the room clips the rest */
+  /* the scene's own tint (--scene-veil, its theme's veil), the avatar's glow too */
   [data-scene] [data-view="home"] { --veil: var(--scene-veil); }
   [data-scene] [data-view="home"] .set { background-image: var(--scene); background-position: var(--scene-x, 50%) var(--scene-y, 34%); height: calc(100% * var(--scene-zoom, 1)); container-type: size; }
   [data-scene] [data-view="home"]::after { background:
@@ -2319,7 +2319,7 @@ body.space { background: #0b0908; }
     linear-gradient(rgb(var(--veil) / .55), transparent 5.5rem),
     radial-gradient(ellipse 80% 95% at 50% 40%, transparent 60%, rgb(var(--veil) / .5)); }
 }
-/* ---------- the colony (public/colony.js): on a desktop Home over a scene that names plots (Space's planet), a district per
+/* ---------- the colony (public/colony.js): on a desktop Home over a scene that names plots (Star Quest's planet), a district per
    project, built up by the tokens it has spent. Small and painted to sit in the art: no labels, a district's name on hover, the
    total in the room's top right corner. On a send, and while Vega's turn for it runs, tokens pour from the chat into the district
    being worked on (.pour's streams; the district .pouring: its glow builds, its crew works, its lights flicker); when they land it
@@ -2340,7 +2340,7 @@ body.space { background: #0b0908; }
   .colony .sprites, .colony .sprite { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   /* painted, not drawn: the vector's crisp edges softened to the art's, its colours a touch under the painting's */
   .colony .sprite { filter: blur(.35px) brightness(.92) saturate(.88); }
-  /* a painted site (Space's planet): its stage a frame of the building's sheet, painted in the art itself, so no softening; its
+  /* a painted site (Star Quest's planet): its stage a frame of the building's sheet, painted in the art itself, so no softening; its
      lit windows a warm glow over the painted ones, its beacon a small light over its top */
   .colony .sprite.raster { display: block; background: no-repeat 0 0 / 500% 100%; filter: none; }
   .colony .sprite.raster .w { position: absolute; width: calc(6% * var(--u, 1)); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 226 160 / .85), rgb(255 186 96 / .32) 55%, transparent); mix-blend-mode: screen; }
@@ -2365,7 +2365,7 @@ body.space { background: #0b0908; }
   .colony .painted .glow { z-index: 1; left: calc(-45% * var(--u, 1)); right: calc(-45% * var(--u, 1)); }
   .colony .painted .halo { z-index: 1; left: calc(-38% * var(--u, 1)); right: calc(-38% * var(--u, 1)); }
   /* a stage whose building ends above its frame's ground point (theme.json foot, colony.js --foot): its light pools at that foot
-     and fades out just below it, so it never lights what stands in front (Space's landing pad, before the base: owner 12/8) */
+     and fades out just below it, so it never lights what stands in front (Star Quest's landing pad, before the base: owner 12/8) */
   .colony .painted.footed .glow { top: calc(var(--foot) - 72%); bottom: calc(92% - var(--foot)); }
   .colony .painted.footed .halo { top: calc(var(--foot) - 12%); }
   .colony .flare, .colony .ring, .colony .spend, .colony .weld, .colony .sparks, .colony .steam, .colony .trickle, .colony .falls, .colony .rover, .colony .haze, .colony .pad-glow { display: none; }

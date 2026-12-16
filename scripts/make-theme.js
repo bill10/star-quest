@@ -14,7 +14,7 @@ const HELP = `Make a Star Quest theme from two images and a colour.
 
   node scripts/make-theme.js --id <id> --name <name> --background <image> --character <image> [--accent <hex>]
 
-  --id           the folder's name: lower-case letters, digits, - and _ (not space or library)
+  --id           the folder's name: lower-case letters, digits, - and _ (not star-quest or space)
   --name         the name on the Settings pick, up to 40 characters
   --background   the room's art (png, jpg, webp, heic…); scaled to a long side of 2560
   --character    the character, idle; a plain or transparent background cuts out best

@@ -210,7 +210,7 @@ export function connect({ open = () => new WebSocket(socketURL()), retryMs = 200
     readUpdate: (fresh = false) => post({ type: 'update-read', fresh }),
     // Settings' Remote access: on (its URLs, and on this computer the sign-in link) or off (the command that turns it on)
     readRemote: () => post({ type: 'remote-read' }),
-    // Settings' Theme: a theme's id ("space", "library", a folder of the user's), saved on the server for every device;
+    // Settings' Theme: a theme's id ("star-quest", "space", a folder of the user's), saved on the server for every device;
     // theme-state comes back to every page
     setTheme: theme => post({ type: 'theme-set', theme }),
     // Settings' Accent: a preset's name, a hex, or 'theme' for the theme's own, saved the same way; accent-state comes back to every page

@@ -1,7 +1,7 @@
 // The look of every room, one for every device, so both choices live in config.json beside the other settings the server keeps.
 // A theme is data, not code (docs/themes.md): a folder with a theme.json naming its background, its veil (the vignette's
 // tint), its character (one file per pose, still or moving, with alt text and where it stands in each layout), its own
-// accent and, optionally, a thumbnail. Two ship with the app in themes/ (Space, the default, and Library); the user's own
+// accent and, optionally, a thumbnail. Two ship with the app in themes/ (Star Quest, the default, and Space); the user's own
 // live in <config dir>/themes/<id>/. Both are read again on every request, so a folder added, or a file in one replaced,
 // shows on the next page load with no restart. A folder whose theme.json is broken, or names a file that isn't there, is
 // skipped with a message (Settings shows it, the log says it once) and never breaks a page.
@@ -18,8 +18,8 @@ import { accentValue, DEFAULT_ACCENT, hexOf, PRESETS, tokensOf } from '../public
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const BUILTIN_DIR = join(root, 'themes');
-export const BUILTIN = ['space', 'library']; // Settings' order: the built-ins first, then the user's by name
-export const DEFAULT_THEME = 'space';
+export const BUILTIN = ['star-quest', 'space']; // Settings' order: the built-ins first, then the user's by name
+export const DEFAULT_THEME = 'star-quest';
 export const userThemesDir = configDir => join(configDir, 'themes');
 export const POSES = ['idle', 'talk', 'work', 'listen'];
 // A still raster character can breathe: "portrait" is mock.css's gentle motion on its still, non-SVG poses (breathing at
@@ -192,27 +192,36 @@ export function listThemes(configDir) {
   return { themes, skipped };
 }
 
-// The theme config.json names, if there is one by that name; else Space (and if even Space is broken, the first that works).
-// Desktop Home's planet and its colony are Star Quest's own look, whatever the theme: one with no scene of its own (Library)
-// is handed Space's, plots, sites, paths, sprites and its veil (the vignette's tint over it) and all, so on a wide Home the theme changes only Vega's avatar and the
-// colony keeps its plots. A theme that brings its own scene keeps it. Phones and the other pages draw background, as before
-export function currentTheme(configDir, list = listThemes(configDir).themes) {
-  const id = readConfig(configDir).theme;
-  return withHomeScene(list.find(t => t.id === id) ?? list.find(t => t.id === DEFAULT_THEME) ?? list[0] ?? null, list);
+// Theme ids were renamed (v0.17): the planet look that was "space" is "star-quest", and "space" is now the ship's window
+// with the steward that was "library". saveTheme, and migrateThemeId at the server's start, write the id with
+// themeIdsFor: that same id, which says this theme is in the new names. A theme without it, or with a different one (an older
+// build wrote it since: a rollback picks "space" meaning the planet, and keeps the key), is read through LEGACY_IDS
+// (library → space, space → star-quest). So the mapping is applied once, and a later pick of the new Space is never mapped.
+export const LEGACY_IDS = { space: 'star-quest', library: 'space' };
+const isNew = cfg => typeof cfg?.theme === 'string' && cfg.themeIdsFor === cfg.theme;
+export const themeIdOf = cfg => (isNew(cfg) || typeof cfg?.theme !== 'string' || !Object.hasOwn(LEGACY_IDS, cfg.theme) ? cfg?.theme : LEGACY_IDS[cfg.theme]);
+// Rewrites an older config.json's theme to its new id, once: { from, to } when it did, else null (nothing to do, or a
+// config.json that isn't an object, which is never overwritten)
+export function migrateThemeId(configDir) {
+  const cfg = readConfig(configDir);
+  if (typeof cfg.theme !== 'string' || isNew(cfg)) return null;
+  const to = themeIdOf(cfg);
+  try { editConfig(configDir, c => { c.theme = to; c.themeIdsFor = to; }); } catch { return null; }
+  return { from: cfg.theme, to };
 }
-export function withHomeScene(theme, list) {
-  const home = theme && !theme.scene && list.find(t => t.id === DEFAULT_THEME)?.scene;
-  if (!home) return theme;
-  const out = { ...theme, scene: home };
-  Object.defineProperty(out, 'files', { value: theme.files });
-  return out;
+
+// The theme config.json names, if there is one by that name; else Star Quest (and if even it is broken, the first that works).
+// It sets every room, desktop Home included: a theme with no scene shows its background there, with no colony
+export function currentTheme(configDir, list = listThemes(configDir).themes) {
+  const id = themeIdOf(readConfig(configDir));
+  return list.find(t => t.id === id) ?? list.find(t => t.id === DEFAULT_THEME) ?? list[0] ?? null;
 }
 
 // { theme } or { error }: a name with no theme is refused, and so is a config.json that isn't an object (never overwritten)
 export function saveTheme(configDir, id) {
   const { themes } = listThemes(configDir);
   if (typeof id !== 'string' || !themes.some(t => t.id === id)) return { error: `There is no theme called ${JSON.stringify(String(id)).slice(0, 40)}: ${themes.map(t => t.name).join(', ')}.` };
-  try { editConfig(configDir, c => { c.theme = id; }); } catch (err) { return { error: err.message }; }
+  try { editConfig(configDir, c => { c.theme = id; c.themeIdsFor = id; }); } catch (err) { return { error: err.message }; }
   return { theme: id };
 }
 
@@ -252,7 +261,7 @@ export function themeFile(configDir, id, rel) {
 
 // An SVG character is an <img>, out of reach of the page's CSS: its rim light, the fills marked
 // <use href="#coat" fill="#c4ccd6"/> and <use href="#hair" fill="#c4ccd6"/> (Space grey, the default's colour), is drawn
-// here in the accent's --c. Library's steward keeps his citron sash; Space's hologram is all light, so all of it follows.
+// here in the accent's --c. Space's steward keeps his silver sash; Star Quest's hologram is all light, so all of it follows.
 // A raster or video character has no such fills, and keeps its own colours.
 const RIM = new RegExp(`(<use href="#(?:coat|hair)" fill=")${PRESETS[DEFAULT_ACCENT].c}("/>)`, 'g');
 export const rimOf = accent => tokensOf(accent)?.c ?? PRESETS[DEFAULT_ACCENT].c;
