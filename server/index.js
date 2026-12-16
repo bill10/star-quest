@@ -28,7 +28,7 @@ import { createUpdater } from './update.js';
 import { cliCommand, installKind } from './install.js';
 import { createWatcher } from './agent-watch.js';
 import { readConfig, remoteAccess } from './remote.js';
-import { BUILTIN_DIR, characterSvg, currentTheme, listThemes, readAccent, saveAccent, saveTheme, themeFile, themeScript, userThemesDir } from './theme.js';
+import { BUILTIN_DIR, characterSvg, currentTheme, listThemes, migrateThemeId, readAccent, saveAccent, saveTheme, themeFile, themeScript, userThemesDir } from './theme.js';
 import { accentValue, PRESETS } from '../public/accent.js';
 import { createVoice, MAX_UTTERANCE_BYTES } from './voice.js';
 import { createTts, MAX_SPEAK_CHARS } from './tts.js';
@@ -101,7 +101,7 @@ const cookieOf = (req, name) => (req.headers.cookie || '').split(/;\s*/).find(c 
 const same = (a, b) => { a = Buffer.from(String(a)); b = Buffer.from(b); return a.length === b.length && timingSafeEqual(a, b); };
 
 // config.json in the config dir (readConfig, server/remote.js): { bulletinTimes: "billion" | ["08:30", "15:30"] | [],
-// asksFirst, allowedOrigins, theme: a theme's id ("space", "library", a folder in <config dir>/themes), accent: a preset's
+// asksFirst, allowedOrigins, theme: a theme's id ("star-quest", "space", a folder in <config dir>/themes; themeIds: 2 once it is in the new names), accent: a preset's
 // name ("grey" …) or a hex, missing for the theme's own (server/theme.js), deskSizeLimits: { state, claude, import } in KB (server/desk-size.js) }. Missing or broken, the defaults.
 
 // billion: { command, idleMs } for startBillion, or false for none (BILLION=0).
@@ -151,6 +151,9 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   wss.on('error', err => { if (server.listening) console.error('Star Quest\'s server:', err.message); });
   const broadcast = msg => { const data = JSON.stringify(msg); wss.clients.forEach(c => c.readyState === 1 && c.send(data)); };
   // The theme in use, all a page needs to draw it (server/theme.js), and the accent: config.json's choice (null: the theme's own) and its tokens
+  // An older config.json's theme id, renamed once (server/theme.js migrateThemeId): "space" is now "star-quest", "library" "space"
+  const renamed = migrateThemeId(configDir);
+  if (renamed) console.log(`Theme ${renamed.from} is now called ${renamed.to}; config.json updated.`);
   const themeState = () => { const t = currentTheme(configDir); return { type: 'theme-state', theme: t?.id ?? null, look: t }; };
   const accentState = () => ({ type: 'accent-state', ...readAccent(configDir) });
   const backpack = createBackpack({ configDir, broadcast, now: clock, noteOf: id => chat?.messages().find(m => m.id === id)?.text }); // chat: made just below, asked only later
@@ -380,13 +383,13 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
     res.type(f.type).sendFile(f.abs, { dotfiles: 'allow' }, err => { if (err && !res.headersSent) res.status(404).end(); });
   });
   // The static mocks name Vega by his old files: the steward and the hologram, from their themes' folders, in the accent
-  for (const [file, theme] of [['billion.svg', 'library'], ['vega.svg', 'space']]) app.get(`/${file}`, (req, res, next) => {
+  for (const [file, theme] of [['billion.svg', 'space'], ['vega.svg', 'star-quest']]) app.get(`/${file}`, (req, res, next) => {
     let svg;
     try { svg = characterSvg(join(BUILTIN_DIR, theme, file), ownAccent(req.query.accent)); } catch { return next(); }
     res.set('Cache-Control', 'no-cache').type('image/svg+xml').send(svg);
   });
   // And the backdrops mock.css falls back to (url(ship.svg)): docs/mocks has them only as symlinks, which npm leaves out of the package
-  for (const [file, theme] of [['ship.svg', 'space'], ['hall.svg', 'library']]) app.get(`/${file}`, (req, res, next) => {
+  for (const [file, theme] of [['ship.svg', 'space']]) app.get(`/${file}`, (req, res, next) => {
     res.set('Cache-Control', 'no-cache').type('image/svg+xml').sendFile(join(BUILTIN_DIR, theme, file), err => { if (err && !res.headersSent) next(); });
   });
   app.get('/favicon.ico', (req, res) => res.status(204).end()); // none yet: not a 404 in every page's console

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1206" role="img" aria-label="Vega, an invented steward in a high-collared bottle-green coat and round glasses, holding a ledger">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1206" role="img" aria-label="Vega, an invented steward in a high-collared graphite-grey coat, round glasses and a silver sash, holding a ledger">
 <title>Vega</title>
-<!-- Original illustration, drawn by hand for Star Quest. Poses are picked with a fragment: billion.svg#work, #talk, #listen (default: idle). -->
+<!-- Original illustration, drawn by hand for Star Quest. Recoloured for the Space theme: a space-grey coat and a silver sash. Poses are picked with a fragment: billion.svg#work, #talk, #listen (default: idle). -->
 <style>
   .talk-only, .work-only, .blush { display: none; }
   #work:target ~ .fig .work-only { display: inline; }
@@ -42,7 +42,7 @@
 <g class="fig">
 <g class="upper">
   <!-- back of the collar, behind the neck -->
-  <path d="M352 470L334 566L560 566L556 470Z" fill="#1a2420"/>
+  <path d="M352 470L334 566L560 566L556 470Z" fill="#1d2023"/>
   <!-- neck -->
   <path d="M396 440C396 500 392 540 372 560C420 612 500 612 532 556C514 530 508 496 512 456Z" fill="#a86c4b"/>
   <path d="M396 440C396 500 392 540 372 560C392 580 414 590 440 594C446 556 470 512 512 470C480 492 432 488 396 440Z" fill="#84503a"/>
@@ -50,26 +50,26 @@
   <!-- coat with rim light -->
   <use href="#coat" fill="#c4ccd6"/>
   <g clip-path="url(#coat-clip)">
-    <use href="#coat" x="13" y="5" fill="#2a3a33"/>
+    <use href="#coat" x="13" y="5" fill="#2f3339"/>
     <!-- lit plane, right of the chest -->
-    <path d="M560 572C640 590 716 626 744 690C772 780 790 980 800 1206H610C640 1040 640 860 590 720Z" fill="#364a40"/>
+    <path d="M560 572C640 590 716 626 744 690C772 780 790 980 800 1206H610C640 1040 640 860 590 720Z" fill="#3d4148"/>
     <!-- fold shadows -->
-    <path d="M196 760C186 880 180 1040 182 1206H96C102 1040 118 880 148 760C160 720 196 700 196 760Z" fill="#1d2925"/>
-    <path d="M296 700C330 840 344 1020 336 1206H300C304 1040 290 860 262 730Z" fill="#1d2925"/>
-    <path d="M612 780C640 860 656 1030 650 1206H618C624 1040 606 880 580 800Z" fill="#1d2925"/>
+    <path d="M196 760C186 880 180 1040 182 1206H96C102 1040 118 880 148 760C160 720 196 700 196 760Z" fill="#212428"/>
+    <path d="M296 700C330 840 344 1020 336 1206H300C304 1040 290 860 262 730Z" fill="#212428"/>
+    <path d="M612 780C640 860 656 1030 650 1206H618C624 1040 606 880 580 800Z" fill="#212428"/>
     <!-- centre placket -->
-    <path d="M440 620L424 1206H492L470 620Z" fill="#1d2925"/>
-    <path d="M430 1206L448 640" stroke="#415a4e" stroke-width="3" fill="none"/>
-    <!-- citron sash -->
-    <path d="M226 626C300 730 470 930 640 1206H716C566 960 380 736 264 604Z" fill="#dbe64f"/>
-    <path d="M226 626C300 730 470 930 640 1206H672C522 950 340 740 244 616Z" fill="#b4bf3a"/>
+    <path d="M440 620L424 1206H492L470 620Z" fill="#212428"/>
+    <path d="M430 1206L448 640" stroke="#494f58" stroke-width="3" fill="none"/>
+    <!-- silver sash -->
+    <path d="M226 626C300 730 470 930 640 1206H716C566 960 380 736 264 604Z" fill="#c4ccd6"/>
+    <path d="M226 626C300 730 470 930 640 1206H672C522 950 340 740 244 616Z" fill="#9aa3af"/>
       </g>
 
   <!-- brass-free buttons: dark horn, in a double row -->
-  <g fill="#141c19">
+  <g fill="#17191b">
     <circle cx="526" cy="690" r="11"/><circle cx="388" cy="704" r="11"/>
   </g>
-  <g fill="#5d7a6b"><circle cx="523" cy="687" r="3.5"/><circle cx="385" cy="701" r="3.5"/></g>
+  <g fill="#686e78"><circle cx="523" cy="687" r="3.5"/><circle cx="385" cy="701" r="3.5"/></g>
 
   <!-- shirt and stock at the throat -->
   <path d="M396 556C420 584 494 584 526 552L500 650L452 700L410 646Z" fill="#e8dcc8"/>
@@ -78,10 +78,10 @@
   <path d="M432 590L478 590L470 612L438 612Z" fill="#33332b"/>
 
   <!-- high collar -->
-  <path d="M372 496C352 520 330 560 322 586C346 630 386 680 416 712C410 650 396 576 396 548C386 536 378 516 372 496Z" fill="#364a40"/>
-  <path d="M522 490C542 516 566 552 576 582C552 628 516 678 490 708C496 646 512 574 512 546C518 532 520 510 522 490Z" fill="#435b4f"/>
-  <path d="M372 496C352 520 330 560 322 586C346 630 386 680 416 712C392 670 366 620 356 580C360 556 366 524 372 496Z" fill="#dbe64f"/>
-  <path d="M396 548C396 576 410 650 416 712C400 690 382 660 374 636C380 610 388 574 396 548Z" fill="#26342e"/>
+  <path d="M372 496C352 520 330 560 322 586C346 630 386 680 416 712C410 650 396 576 396 548C386 536 378 516 372 496Z" fill="#3d4148"/>
+  <path d="M522 490C542 516 566 552 576 582C552 628 516 678 490 708C496 646 512 574 512 546C518 532 520 510 522 490Z" fill="#4b5159"/>
+  <path d="M372 496C352 520 330 560 322 586C346 630 386 680 416 712C392 670 366 620 356 580C360 556 366 524 372 496Z" fill="#c4ccd6"/>
+  <path d="M396 548C396 576 410 650 416 712C400 690 382 660 374 636C380 610 388 574 396 548Z" fill="#2b2e33"/>
 
   <!-- closed ledger, held to the chest -->
   <g class="idle-only">
@@ -92,13 +92,13 @@
       <path d="M548 662H582V1000H548Z" fill="#3f2415"/>
       <path d="M616 704H736V800H616Z" fill="none" stroke="#a97a4a" stroke-width="4"/>
       <path d="M636 730H716M636 752H716M636 774H690" stroke="#a97a4a" stroke-width="4"/>
-      <path d="M700 1000H724V1056L712 1040L700 1056Z" fill="#dbe64f"/>
+      <path d="M700 1000H724V1056L712 1040L700 1056Z" fill="#c4ccd6"/>
     </g>
     <!-- the arm holds the ledger against the chest: upper arm down the outer edge (over the page
          edges only, clear of the title panel), forearm across the lower cover, hand gripping the spine -->
-    <path d="M706 616C778 628 794 690 792 770C800 850 840 910 832 972C826 1010 790 1026 740 1030C690 1034 650 1030 622 1024L614 948C660 944 720 936 762 912C770 860 756 780 744 700C738 666 724 640 700 626Z" fill="#2f4138"/>
-    <path d="M792 770C800 850 840 910 832 972C826 1010 790 1026 740 1030C716 1032 694 1032 676 1030C756 1010 800 970 800 910C800 860 790 820 778 734Z" fill="#3e5549"/>
-    <path d="M622 1024L614 948L588 950L594 1022Z" fill="#dbe64f"/>
+    <path d="M706 616C778 628 794 690 792 770C800 850 840 910 832 972C826 1010 790 1026 740 1030C690 1034 650 1030 622 1024L614 948C660 944 720 936 762 912C770 860 756 780 744 700C738 666 724 640 700 626Z" fill="#35393f"/>
+    <path d="M792 770C800 850 840 910 832 972C826 1010 790 1026 740 1030C716 1032 694 1032 676 1030C756 1010 800 970 800 910C800 860 790 820 778 734Z" fill="#464b53"/>
+    <path d="M622 1024L614 948L588 950L594 1022Z" fill="#c4ccd6"/>
     <path d="M594 1022C576 1030 554 1028 544 1016C534 1004 534 990 542 980C534 968 536 954 546 948C540 936 548 924 562 922C576 918 590 928 592 950Z" fill="#191310"/>
     <path d="M542 980C558 985 574 985 590 980M546 949C560 953 574 953 590 948" stroke="#37291f" stroke-width="4" fill="none"/>
   </g>
@@ -107,19 +107,19 @@
   <g class="work-only" transform="translate(-30 -130)">
     <!-- the arm comes down from the shoulder and the forearm runs under the open ledger, which rests
          on it; the hand grips the lower edge of the left page -->
-    <path d="M716 738C760 752 790 790 800 850C812 940 800 990 764 1010C700 1056 560 1034 460 990L460 940C540 952 630 950 690 910C690 860 682 800 690 742Z" fill="#2f4138"/>
-    <path d="M800 850C812 940 800 990 764 1010C740 1026 712 1032 684 1032C750 1000 776 940 772 860C770 820 764 790 754 768C776 790 794 818 800 850Z" fill="#3e5549"/>
+    <path d="M716 738C760 752 790 790 800 850C812 940 800 990 764 1010C700 1056 560 1034 460 990L460 940C540 952 630 950 690 910C690 860 682 800 690 742Z" fill="#35393f"/>
+    <path d="M800 850C812 940 800 990 764 1010C740 1026 712 1032 684 1032C750 1000 776 940 772 860C770 820 764 790 754 768C776 790 794 818 800 850Z" fill="#464b53"/>
     <path d="M250 830C340 790 420 790 452 812C490 788 570 786 656 824L676 930C590 888 500 896 454 924C410 898 320 892 232 936Z" fill="#57341f"/>
     <path d="M262 806C340 770 420 770 452 794C490 768 566 768 646 802L662 906C580 868 500 876 454 904C410 878 324 872 246 908Z" fill="#efe5d2"/>
     <path d="M452 794C454 830 454 870 454 904" stroke="#a89a82" stroke-width="4"/>
     <path d="M300 824C340 810 390 806 426 816M296 848C340 834 390 830 426 840M292 872C330 860 380 856 426 864M484 816C524 804 570 806 620 822M486 840C520 830 566 832 624 846M486 864C510 858 540 856 566 860" stroke="#7d705c" stroke-width="5" fill="none"/>
     <path d="M460 990C420 996 380 992 366 974C356 958 368 942 390 940C384 922 396 908 414 910C432 912 446 926 460 940Z" fill="#191310"/>
     <path d="M392 940C406 944 418 950 428 960" stroke="#37291f" stroke-width="4" fill="none"/>
-    <path d="M460 990L460 940L484 943L484 994Z" fill="#dbe64f"/>
+    <path d="M460 990L460 940L484 943L484 994Z" fill="#c4ccd6"/>
     <g class="quill">
       <path d="M716 786C690 796 640 830 596 868C584 880 594 894 606 884C656 852 706 830 730 808Z" fill="#191310"/>
-      <path d="M840 800C790 790 740 800 690 846C678 870 672 884 666 900L660 912L676 902C690 892 720 880 760 890C790 866 820 830 840 800Z" fill="#dbe64f"/>
-      <path d="M820 804C770 820 716 860 668 902" stroke="#a8b334" stroke-width="4" fill="none"/>
+      <path d="M840 800C790 790 740 800 690 846C678 870 672 884 666 900L660 912L676 902C690 892 720 880 760 890C790 866 820 830 840 800Z" fill="#c4ccd6"/>
+      <path d="M820 804C770 820 716 860 668 902" stroke="#8a93a0" stroke-width="4" fill="none"/>
     </g>
   </g>
 </g>

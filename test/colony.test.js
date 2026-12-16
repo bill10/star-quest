@@ -29,10 +29,10 @@ test('each stage is a sprite of its own (the drawn sprites, for a theme with plo
 });
 
 test('a painted site: each stage its own frame of the building\'s sheet, its lit windows and beacon over it, nothing drawn', () => {
-  const site = { sheet: '/themes/space/sites/dome.webp?v=1', w: 10, stages: STAGES.map((_, i) => ({ hot: [50, 50], top: 30, lights: [[20, 60], [70, 65]].slice(0, 1 + (i > 1)), beacon: i > 2 ? [50, 31] : null })) };
+  const site = { sheet: '/themes/star-quest/sites/dome.webp?v=1', w: 10, stages: STAGES.map((_, i) => ({ hot: [50, 50], top: 30, lights: [[20, 60], [70, 65]].slice(0, 1 + (i > 1)), beacon: i > 2 ? [50, 31] : null })) };
   const frames = STAGES.map((_, i) => rasterSprite(site, i));
   assert.deepEqual(frames.map(f => f.match(/background-position:(\d+)% 0/)[1]), ['0', '25', '50', '75', '100'], 'five frames side by side');
-  assert.ok(frames.every(f => f.startsWith('<i class="sprite raster"') && f.includes("url('/themes/space/sites/dome.webp?v=1')")));
+  assert.ok(frames.every(f => f.startsWith('<i class="sprite raster"') && f.includes("url('/themes/star-quest/sites/dome.webp?v=1')")));
   assert.deepEqual(frames.map(f => f.match(/class="w"/g).length), [1, 1, 2, 2, 2]);
   assert.deepEqual(frames.map(f => f.includes('class="beacon"')), [false, false, false, true, true]);
   assert.match(rasterSprite(site, 2, true), /^<i class="sprite raster old" data-stage="low"/, 'the stage it rises from, to crossfade');

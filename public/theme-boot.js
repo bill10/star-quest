@@ -77,7 +77,7 @@
     delete html.dataset.scene;
     if (t.scene) {
       s.setProperty('--scene', `url("${t.scene.src}")`);
-      if (t.scene.veil) s.setProperty('--scene-veil', t.scene.veil); // the scene's own theme's tint (Space's, lent to Library: server/theme.js)
+      if (t.scene.veil) s.setProperty('--scene-veil', t.scene.veil); // the scene's own theme's tint
       if (t.scene.focus) { s.setProperty('--scene-x', t.scene.focus[0] + '%'); s.setProperty('--scene-y', t.scene.focus[1] + '%'); }
       if (t.scene.zoom) s.setProperty('--scene-zoom', String(t.scene.zoom));
       html.dataset.scene = t.scene.pad ? 'pad' : 'art';

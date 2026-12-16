@@ -171,7 +171,7 @@ test('a theme switch moves no district: plots the smaller theme lacks are kept, 
     assert.deepEqual(plots(await t.refresh()), [['garden-planner', 0], ['recipe-box', 1]]);
     n = 1; // a one-plot theme: recipe-box is not drawn, but keeps its plot
     assert.deepEqual(plots(await t.refresh()), [['garden-planner', 0], ['recipe-box', null]]);
-    n = 0; // a theme with no plots (Library): no colony, nothing handed out or taken back
+    n = 0; // a theme with no plots (Space): no colony, nothing handed out or taken back
     assert.deepEqual(plots(await t.refresh()), [['garden-planner', null], ['recipe-box', null]]);
     n = 6;
     assert.deepEqual(plots(await t.refresh()), [['garden-planner', 0], ['recipe-box', 1]], 'back where they stood');
