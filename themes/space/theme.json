@@ -1,6 +1,6 @@
 {
   "name": "Space",
-  "description": "A ship's bridge, nearly all window onto the stars",
+  "description": "The ship's bridge, nearly all window onto the stars, on every page; no colony",
   "background": { "file": "ship.svg", "veil": "#070812", "menuVeil": 0.38 },
   "accent": "#c4ccd6",
   "character": {
