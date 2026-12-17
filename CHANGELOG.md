@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.19.1] - 2026-12-17
+
+### Fixed
+
+- **Transparent video poses on Safari and iPhone.** WebKit plays a VP9 WebM but drops its alpha, so a theme's video pose showed as a dark box round the figure. A theme can now ship `x.mov` (HEVC with alpha) beside `x.webm`: Safari and every iPhone browser play the `.mov`, the others keep the `.webm`; with no `.mov`, WebKit shows the idle still instead of the box. docs/themes.md has the ffmpeg line.
+
 ## [0.19.0] - 2026-12-17
 
 ### Added
