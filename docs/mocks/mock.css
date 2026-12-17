@@ -2305,8 +2305,9 @@ body.space { background: #0b0908; }
   [data-view="home"] .avatar .portrait { left: 50%; top: var(--t-av-y, -2.2rem); bottom: var(--t-av-b, auto); height: var(--t-av-h, 18rem); view-transition-name: none; }
   [data-figure="picture"] [data-view="home"] .avatar .portrait { top: var(--t-av-y, .35rem); height: var(--t-av-h, 16rem); }
   /* the name stands beside Vega, on the box's edge as before (the live page's frame; the mocks keep the big figure). Beside a
-     wide frame it stops at the box's middle: still the box's name, read with its first line, never off on its far side */
-  [data-view="home"]:has(> .avatar) .plate > .tag { left: min(calc(var(--av-w) + .9rem), 50%); }
+     wide frame it stops at the box's middle: still the box's name, read with its first line, never off on its far side.
+     --av-drawn: the frame's width in px (home.js fit()), since a theme's % or em width would resolve against the plate here */
+  [data-view="home"]:has(> .avatar) .plate > .tag { left: min(calc(var(--av-drawn, var(--av-w)) + .9rem), 50%); }
   /* a box so tall the avatar would reach the menu (home.js fit(): cramped): Vega steps out until it shrinks */
   [data-view="home"].cramped .avatar { visibility: hidden; }
   .flow:not(.scene).reading .avatar { visibility: hidden; } /* the open Log is the whole upper area, as before */

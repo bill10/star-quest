@@ -5,7 +5,7 @@
 // fails_when: a theme's big frame isn't drawn at its size above the box at 1440x900 or 1280x720, the figure placed by its bottom
 //   doesn't stand on the box's top edge, the frame runs under the menu, a growing box doesn't shrink it from the top, a box so tall
 //   the frame would be a sliver doesn't make Vega step out, a video pose isn't drawn at the frame's size, the VEGA tag is pushed
-//   past the box's middle, or the frame covers the box's words, tools or input
+//   past the box's middle or away from a frame sized in %, or the frame covers the box's words, tools or input
 // seam=docs/mocks/mock.css .avatar; public/home.js fit(); server/theme.js LAYOUTS.avatar
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,6 +55,13 @@ test('desktop Home: a theme\'s big frame draws its figure at that size above the
       assert.ok(a.tagLeft <= a.plateMid + 1, `${w}: the tag stays this side of the box's middle (${a.tagLeft} vs ${a.plateMid})`);
       assert.equal(a.hidden, false);
     }
+    // a frame width in %: the room's, and the tag beside the frame as drawn, not a share of the box
+    await page.evaluate('document.documentElement.style.setProperty("--t-av-w", "25%"), 1');
+    await new Promise(r => setTimeout(r, 300));
+    const pct = await page.evaluate('(r => ({ w: r(".avatar").width, right: r(".avatar").right, tag: r(".plate > .tag").left }))(s => document.querySelector(s).getBoundingClientRect())');
+    assert.ok(Math.abs(pct.w - 0.25 * 1280) <= 1, `25% of the room (${pct.w}px)`);
+    assert.ok(pct.tag > pct.right && pct.tag < pct.right + 20, `the tag just beside the frame (${pct.tag} vs ${pct.right})`);
+    await page.evaluate('document.documentElement.style.setProperty("--t-av-w", "40vw"), 1');
     // a video pose fills the same frame
     await page.evaluate('document.querySelector(".room").classList.add("busy"), 1');
     const v = await page.evaluate(LAYOUT);

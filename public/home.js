@@ -1119,6 +1119,8 @@ const fit = () => {
   const box = boxAbove();
   room.style.setProperty('--plate', `${dlg.offsetHeight}px`); room.style.setProperty('--box', `${box}px`);
   room.style.setProperty('--menu', `${bar.offsetHeight}px`);
+  // the frame's width as drawn, for the VEGA tag beside it: a theme's frameWidth in % or em would mean another width on the tag
+  if (avatar?.offsetWidth) room.style.setProperty('--av-drawn', `${avatar.offsetWidth}px`);
   const left = room.clientHeight - box - bar.offsetHeight, framed = !!avatar && getComputedStyle(avatar).display === 'block';
   // the frame at its full height fits when it is shorter than the room left; capped, it is exactly that room (or none)
   room.classList.toggle('cramped', framed && avatar.offsetHeight >= left - 0.5 && left < 8 * rem());
