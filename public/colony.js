@@ -269,9 +269,10 @@ export function nozzleAt(phase) {
 export const passTime = plot => { const period = 8.4 + 2 * frac(plot * .618); return { period, start: frac(plot * .382 + .1) * period }; };
 // A building's roofline, read off its painted frame: in each of its w columns (percent of the box's height), the first row, going
 // down, where the frame is not the sheet's bare ground (its frame 0: theme.json scene.sites), null where nothing stands. Thin
-// things (a mast, a lamp's post) and narrow dips are passed over. frame, bare: RGBA pixels, w by h
+// things (a mast, a lamp's post) and narrow dips are passed over. Only what is solid in the frame stands: where the bare lot's
+// plate is and the building is not, or under its soft contact shadow, is no roof. frame, bare: RGBA pixels, w by h
 export function rooflineOf(frame, bare, w, h) {
-  const built = i => Math.abs(frame[i + 3] - bare[i + 3]) + (Math.abs(frame[i] - bare[i]) + Math.abs(frame[i + 1] - bare[i + 1]) + Math.abs(frame[i + 2] - bare[i + 2])) * Math.min(1, Math.max(frame[i + 3], bare[i + 3]) / 255) > 67;
+  const built = i => frame[i + 3] > 128 && Math.abs(frame[i + 3] - bare[i + 3]) + (Math.abs(frame[i] - bare[i]) + Math.abs(frame[i + 1] - bare[i + 1]) + Math.abs(frame[i + 2] - bare[i + 2])) * Math.min(1, Math.max(frame[i + 3], bare[i + 3]) / 255) > 67;
   const tops = Array.from({ length: w }, (_, x) => { for (let y = 0; y < h - 4; y++) if (built((y * w + x) * 4) && [1, 2, 3, 4].filter(k => built(((y + k) * w + x) * 4)).length > 2) return y; return h; });
   const over = (list, r, pick) => list.map((_, x) => pick(list.slice(Math.max(0, x - r), x + r + 1)));
   const solid = over(tops, 2, near => near.sort((a, b) => a - b)[near.length >> 1]);
