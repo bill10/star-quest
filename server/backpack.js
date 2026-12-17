@@ -184,9 +184,11 @@ export function createBackpack({ configDir, broadcast = () => {}, now = Date.now
       for (const img of images) {
         const had = itemAt(img.path);
         if (had) { have.push(had); continue; }
-        const n = storedName(img.name);
-        if (n.error) return n;
-        if (!Buffer.isBuffer(img.buf) || img.buf.length > MAX_FILE_BYTES) return { error: `${n.name} is over 25 MB.` };
+        // A name the store won't take (no letter or digit) becomes "image" with its type's extension: one odd name never
+        // costs the reply its pictures. One that isn't bytes or is over the cap is skipped, the rest kept.
+        let n = storedName(img.name);
+        if (n.error) n = { name: `image.${String(img.type || '').replace(/^image\//, '').replace(/\+xml$/, '').replace(/[^a-z0-9]/g, '') || 'bin'}` };
+        if (!Buffer.isBuffer(img.buf) || img.buf.length > MAX_FILE_BYTES) continue;
         files.push({ name: n.name, buf: img.buf, type: img.type });
       }
       const r = files.length ? store(files, { from, shown: false, sniffed: true }) : { items: [] };

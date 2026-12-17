@@ -191,3 +191,20 @@ test('a picture linked twice, as a picture and as a link, is handed over once', 
     }
   } finally { h.done(); }
 });
+
+// Value: protects=a reply full of picture links reads no more than it can keep, and an odd name doesn't drop the reply's pictures;
+//   fails_when=an 11th or repeated link is read anyway, or one unusable name makes giveImages refuse them all; seam=localFiles+createBackpack.giveImages
+test('a reply\'s pictures: at most 10 read, each once; a name the store won\'t take is renamed, not the batch refused', () => {
+  const h = fakeHome();
+  try {
+    const o = { home: h.home, configDir: h.configDir };
+    const pics = Array.from({ length: 12 }, (_, i) => h.at(`Pictures/p${i}.png`, PNG()));
+    const r = localFiles(pics.map(p => `![x](${p}) ![again](${p})`).join('\n'), h.roots, o);
+    assert.deepEqual(r.images.map(i => i.path), pics.slice(0, 10));
+    const odd = h.at('Pictures/🙂', PNG());
+    const { images } = localFiles(`![a](${pics[0]}) ![b](${odd})`, h.roots, o);
+    const backpack = createBackpack({ configDir: h.configDir });
+    const got = backpack.giveImages(images, { from: 'Billion' });
+    assert.deepEqual(got.items.map(i => [i.name, i.type]), [['p0.png', 'image/png'], ['image.png', 'image/png']]);
+  } finally { h.done(); }
+});

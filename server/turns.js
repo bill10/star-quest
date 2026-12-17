@@ -199,7 +199,12 @@ export function localFiles(text, roots, { home = homedir(), configDir } = {}) {
   const out = String(text).replace(LOCAL_LINK, (all, bang, label, raw) => {
     let p = raw.replace(/^file:\/\//, '');
     try { p = decodeURIComponent(p); } catch {}
-    const img = bang ? imageAt(p, { roots, home, configDir }) : null;
+    // Read a picture only while there is room for it and it isn't one already read: a reply full of links to big files
+    // never reads more than the 10 it can keep (each read is synchronous, up to MAX_IMAGE_BYTES)
+    let seen = null;
+    if (bang) { try { seen = realpathSync.native(p); } catch {} }
+    if (seen && images.some(i => i.path === seen)) return '';
+    const img = bang && room() ? imageAt(p, { roots, home, configDir }) : null;
     if (img) {
       const was = paths.indexOf(img.real); // linked as a file earlier: one copy, shown as the picture
       if (was >= 0) paths.splice(was, 1);
