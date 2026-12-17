@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.17.2] - 2026-12-17
+
+### Fixed
+
+- **Star Quest's rovers no longer drive over the cargo crates by the landing pad.** The road now follows the painted dirt road in from the left lamp, passes in front of the crates and rocks, rounds the right of the pad and joins the painted road there. The second rover laps a small oval on open ground in front of the crates. Both stay where Home's chat panel and your last message leave the scene visible, and they keep clear of every site at every stage.
+
 ## [0.17.1] - 2026-12-17
 
 ### Fixed
