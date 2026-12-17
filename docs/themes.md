@@ -92,6 +92,32 @@ reload; the page reads it on every load.
 }
 ```
 
+## A still with moments
+
+A looping video moves all the time and then repeats, and however long the loop, people notice: nobody moves like that. A
+pose can instead be a still that holds, with short clips, its *moments* (a blink, a small turn of the head, a smile), one
+played now and then at random:
+
+```json
+"poses": {
+  "idle": { "still": "idle.png", "moments": ["blink.webm", "tilt.webm", "smile.webm"], "every": [4, 14] },
+  "talk": "talk.webm"
+}
+```
+
+- `still`: the picture shown and held, png, webp or jpg. It doesn't move or loop.
+- `moments`: 1 to 12 clips, webm or mp4, played muted. **Each must begin and end on the still's exact frame** (same
+  framing, size and pose), so the clip is drawn over the still and taken away when it ends with no jump: film the person
+  coming back to where they started, or cut the clip there. Make them the still's size, or at least its shape.
+- `every`: `[least, most]`, the seconds between one moment's end and the next one's start, picked at random each time
+  (0.5 to 600, the least first). Default `[3, 12]`.
+
+One moment plays at a time, chosen at random and never the same one twice in a row (with a single clip, that clip each
+time). A pose change (Vega starts talking, working or listening) goes to the new pose at once and cuts a moment short; a
+pose that shows again opens on its still and waits afresh. Nothing plays in a hidden tab, and for anyone whose system asks
+for reduced motion it is the still only. `character.motion` is separate: `"portrait"` breathes the whole pose, moments and
+all. Any pose can take this form; one given as a file name is as before.
+
 ## Every field
 
 ```json
@@ -135,8 +161,8 @@ reload; the page reads it on every load.
 | `accent` | no | The theme's own accent: a hex (`"#7fe0c4"`) or a preset's name (`citron`, `blue`, `grey`, `orange`, `violet`, `rose`). Shown when Settings → Accent is on *Theme's own* (the default). Default Space grey. |
 | `thumbnail` | no | The picture on the Settings pick. Without one, the pick shows the background with the idle pose standing in it. |
 | `character.alt` | no | What the character looks like, for screen readers. Default `Vega`. |
-| `character.poses` | yes | One file per pose: `idle` (needed), `talk` (while a line types or Voice speaks), `work` (while Vega works), `listen` (Voice, listening). A pose left out is the idle one. Each is a still image (svg, png, webp…), an animated one (apng, animated webp or gif) or a looping video (webm, mp4: played muted, on a loop). An SVG may carry its poses as fragments of one file, `"billion.svg#talk"`, as the built-ins do. |
-| `character.motion` | no | `"portrait"`: a still raster pose (png, jpg, webp…, not an SVG or a video) breathes: a slow rise from its feet at idle and listening, a small bob while a line types, a soft pulse of light while Vega works. Still for anyone whose system asks for reduced motion. `"none"`, the default, keeps it still. |
+| `character.poses` | yes | One file per pose: `idle` (needed), `talk` (while a line types or Voice speaks), `work` (while Vega works), `listen` (Voice, listening). A pose left out is the idle one. Each is a still image (svg, png, webp…), an animated one (apng, animated webp or gif), a looping video (webm, mp4: played muted, on a loop) or a still with moments, `{ "still", "moments", "every" }` (above). An SVG may carry its poses as fragments of one file, `"billion.svg#talk"`, as the built-ins do. |
+| `character.motion` | no | `"portrait"`: a still raster pose (png, jpg, webp…, or a still with moments; not an SVG or a video) breathes: a slow rise from its feet at idle and listening, a small bob while a line types, a soft pulse of light while Vega works. Still for anyone whose system asks for reduced motion. `"none"`, the default, keeps it still. |
 | `character.placement` | no | Where the character stands, per layout, as CSS lengths (`svh`, `vh`, `vw`, `rem`, `px`, `%`). Leave a value out to keep the built-in one, shown above. `avatar`: Home on a wide screen, where the character stands in a frame on the dialog box's top edge, beside its name tag: `height` is how tall the whole character is drawn there and `y` its top against the frame's (negative to leave headroom out; without it an SVG is drawn 18rem tall from −2.2rem, a picture 16rem from 0.35rem), or `bottom` instead of `y`, where the character's bottom stands above the frame's (`"0px"`: on the box's top edge, so a character cut off at the waist or knees stands behind the box; negative sinks it further). `frameWidth` and `frameHeight` are the frame's own size, 9.5rem by 8rem (head and shoulders) when left out; a theme that draws its character big sets them, e.g. `"40vw"` by `"100svh"`. The frame's height never reaches past the room between the menu and the box, so a frame taller than that fills it and shrinks from the top as the box grows (its top fades out, so the head never ends in a hard edge); when even that room is under 8rem, the character steps out until the box shrinks. With a big frame, `height` as a `%` is of the frame's height, so `{ "frameWidth": "40vw", "frameHeight": "100svh", "height": "104%", "bottom": "-4%" }` draws the character as tall as the room above the box, its cut-off edge just behind the box (the frame clips at the box's edge, so a sunk figure never shows a gap when `motion` bobs it). The name tag stands just right of the frame, but never further than the box's middle. `phone`: a narrow screen (a phone's Voice is 1.2× its height); `desktop`, `aside` and `voice`: the big figure of the mocks (`docs/mocks`) on a wide screen, alone, beside paper, and in Voice. `height` is the image's height, `y` its top, `x` its centre. |
 
 All files are named relative to the theme's folder (subfolders are fine; `..` and paths outside the folder are not), and
