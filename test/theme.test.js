@@ -208,6 +208,11 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
     assert.match(full.scene.sites[0].sheet, /^\/themes\/full\/art\/hut\.png\?v=/, 'a plot\'s building, served from the theme');
     assert.deepEqual(full.scene.sites[0].stages[4], { hot: [50, 60], top: 36, lights: [[30, 70]], beacon: [50, 41], sheet: full.scene.sites[0].sheet, frame: 4, w: 6, span: null }, 'each stage with its sheet, frame and size filled in');
     assert.equal(listThemes(dir).themes.find(t => t.id === 'dunes').scene, null);
+    assert.ok(!Object.keys(full.vars).some(k => ['--t-av-w', '--t-av-fh', '--t-av-b'].includes(k)), 'no frame size: the small frame, as it always was');
+    // a big figure on Home: the frame's own size, and the figure placed by its bottom (its top then auto, so it isn't stretched)
+    userTheme(dir, 'tall', { ...MINIMAL, name: 'Tall', character: { poses: { idle: 'me.png' }, placement: { avatar: { frameWidth: '40vw', frameHeight: '100svh', height: '100%', bottom: '-2rem' } } } });
+    assert.deepEqual(listThemes(dir).themes.find(t => t.id === 'tall').vars, { '--t-av-w': '40vw', '--t-av-fh': '100svh', '--t-av-h': '100%', '--t-av-b': '-2rem', '--t-av-y': 'auto' });
+    rmSync(join(dir, 'themes', 'tall'), { recursive: true });
 
     // each broken folder is skipped, with the reason in words; the good ones stay
     const bad = {
@@ -242,6 +247,9 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
       'gone-site': [{ ...MINIMAL, scene: { file: 'bg.png', plots: [[50, 50]], sites: [{ sheet: 'hut.png', w: 6, stages: Array.from({ length: 5 }, () => ({ hot: [50, 50], top: 10 })) }] } }, /scene\.sites\[0\]\.sheet: hut\.png is not in the folder/],
       'svg-plots': [{ ...MINIMAL, scene: { file: 'art.svg', plots: [[50, 50]] } }, /scene: art\.svg is a \.svg/],
       'bad-avatar': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { x: '10%' } } } }, /x is not set here/],
+      'avatar-y-and-bottom': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { y: '1rem', bottom: '0px' } } } }, /y places the figure by its top, bottom by its bottom; give one of them/],
+      'avatar-negative-frame': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { frameWidth: '-4rem' } } } }, /placement\.avatar\.frameWidth: a size, not below 0/],
+      'avatar-frame-words': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { frameHeight: 'tall' } } } }, /placement\.avatar\.frameHeight: a CSS length/],
       'bad-motion': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, motion: 'dance' } }, /character\.motion: "dance" is not a motion; it is portrait or none/],
       'Upper': [MINIMAL, /lower-case letters/],
       'space': [MINIMAL, /a built-in theme is already called space/],

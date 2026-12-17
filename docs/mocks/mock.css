@@ -2294,14 +2294,19 @@ body.space { background: #0b0908; }
 .avatar { display: contents; }
 @media (min-width: 761px) {
   /* --t-av-h, --t-av-y: the theme's avatar placement (theme.json character.placement.avatar), how tall the whole character is
-     drawn in the frame and where its top stands. An SVG has its headroom drawn in, a picture is trimmed to its hair */
-  [data-view="home"] { --av-w: 9.5rem; --av-left: calc(max(1rem, 50% - 33rem) + .4rem); }
-  [data-view="home"] .avatar { display: block; position: absolute; z-index: 1; left: var(--av-left); bottom: var(--box, 14rem); width: var(--av-w); height: 8rem; overflow: clip; pointer-events: none; view-transition-name: billion;
-    background: radial-gradient(ellipse 60% 70% at 50% 75%, rgb(var(--veil) / .55), transparent 72%); mask-image: linear-gradient(transparent, #000 1.1rem); }
-  [data-view="home"] .avatar .portrait { left: 50%; top: var(--t-av-y, -2.2rem); height: var(--t-av-h, 18rem); view-transition-name: none; }
+     drawn in the frame and where its top stands (or --t-av-b, where its bottom stands: 0 is the box's top edge). An SVG has its
+     headroom drawn in, a picture is trimmed to its hair. --t-av-w, --t-av-fh: the frame's own size, 9.5rem by 8rem unless the
+     theme draws its character big; its height never reaches past the room between the menu and the box (--menu, home.js fit()),
+     so a tall frame shrinks from the top as the box grows. The fade at its top grows with it, so a head under the menu never ends
+     in a hard edge; the glow behind the figure is the frame's own, so it is sized with it */
+  [data-view="home"] { --av-w: var(--t-av-w, 9.5rem); --av-left: calc(max(1rem, 50% - 33rem) + .4rem); }
+  [data-view="home"] .avatar { display: block; position: absolute; z-index: 1; left: var(--av-left); bottom: var(--box, 14rem); width: var(--av-w); height: min(var(--t-av-fh, 8rem), calc(100% - var(--box, 14rem) - var(--menu, 3.5rem))); overflow: clip; pointer-events: none; view-transition-name: billion;
+    background: radial-gradient(ellipse 60% 70% at 50% 75%, rgb(var(--veil) / .55), transparent 72%); mask-image: linear-gradient(transparent, #000 clamp(1.1rem, 9%, 4rem)); }
+  [data-view="home"] .avatar .portrait { left: 50%; top: var(--t-av-y, -2.2rem); bottom: var(--t-av-b, auto); height: var(--t-av-h, 18rem); view-transition-name: none; }
   [data-figure="picture"] [data-view="home"] .avatar .portrait { top: var(--t-av-y, .35rem); height: var(--t-av-h, 16rem); }
-  /* the name stands beside Vega, on the box's edge as before (the live page's frame; the mocks keep the big figure) */
-  [data-view="home"]:has(> .avatar) .plate > .tag { left: calc(var(--av-w) + .9rem); }
+  /* the name stands beside Vega, on the box's edge as before (the live page's frame; the mocks keep the big figure). Beside a
+     wide frame it stops at the box's middle: still the box's name, read with its first line, never off on its far side */
+  [data-view="home"]:has(> .avatar) .plate > .tag { left: min(calc(var(--av-w) + .9rem), 50%); }
   /* a box so tall the avatar would reach the menu (home.js fit(): cramped): Vega steps out until it shrinks */
   [data-view="home"].cramped .avatar { visibility: hidden; }
   .flow:not(.scene).reading .avatar { visibility: hidden; } /* the open Log is the whole upper area, as before */

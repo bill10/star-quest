@@ -1109,13 +1109,21 @@ if (matchMedia('(hover: hover)').matches) input.focus();
 // The paper column ends above the plate, however tall it grows. --box: how far the plate's top edge stands above the room's
 // floor (offsets, so a transform doesn't move it); on a phone Vega always reaches below it, so the box hides where the art ends (mock.css, phones)
 const boxAbove = () => { let y = 0; for (let el = plate; el && el !== room; el = el.offsetParent) y += el.offsetTop; return room.clientHeight - y; };
-// cramped: on a desktop, a box so tall that Vega's small avatar on its edge would reach up under the menu (mock.css hides it)
+// --menu: the menu's height, under which the avatar's frame stops (mock.css caps its height at the room between the two, so a
+// theme's big frame shrinks from the top as the box grows). cramped: on a desktop, a box so tall that the room left is less than
+// the frame wants and less than the small frame's 8rem too: a frame squeezed that small would show a sliver, so Vega steps out
+// (mock.css hides it). The small frame steps out as soon as it would reach under the menu, as it always has
 const avatar = $('.avatar'), bar = $('.bar');
+const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 const fit = () => {
   const box = boxAbove();
   room.style.setProperty('--plate', `${dlg.offsetHeight}px`); room.style.setProperty('--box', `${box}px`);
-  room.classList.toggle('cramped', !!avatar?.offsetHeight && room.clientHeight - box - avatar.offsetHeight < bar.offsetHeight);
+  room.style.setProperty('--menu', `${bar.offsetHeight}px`);
+  const left = room.clientHeight - box - bar.offsetHeight, framed = !!avatar && getComputedStyle(avatar).display === 'block';
+  // the frame at its full height fits when it is shorter than the room left; capped, it is exactly that room (or none)
+  room.classList.toggle('cramped', framed && avatar.offsetHeight >= left - 0.5 && left < 8 * rem());
   fold();
 };
 const fitting = new ResizeObserver(fit);
 fitting.observe(dlg); fitting.observe(room); // the box, and the window's height under it (cramped)
+if (avatar) fitting.observe(avatar); // and the frame, which a theme picked live sizes anew
