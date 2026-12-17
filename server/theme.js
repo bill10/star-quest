@@ -34,9 +34,12 @@ export const LAYOUTS = {
   aside: { height: '--t-aside-h', y: '--t-aside-y' },
   phone: { height: '--t-phone-h', x: '--t-phone-x', y: '--t-phone-y' },
   voice: { height: '--t-voice-h', y: '--t-voice-y' },
-  // Home on a desktop: the small avatar beside the box, head and shoulders. How tall the whole character is drawn there, and
-  // where its top stands against the avatar's frame (above it, negative, to leave the headroom out)
-  avatar: { height: '--t-av-h', y: '--t-av-y' },
+  // Home on a desktop: the avatar beside the box, head and shoulders in a small frame by default. How tall the whole character
+  // is drawn there, and where its top stands against the frame (above it, negative, to leave the headroom out), or instead
+  // where its bottom stands above the frame's (0: on the box's top edge, a figure cut at the waist standing behind the box).
+  // frameWidth, frameHeight: the frame's own size (9.5rem by 8rem), for a theme that draws its character big; mock.css caps
+  // its height at the room between the menu and the box
+  avatar: { height: '--t-av-h', y: '--t-av-y', bottom: '--t-av-b', frameWidth: '--t-av-w', frameHeight: '--t-av-fh' },
 };
 const IMAGE = { '.svg': 'image/svg+xml', '.png': 'image/png', '.apng': 'image/apng', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif' };
 const VIDEO = { '.webm': 'video/webm', '.mp4': 'video/mp4' };
@@ -154,8 +157,14 @@ export function readTheme(dir, id, builtin = false) {
       for (const [k, v] of Object.entries(at)) {
         if (!fields[k]) throw new Error(`character.placement.${layout}: ${k} is not set here; it takes ${Object.keys(fields).join(', ')}`);
         if (typeof v !== 'string' || !LENGTH.test(v)) throw new Error(`character.placement.${layout}.${k}: a CSS length, like "112svh", "50%" or "2.5rem"`);
+        if (k.startsWith('frame') && v.startsWith('-')) throw new Error(`character.placement.${layout}.${k}: a size, not below 0`);
         vars[fields[k]] = v;
       }
+    }
+    // a figure placed by its bottom has no top: mock.css's top, or the theme's own, would stretch it
+    if (place.avatar?.bottom != null) {
+      if (place.avatar.y != null) throw new Error('character.placement.avatar: y places the figure by its top, bottom by its bottom; give one of them');
+      vars['--t-av-y'] = 'auto';
     }
     const theme = {
       id, builtin, name: m.name.trim(), description: m.description?.trim() ?? '',
