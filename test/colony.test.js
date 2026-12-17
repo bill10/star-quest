@@ -179,4 +179,9 @@ test('a roofline is read off the painted frame: where it is not the bare ground,
   assert.equal(roof[13], 40, 'the roof under the mast');
   assert.equal(roof[25], 60);
   assert.equal(roof[19], 60, 'a narrow dip takes its lower side');
+  // a cut-out sheet: a bare lot's plate where the building is not, a faint shadow at its foot, both see-through in the frame
+  const cut = rects => { const px = new Uint8ClampedArray(W * H * 4); for (const [x0, x1, y0, y1, a] of rects) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px.set([190, 170, 200, a], (y * W + x) * 4); return px; };
+  const over = rooflineOf(cut([[10, 18, 20, 45, 255], [8, 22, 45, 48, 100]]), cut([[5, 35, 35, 45, 255]]), W, H);
+  assert.ok(over[25] === null && over[32] === null, 'the lot\'s plate gone from under it: no roof there');
+  assert.equal(over[13], 40, 'the building still');
 });
