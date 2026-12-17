@@ -6,7 +6,7 @@
 // and the character's placement (--t-desk-h …, mock.css) as style on <html>, and its id on data-theme-art.
 // The character: every <img> of Vega the HTML names billion.svg (billion.svg#talk …: the fragment is the pose) becomes the
 // theme's pose as the parser adds it, marked data-pose so a later change finds it. A pose that is a video (webm, mp4)
-// is a muted looping <video> in its place; a still with moments (short clips now and then) is a <span> holding the still and
+// is a muted looping <video> in its place (on WebKit the .mov beside a webm, or a still: forEngine); a still with moments (short clips now and then) is a <span> holding the still and
 // its clips (fillMoments). A still raster pose of a theme whose character.motion is "portrait" is marked
 // data-motion, and mock.css lets it breathe. Settings' thumbnails (.thumb) are drawn by Settings, each in its own theme.
 // The accent: --c, --c-hi, --c-lo and --on-c as style on <html>; mock.css mixes its glows from --c. An SVG pose is asked
@@ -20,6 +20,33 @@
   const rim = () => (accent?.tokens?.c || '#c4ccd6').slice(1);
   // A pose's URL: its file, in the accent if it is an SVG (its rim light), with its fragment
   const poseSrc = p => p.src + (p.svg ? `${p.src.includes('?') ? '&' : '?'}accent=${rim()}` : '') + p.frag;
+
+  // WebKit: Safari on a Mac, and every browser on an iPhone or iPad (Chrome and Firefox there are WebKit too). It plays a VP9
+  // webm but drops its alpha, so a transparent pose shows as a dark box round the figure; its own transparent video is the
+  // HEVC-with-alpha .mov a theme ships beside the webm (server/theme.js movBeside, docs/themes.md). Asked of the engine, not
+  // left to <source> order or canPlayType: Safari says it plays webm, and Chrome on a Mac may say hvc1 and lose the alpha.
+  // Apple's vendor string (every iOS browser has it), Safari's GestureEvent, iOS's -webkit-touch-callout
+  const isWebKit = (nav = globalThis.navigator, win = globalThis) => !!nav && (nav.vendor === 'Apple Computer, Inc.'
+    || (win && 'GestureEvent' in win) || !!win?.CSS?.supports?.('-webkit-touch-callout', 'none'));
+  const WEBKIT = isWebKit();
+  const NONE = Object.freeze({ src: '', frag: '', video: false, svg: false, none: true }); // nothing it can show without a box
+  const isWebm = src => /\.webm(?:[?#]|$)/i.test(src);
+  // The pose as this browser shows it. Anything but WebKit: as the theme gives it. WebKit: a webm pose with a .mov plays the
+  // .mov; one without is the idle pose if that is a picture (a still with moments: its still), else nothing, never a video
+  // in a box; a still's moments are their .movs, the ones with none left out, and with none left it is the still alone.
+  // mp4 has no alpha anywhere, so it plays as it is
+  function forEngine(p, poses, webkit = WEBKIT) {
+    if (!webkit || !p) return p;
+    if (p.moments) {
+      const { moments, movs, every, ...still } = p;
+      const kept = moments.flatMap((src, i) => (!isWebm(src) ? [src] : movs?.[i] ? [movs[i]] : []));
+      return kept.length ? { ...still, moments: kept, every } : still;
+    }
+    if (!p.video || !isWebm(p.src)) return p;
+    if (p.mov) return { ...p, src: p.mov, frag: '' };
+    const idle = poses?.idle;
+    return idle && idle !== p && !idle.video ? forEngine(idle, null, webkit) : NONE;
+  }
 
   // Moments (server/theme.js momentsPose): a pose's still is held, and after a random wait of every[0] to every[1] seconds
   // one of its short clips plays once over it, picked at random and never the same twice in a row; then the still again and
@@ -159,6 +186,7 @@
       if (el.dataset.moments !== momentsKey(p)) fillMoments(el, p);
       return el;
     }
+    if (p.none) { el.removeAttribute('src'); return el; } // WebKit, a webm with no .mov and no still to show instead
     const src = poseSrc(p);
     if (el.getAttribute('src') !== src) el.setAttribute('src', src);
     if (p.video) el.play?.().catch(() => {});
@@ -176,7 +204,7 @@
     const pose = img.dataset.pose || FRAG[src.slice(11)] || 'idle';
     if (!img.dataset.pose) { img.dataset.pose = pose; if (img.getAttribute('alt')) img.dataset.alt = '1'; }
     if (!theme) return img;
-    const p = theme.poses[pose] ?? theme.poses.idle;
+    const p = forEngine(theme.poses[pose] ?? theme.poses.idle, theme.poses);
     const el = poseElement(p, img);
     label(el, theme.alt);
     // a still raster pose in a theme that asks for motion breathes (mock.css), one with moments too; an SVG or a video moves
@@ -192,7 +220,8 @@
     theme = t;
     html.dataset.themeArt = t.id;
     // a still picture (png, jpg, webp…) is trimmed to the character, an SVG has its headroom drawn in: mock.css places them apart
-    if (!t.poses.idle.svg && !t.poses.idle.video) html.dataset.figure = 'picture'; else delete html.dataset.figure;
+    const idle = forEngine(t.poses.idle, t.poses);
+    if (!idle.svg && !idle.video) html.dataset.figure = 'picture'; else delete html.dataset.figure;
     const s = html.style;
     s.setProperty('--set', `url("${t.background}")`);
     s.setProperty('--veil', t.veil);
@@ -230,7 +259,9 @@
       observer.observe(document, { childList: true, subtree: true });
       document.addEventListener('DOMContentLoaded', () => { dressAll(); observer.disconnect(); });
     },
-    setTheme, setAccent, poseSrc, poseElement, momentClock,
+    setTheme, setAccent, poseSrc, poseElement, momentClock, isWebKit, forEngine,
+    // the pose this browser shows (forEngine): Settings' thumbnails
+    pick: (p, poses) => forEngine(p, poses),
     // Markup made later (Party's portrait, the Purse's face) names billion.svg too: this dresses it
     refresh: dressAll,
     dress: img => (img.closest('.thumb') ? img : dress(img)),

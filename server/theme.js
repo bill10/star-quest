@@ -43,6 +43,10 @@ export const LAYOUTS = {
 };
 const IMAGE = { '.svg': 'image/svg+xml', '.png': 'image/png', '.apng': 'image/apng', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif' };
 const VIDEO = { '.webm': 'video/webm', '.mp4': 'video/mp4' };
+// WebKit (Safari, and every browser on an iPhone) plays a VP9 webm but drops its alpha, so its transparent background shows
+// as a dark box. Its own transparent video is HEVC with alpha in a .mov: a theme ships x.mov beside x.webm (docs/themes.md),
+// and public/theme-boot.js plays it there. Not a file theme.json names: found beside the webm, served as video/quicktime
+const MOV = { '.mov': 'video/quicktime' };
 export const typeOf = file => IMAGE[extname(file).toLowerCase()] ?? VIDEO[extname(file).toLowerCase()] ?? null;
 const ID = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const LENGTH = /^-?\d{1,4}(\.\d{1,3})?(svh|vh|dvh|lvh|vw|rem|em|px|%)$/;
@@ -77,9 +81,16 @@ function momentsPose(dir, v, what, url) {
   const still = fileIn(dir, v.still, `${what}.still`, STILL);
   if (!Array.isArray(v.moments) || v.moments.length < 1 || v.moments.length > MAX_MOMENTS) throw new Error(`${what}.moments: a list of 1 to ${MAX_MOMENTS} short clips (webm or mp4), each beginning and ending on the still`);
   const moments = v.moments.map((f, i) => url(fileIn(dir, f, `${what}.moments[${i}]`, VIDEO)));
+  const movs = v.moments.map(f => movBeside(dir, f, url)); // each moment's .mov for WebKit, null where it has none
   const every = v.every ?? MOMENTS_EVERY;
   if (!(Array.isArray(every) && every.length === 2 && every.every(n => typeof n === 'number' && Number.isFinite(n)) && every[0] >= 0.5 && every[0] <= every[1] && every[1] <= 600)) throw new Error(`${what}.every: [least, most] seconds between moments, from 0.5 to 600, the least first`);
-  return { src: url(still), frag: '', video: false, svg: false, moments, every: [every[0], every[1]] };
+  return { src: url(still), frag: '', video: false, svg: false, moments, every: [every[0], every[1]], ...(movs.some(Boolean) ? { movs } : {}) };
+}
+
+// The .mov beside a webm the theme names, served: its URL, or null when there is none (or the file isn't a webm)
+function movBeside(dir, rel, url) {
+  if (extname(rel).toLowerCase() !== '.webm') return null;
+  try { return url(fileIn(dir, `${rel.slice(0, -5)}.mov`, 'mov', MOV)); } catch { return null; }
 }
 
 const veilOf = hex => hexOf(hex).match(/[0-9a-f]{2}/g).map(h => parseInt(h, 16)).join(' ');
@@ -165,7 +176,8 @@ export function readTheme(dir, id, builtin = false) {
       if (frag && !/^[\w-]{1,40}$/.test(frag)) throw new Error(`character.poses.${pose}: #${frag} is not a fragment`);
       const f = fileIn(dir, rel, `character.poses.${pose}`, { ...IMAGE, ...VIDEO });
       f.pose = true; // an SVG pose takes the accent in its rim light (characterSvg)
-      poses[pose] = { src: url(f), frag: frag ? `#${frag}` : '', video: !!VIDEO[extname(rel).toLowerCase()], svg: f.type === 'image/svg+xml' };
+      const video = !!VIDEO[extname(rel).toLowerCase()], mov = video && movBeside(dir, rel, url);
+      poses[pose] = { src: url(f), frag: frag ? `#${frag}` : '', video, svg: f.type === 'image/svg+xml', ...(mov ? { mov } : {}) };
     }
     const vars = {};
     const place = ch.placement ?? {};
