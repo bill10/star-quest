@@ -121,6 +121,29 @@ test('the two built-in themes are folders with a manifest: Star Quest and Space,
   // its roads, where the rovers drive: the lit road along the colony, and a loop out over the near field
   assert.equal(sq.scene.paths.length, 2);
   assert.deepEqual(sq.scene.paths[1][0], sq.scene.paths[1].at(-1), 'the second is a loop');
+  // and no rover drives over what is painted there: sampled every half percent along each road, the rover's sprite (2.1% of the
+  // art wide at its depth, 4:5 tall, its ground 80% down it, public/colony.js) never overlaps an object it is not in front of
+  // (its ground at least half a percent nearer than the object's). The objects by the pad, read off planet.webp:
+  // [left, right, top, ground] in percent of the art
+  const PAINTED = {
+    'crate stack': [42.5, 45.6, 48.3, 53], 'crate and plants left of the stack': [38.4, 42.3, 51.7, 54.6], 'crate behind the road': [36.2, 37.3, 47.7, 49.6],
+    'plant before the stack': [42, 44, 53.8, 55.2], 'box before the pad': [45.3, 46.8, 52.2, 54.4], 'rock and plants before the pad': [46, 49.8, 53.6, 56.2],
+    'landing pad': [46, 55, 45, 53], 'box right of the pad': [54.9, 57, 51.4, 53.8], 'rock left of the field': [38.1, 39.6, 55.4, 56.5],
+    'plant on the field': [52.2, 54.6, 59.2, 61], 'rocks on the field': [57, 66, 60, 63.7], 'rock by the right road': [64.6, 67, 52.5, 54.1],
+    'rock under the tree': [72.4, 76, 53.6, 55.7], 'tree by the right road': [75, 78, 50.9, 54.9], 'plant by the tree': [77.9, 78.7, 53.3, 54.6],
+    'rocks right of the field': [80, 85, 58.9, 61], 'teal plant far right': [63.2, 66.8, 70.9, 73.3], 'rocks lower right': [66.2, 68.9, 67.7, 68.8],
+  };
+  const depth = y => Math.min(1.05, Math.max(.55, .55 + (y - 28) / 32 * .45));
+  sq.scene.paths.forEach((road, i) => road.slice(1).forEach(([bx, by], j) => {
+    const [ax, ay] = road[j], n = Math.ceil(Math.hypot(bx - ax, by - ay) / .5);
+    for (let k = 0; k <= n; k++) {
+      const x = ax + (bx - ax) * k / n, y = ay + (by - ay) * k / n, w = 2.1 * depth(y), h = w * .8 / ASPECT;
+      for (const [name, [l, r, t, g]] of Object.entries(PAINTED)) {
+        const over = x + w / 2 > l && x - w / 2 < r && y + h * .2 > t && y - h * .8 < g;
+        assert.ok(!over || y >= g + .5, `road ${i} at [${x.toFixed(1)}, ${y.toFixed(1)}] drives over the ${name}`);
+      }
+    }
+  }));
   // and the sprites painted with it for what moves on it: the rover's five views and the worker's eight poses (public/colony.js)
   assert.match(sq.scene.sprites.rover, /^\/themes\/star-quest\/rover\.webp\?v=\d+$/);
   assert.match(sq.scene.sprites.worker, /^\/themes\/star-quest\/worker\.webp\?v=\d+$/);
