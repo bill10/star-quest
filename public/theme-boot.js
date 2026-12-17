@@ -32,7 +32,7 @@
   const NONE = Object.freeze({ src: '', frag: '', video: false, svg: false, none: true }); // nothing it can show without a box
   const isWebm = src => /\.webm(?:[?#]|$)/i.test(src);
   // The pose as this browser shows it. Anything but WebKit: as the theme gives it. WebKit: a webm pose with a .mov plays the
-  // .mov; one without is the idle pose if that is a picture (a still with moments: its still), else nothing, never a video
+  // .mov; one without is the idle pose as WebKit shows it (its .mov, an mp4, a picture, a still with moments), else nothing, never a video
   // in a box; a still's moments are their .movs, the ones with none left out, and with none left it is the still alone.
   // mp4 has no alpha anywhere, so it plays as it is
   function forEngine(p, poses, webkit = WEBKIT) {
@@ -44,8 +44,8 @@
     }
     if (!p.video || !isWebm(p.src)) return p;
     if (p.mov) return { ...p, src: p.mov, frag: '' };
-    const idle = poses?.idle;
-    return idle && idle !== p && !idle.video ? forEngine(idle, null, webkit) : NONE;
+    const idle = poses?.idle && poses.idle !== p ? forEngine(poses.idle, null, webkit) : NONE; // idle's .mov, mp4 or picture
+    return idle ?? NONE;
   }
 
   // Moments (server/theme.js momentsPose): a pose's still is held, and after a random wait of every[0] to every[1] seconds
@@ -174,8 +174,9 @@
       if (p.video) Object.assign(el, { muted: true, loop: true, autoplay: true, playsInline: true, defaultMuted: true });
       if (old) {
         if (old.dataset.moments != null) { clocks.get(old)?.stop(); clocks.delete(old); }
-        for (const a of old.getAttributeNames()) if (!['src', 'alt', 'role', 'aria-label', 'data-moments'].includes(a)) el.setAttribute(a, old.getAttribute(a));
+        for (const a of old.getAttributeNames()) if (!['src', 'alt', 'role', 'aria-label', 'aria-hidden', 'hidden', 'data-moments'].includes(a)) el.setAttribute(a, old.getAttribute(a));
         el.style.removeProperty('aspect-ratio');
+        if (old.hidden) el.style.removeProperty('visibility'); // it showed nothing (forEngine NONE); this one shows a pose
         const label = old.tagName === 'IMG' ? old.getAttribute('alt') : old.getAttribute('aria-label');
         if (label) el.dataset.alt = '1';
         else if (old.dataset.alt) el.dataset.alt = old.dataset.alt;
@@ -186,7 +187,10 @@
       if (el.dataset.moments !== momentsKey(p)) fillMoments(el, p);
       return el;
     }
-    if (p.none) { el.removeAttribute('src'); return el; } // WebKit, a webm with no .mov and no still to show instead
+    // WebKit, a webm with no .mov and nothing else to show: hidden, so no alt text is drawn in the figure's place
+    // (the attribute, and inline, as mock.css may set a pose's display)
+    if (p.none) { el.removeAttribute('src'); el.hidden = true; el.style.setProperty('visibility', 'hidden'); return el; }
+    if (el.hidden) { el.hidden = false; el.style.removeProperty('visibility'); }
     const src = poseSrc(p);
     if (el.getAttribute('src') !== src) el.setAttribute('src', src);
     if (p.video) el.play?.().catch(() => {});
@@ -207,6 +211,7 @@
     const p = forEngine(theme.poses[pose] ?? theme.poses.idle, theme.poses);
     const el = poseElement(p, img);
     label(el, theme.alt);
+    if (p.none) { el.alt = ''; delete el.dataset.motion; return el; } // nothing shown: nothing to read out or breathe
     // a still raster pose in a theme that asks for motion breathes (mock.css), one with moments too; an SVG or a video moves
     // by itself, or not at all
     if (theme.motion === 'portrait' && !p.svg && !p.video) el.dataset.motion = 'portrait';

@@ -114,7 +114,11 @@ test('the choice: Chrome keeps the webm; WebKit plays the .mov, or with none a s
   const bare = forEngine(webm, { idle: webm }, true);
   assert.equal(bare.none, true);
   assert.equal(bare.video, false);
-  assert.equal(forEngine(webm, { idle: { ...webm, src: '/themes/t/other.webm' } }, true).none, true, 'an idle video is no still');
+  assert.equal(forEngine(webm, { idle: { ...webm, src: '/themes/t/other.webm' } }, true).none, true, 'an idle webm with no .mov either');
+  // WebKit, a webm with none and an idle that plays there: the idle as WebKit shows it (review: Vega vanished while talking)
+  assert.deepEqual(forEngine(webm, { idle: withMov }, true), { ...withMov, src: '/themes/t/idle.mov?v=2' }, 'idle\'s .mov');
+  const idleMp4 = { ...webm, src: '/themes/t/idle.mp4?v=1' };
+  assert.deepEqual(forEngine(webm, { idle: idleMp4 }, true), idleMp4, 'an idle mp4');
   // an mp4 has no alpha in any browser: as it is
   const mp4 = { ...webm, src: '/themes/t/wave.mp4?v=1' };
   assert.equal(forEngine(mp4, { idle: still }, true), mp4);
