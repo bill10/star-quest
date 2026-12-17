@@ -133,6 +133,8 @@ test('the two built-in themes are folders with a manifest: Star Quest and Space,
     'rock under the tree': [72.4, 76, 53.6, 55.7], 'tree by the right road': [75, 78, 50.9, 54.9], 'plant by the tree': [77.9, 78.7, 53.3, 54.6],
     'rocks right of the field': [80, 85, 58.9, 61], 'teal plant far right': [63.2, 66.8, 70.9, 73.3], 'rocks lower right': [66.2, 68.9, 67.7, 68.8],
   };
+  // and every plot's site grown (its frame at its widest stage, its ground the plot's): a rover behind one is never drawn over it
+  sq.scene.plots.forEach((at, i) => { const f = frame(i); PAINTED[`site on plot ${i}`] = [f.left, f.right, f.top, at[1]]; });
   const depth = y => Math.min(1.05, Math.max(.55, .55 + (y - 28) / 32 * .45));
   sq.scene.paths.forEach((road, i) => road.slice(1).forEach(([bx, by], j) => {
     const [ax, ay] = road[j], n = Math.ceil(Math.hypot(bx - ax, by - ay) / .5);
