@@ -392,6 +392,42 @@ test('files in a reply: only from the Backpack, the desk\'s scratch folder or Ve
   } finally { rmSync(dir, { recursive: true, force: true }); rmSync(tmp, { recursive: true, force: true }); }
 });
 
+// Value: protects=a picture in Claude Code's current scratchpad (/private/tmp/claude-<uid>/s/<digits>/scratchpad) shows, as one in the older
+//   one does, and nothing else under claude-<uid> or /tmp opens up; fails_when=the new form stays plain text, or another uid's folder, a
+//   non-numeric s/<x>, a folder beside scratchpad, or a symlink out of a scratchpad is let through; seam=allowedRoots+insideAllowed+localFiles
+test('files in a reply: both scratchpad layouts, this uid only, digits only, and never a link out of one', () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'sq-pads-'))), tmp = realpathSync(mkdtempSync(join(tmpdir(), 'sq-padtmp-')));
+  try {
+    mkdirSync(join(dir, 'billion'), { recursive: true });
+    const roots = allowedRoots({ configDir: dir, uid: 501, tmp });
+    const at = (...p) => { const f = join(tmp, ...p); mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(f, 'x'); return f; };
+    const fresh = at('claude-501', 's', '123456789012', 'scratchpad', 'office', 'strips.png');
+    const older = at('claude-501', join(dir, 'billion').replace(/[^a-zA-Z0-9]/g, '-'), 'sess', 'scratchpad', 'chart.png');
+    const otherUid = at('claude-502', 's', '123456789012', 'scratchpad', 'strips.png');
+    const notDigits = at('claude-501', 's', 'abc123', 'scratchpad', 'strips.png');
+    const besidePad = at('claude-501', 's', '123456789012', 'tasks', 'out.png');
+    const loose = at('claude-501', 'loose.png'), top = at('top.png');
+    const secret = join(dir, 'chat.json');
+    writeFileSync(secret, '{}');
+    const escape = join(tmp, 'claude-501', 's', '123456789012', 'scratchpad', 'escape.png');
+    symlinkSync(secret, escape);
+    // A scratchpad folder that is itself a link elsewhere is not a real scratchpad
+    mkdirSync(join(tmp, 'claude-501', 's', '999'), { recursive: true });
+    symlinkSync(join(dir, 'billion'), join(tmp, 'claude-501', 's', '999', 'scratchpad'));
+    writeFileSync(join(dir, 'billion', 'notes.md'), 'x');
+    const linkedPad = join(tmp, 'claude-501', 's', '999', 'scratchpad', 'notes.md');
+
+    assert.equal(insideAllowed(fresh, roots), fresh, 'the current layout');
+    assert.equal(insideAllowed(older, roots), older, 'the older layout still');
+    for (const [p, why] of [[otherUid, 'another uid'], [notDigits, 'a non-numeric s/<x>'], [besidePad, 'beside the scratchpad'], [loose, 'claude-<uid> itself'], [top, '/tmp itself'], [escape, 'a symlink out of the scratchpad'], [linkedPad, 'a scratchpad that is a link elsewhere'], [join(tmp, 'claude-501', 's', '123456789012', 'scratchpad', 'none.png'), 'no such file']]) {
+      assert.equal(insideAllowed(p, roots), null, why);
+    }
+    const r = localFiles(`The strips:\n\n![x](${fresh})\n\nand ![y](${otherUid}).`, roots);
+    assert.deepEqual(r.paths, [fresh]);
+    assert.equal(r.text, `The strips:\n\nand ![y](${otherUid}).`);
+  } finally { rmSync(dir, { recursive: true, force: true }); rmSync(tmp, { recursive: true, force: true }); }
+});
+
 // Value: protects=a picture in the closing text reaches Home as a file in the Backpack; fails_when=the path is shown raw or the copy isn't made; seam=createChat+createTurns with a real Backpack
 test('a reply\'s picture from an allowed folder is copied into the Backpack and carried as the message\'s files', () => {
   const t = setup();

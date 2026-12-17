@@ -89,20 +89,30 @@ export function statusFor(tool, input = {}) {
 }
 
 // The folders a reply may show a local file from: the Backpack (its attachments folder), Vega's desk's scratch/ and its
-// Claude Code scratchpad (/private/tmp/claude-<uid>/<the desk's path, every non-alphanumeric a "-">/…). Each resolved.
+// Claude Code scratchpad. Claude Code has kept that scratchpad in two places:
+//   older: /private/tmp/claude-<uid>/<the desk's path, every non-alphanumeric a "-">/…
+//   now:   /private/tmp/claude-<uid>/s/<digits>/scratchpad/…
+// The new one's number is the session's own and nothing the server can read names it (it is in Vega's system prompt
+// only: no env var, no hook field, and the app never reads Claude Code's transcript), so it is matched by its form:
+// a RegExp root, tested against the file's real path, for this uid only. Never all of claude-<uid> or /tmp.
+// Each string root resolved.
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function allowedRoots({ configDir, uid = process.getuid?.() ?? 0, tmp = '/private/tmp' }) {
   const desk = join(configDir, 'billion');
   const real = p => { try { return realpathSync(p); } catch { return resolve(p); } };
   const key = real(desk).replace(/[^a-zA-Z0-9]/g, '-');
-  return [join(configDir, 'attachments'), join(desk, 'scratch'), join(tmp, `claude-${uid}`, key)].map(real);
+  const mine = join(real(tmp), `claude-${uid}`);
+  const pads = new RegExp(`^${escapeRe(join(mine, 's') + sep)}\\d+${escapeRe(sep)}scratchpad${escapeRe(sep)}`);
+  return [...[join(configDir, 'attachments'), join(desk, 'scratch'), join(mine, key)].map(real), pads];
 }
 // Whether a path is a file inside one of the roots, after following every symlink (a link in the scratchpad that
-// leads out of it is outside). Returns the real path or null.
+// leads out of it is outside): a string root by prefix, a RegExp root by testing the real path. Returns the real
+// path or null.
 export function insideAllowed(path, roots) {
   if (typeof path !== 'string' || !path.startsWith('/')) return null;
   let p;
   try { p = realpathSync(path); } catch { return null; }
-  return roots.some(r => p.startsWith(r.endsWith(sep) ? r : r + sep)) ? p : null;
+  return roots.some(r => (r instanceof RegExp ? r.test(p) : p.startsWith(r.endsWith(sep) ? r : r + sep))) ? p : null;
 }
 
 // The local files a reply's Markdown points at: ![alt](/path) and [label](/path) (also file:// and <…> forms). One

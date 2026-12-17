@@ -11,7 +11,7 @@ import { createChat } from './chat.js';
 import { createBulletin, bulletinTimes } from './bulletin.js';
 import { createToolStreams, handleMcpMessage, TOOLS } from './mcp.js';
 import { HOOK_EVENTS, HOOK_SPOOL, saveToolNames, startBillion } from './billion.js';
-import { createTurns } from './turns.js';
+import { allowedRoots, createTurns } from './turns.js';
 import { createTokens } from './tokens.js';
 import { callTargets, POUR_TOOLS } from './pour.js';
 import { VEGA_HOOKS, readSpool } from './vega-hook.js';
@@ -117,7 +117,7 @@ const same = (a, b) => { a = Buffer.from(String(a)); b = Buffer.from(b); return 
 // clock: () => ms, the Bulletin's and the quests' clock, for the tests.
 // dialogNoticeMs: how long Vega sits on a Claude Code dialog before the blocking notice (DIALOG_NOTICE_MS).
 // heartbeatMs: how often the sockets are pinged (HEARTBEAT_MS), shorter in the tests.
-export async function startServer({ configDir, port = 7077, host = '127.0.0.1', billion: billionOpts = {}, quests: questOpts = {}, keys: keyOpts = {}, skills: skillOpts = {}, voice: voiceOpts = {}, tts: ttsOpts = {}, update: updateOpts = {}, money: moneyOpts = {}, colony: colonyOpts = {}, token: givenToken = null, updatedFrom = null, service = null, clock = Date.now, dialogNoticeMs = DIALOG_NOTICE_MS, heartbeatMs = HEARTBEAT_MS }) {
+export async function startServer({ configDir, port = 7077, host = '127.0.0.1', billion: billionOpts = {}, quests: questOpts = {}, keys: keyOpts = {}, skills: skillOpts = {}, voice: voiceOpts = {}, tts: ttsOpts = {}, update: updateOpts = {}, money: moneyOpts = {}, colony: colonyOpts = {}, token: givenToken = null, updatedFrom = null, service = null, clock = Date.now, claudeTmp = '/private/tmp', dialogNoticeMs = DIALOG_NOTICE_MS, heartbeatMs = HEARTBEAT_MS }) {
   // Off this machine the socket's only gate is headers anyone can set: it drives Vega,
   // which runs without permission prompts, and carries the whole thread
   if (!LOOPBACK.has(host.includes(':') && !host.startsWith('[') ? `[${host}]` : host)) {
@@ -165,7 +165,8 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   const chat = createChat({ configDir, billion: () => billion, broadcast, backpack, onQuestion: q => { bulletin?.sync(q); moneyAlerts.settled(q); }, account: () => (watcher.holding() ? watcher.state() : null) });
   // Vega's turns from its hooks (server/turns.js): whose turn, the status line, the reply. What its hook script spooled
   // while this server was down (a restart) is taken in now, before a new Vega starts
-  const turns = createTurns({ configDir, chat });
+  // claudeTmp: where Claude Code keeps its scratchpads (the tests' own: a made-up one)
+  const turns = createTurns({ configDir, chat, roots: allowedRoots({ configDir, tmp: claudeTmp }) });
   chat.useTurns(turns);
   readSpool(join(configDir, HOOK_SPOOL), p => turns.event(p));
   let mcpUrl = null;

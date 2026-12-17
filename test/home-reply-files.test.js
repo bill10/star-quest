@@ -8,7 +8,7 @@
 // seam=window.__said from the speech stub; the scripted Vega never calls tell_user here, the test does
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { startServer } from '../server/index.js';
@@ -77,4 +77,33 @@ test('Vega\'s reply shows its pictures large in the box and on the Bulletin; Rea
     assert.equal(await page.evaluate('document.querySelector(".item .figs a.fig").getAttribute("href")'), `/backpack/${qf.id}/contact-sheet.png`);
     assert.equal(await page.evaluate('document.querySelector(".item .figs a.fig").target'), '_blank');
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
+});
+
+// protects: a Markdown picture in Vega's closing text from Claude Code's current scratchpad (/private/tmp/claude-<uid>/s/<digits>/scratchpad,
+//   here a made-up one under claudeTmp) shows on Home as a figure from the Backpack, the path gone from the words
+// fails_when: the new scratchpad form isn't an allowed folder and the image stays as plain text
+// seam=the scripted Vega's "pic <path>" turn, whose Stop carries the image; claudeTmp stands in for /private/tmp
+test('a picture from Vega\'s Claude Code scratchpad in its closing text shows on Home as a figure', { skip: !CHROME && 'no Chrome to drive' }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sq-rpad-')), claudeTmp = realpathSync(mkdtempSync(join(tmpdir(), 'sq-rpad-tmp-')));
+  const pad = join(claudeTmp, `claude-${process.getuid()}`, 's', '123456789012', 'scratchpad', 'office');
+  mkdirSync(pad, { recursive: true });
+  const strips = join(pad, 'strips.png');
+  writeFileSync(strips, png(800, 300, (x, y) => [x % 100 < 90 ? 220 : 30, 140, y % 60 < 50 ? 80 : 20]));
+  const step = process.env.FAKE_STEP_MS;
+  process.env.FAKE_STEP_MS = '400';
+  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, claudeTmp, billion: { command: fakeBillion, idleMs: 300 } });
+  if (step === undefined) delete process.env.FAKE_STEP_MS; else process.env.FAKE_STEP_MS = step;
+  const page = await chrome();
+  try {
+    await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1280, height: 860 });
+    await page.until('!!document.querySelector(".say .msg:not(:empty)")');
+    await page.evaluate(`(() => { const i = document.querySelector('#say'); i.value = ${JSON.stringify(`pic ${strips}`)}; i.dispatchEvent(new Event('input')); document.querySelector('form.reply').requestSubmit(); })()`);
+    await page.until(`(${BOX}) && JSON.parse(${BOX}).figs[0]?.loaded`, 15000);
+    const box = JSON.parse(await page.evaluate(BOX));
+    const m = app.chat.messages().findLast(x => x.from === 'billion' && x.files);
+    assert.equal(m.text, 'Here it is:\n\nAnd as a file.');
+    assert.deepEqual(box.figs.map(f => [f.href, f.cap]), [[`/backpack/${m.files[0].id}/strips.png`, 'strips.png']]);
+    const words = await page.evaluate('document.querySelector(".say .msg").textContent');
+    assert.ok(!words.includes(strips) && !words.includes('!['), `the path is not shown as text: ${words}`);
+  } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); rmSync(claudeTmp, { recursive: true, force: true }); }
 });
