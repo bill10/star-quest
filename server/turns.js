@@ -95,6 +95,8 @@ export function statusFor(tool, input = {}) {
 // The new one's number is the session's own and nothing the server can read names it (it is in Vega's system prompt
 // only: no env var, no hook field, and the app never reads Claude Code's transcript), so it is matched by its form:
 // a RegExp root, tested against the file's real path, for this uid only. Never all of claude-<uid> or /tmp.
+// So it allows any of this user's Claude Code sessions' scratchpads, not only Vega's: accepted, since tell_user's
+// files can already hand over any file on this machine outside Star Quest's own folder (backpack.js check).
 // Each string root resolved.
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function allowedRoots({ configDir, uid = process.getuid?.() ?? 0, tmp = '/private/tmp' }) {
