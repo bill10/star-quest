@@ -174,6 +174,24 @@ export function createBackpack({ configDir, broadcast = () => {}, now = Date.now
       const r = store(files, { from, shown: false, ...(questId ? { questId, questTitle } : {}) });
       return r.error ? { error: `${r.error} Nothing was sent.` } : { items: r.items };
     },
+    // The pictures a closing message links to (server/turns.js localFiles' images): the bytes it sniffed, copied in as
+    // they are, off the page (shown: false), with the type the bytes say (not the name's) and sniffed: true, so the
+    // route checks them again on every request. One the store already holds (the user's own picture) is shown as it is.
+    // { items } or { error }, nothing written on an error.
+    giveImages(images, { from } = {}) {
+      if (!Array.isArray(images) || images.length > MAX_FILES) return { error: `At most ${MAX_FILES} files on one message.` };
+      const have = [], files = [];
+      for (const img of images) {
+        const had = itemAt(img.path);
+        if (had) { have.push(had); continue; }
+        const n = storedName(img.name);
+        if (n.error) return n;
+        if (!Buffer.isBuffer(img.buf) || img.buf.length > MAX_FILE_BYTES) return { error: `${n.name} is over 25 MB.` };
+        files.push({ name: n.name, buf: img.buf, type: img.type });
+      }
+      const r = files.length ? store(files, { from, shown: false, sniffed: true }) : { items: [] };
+      return r.error ? r : { items: [...have, ...r.items] };
+    },
     // Delete: each id the Backpack lists loses its folder on disk and its line in the list, then one save and
     // one broadcast. An id is only ever looked up in the list, never joined into a path as given, so an unknown
     // or crafted one ("../chat.json") touches nothing. { removed: [ids], missing: [ids] } or { error } when
@@ -196,6 +214,13 @@ export function createBackpack({ configDir, broadcast = () => {}, now = Date.now
       const item = items.find(i => i.id === id && i.name === name);
       const p = item && where(item);
       return p && resolve(p).startsWith(dir + sep) ? p : null;
+    },
+    // For the download route: { path, type, sniffed } of an item the store holds, or null. type: the item's own, for a
+    // sniffed picture (its name may say .txt); the route sends that, never what the name says.
+    fileOf(id, name) {
+      const item = items.find(i => i.id === id && i.name === name);
+      const p = item && where(item);
+      return p && resolve(p).startsWith(dir + sep) ? { path: p, type: item.type || '', sniffed: !!item.sniffed, dir } : null;
     },
     items: () => items,
     itemAt,

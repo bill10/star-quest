@@ -483,7 +483,8 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
     // with these very words becomes the reply instead of a second copy, where it stands. files: paths inside the
     // allowed folders. since: when the turn began. The reply goes in at its own time, after anything the turn said
     // before it (a question it asked comes first), so the thread's order is the true order: Home and the Log show it as it is.
-    turnReply(text, { took = [], told = [], since = 0, files = [] } = {}) {
+    // images: the pictures localFiles read and sniffed ([{ path, name, type, buf }]), kept as those bytes.
+    turnReply(text, { took = [], told = [], since = 0, files = [], images = [] } = {}) {
       let body = String(text).trim();
       if (body.length > MAX_REPLY_CHARS) body = `${body.slice(0, MAX_REPLY_CHARS).trimEnd()}…`;
       // One already in the store (the user's attachment) is shown as it is, in the bag or not; the rest are copied in, off the bag
@@ -491,7 +492,10 @@ export function createChat({ configDir, billion = () => null, broadcast = () => 
       const fresh = files.filter(p => !backpack?.itemAt?.(p));
       let kept = hand(fresh.length ? fresh : null);
       if (kept.error) { console.error(`A file in Vega's reply could not go to the Backpack: ${kept.error}`); kept = { files: [] }; }
-      kept = { files: [...have, ...kept.files] };
+      let pics = images.length && backpack?.giveImages ? backpack.giveImages(images, { from: 'Billion' }) : { items: [] };
+      if (pics.error) { console.error(`A picture in Vega's reply could not go to the Backpack: ${pics.error}`); pics = { items: [] }; }
+      const shown = pics.items.map(({ id, name, size, type }) => ({ id, name, size, type }));
+      kept = { files: [...shown, ...have, ...kept.files].filter((f, i, all) => all.findIndex(g => g.id === f.id) === i) };
       const targets = took.map(id => messages.find(m => m.id === id)).filter(m => m && m.awaitsReply && !m.cancelled);
       const answered = typedAnswer(since); // taken by this reply either way: a later turn never binds to it
       const to = targets[0] ?? answered;
