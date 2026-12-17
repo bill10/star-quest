@@ -113,8 +113,8 @@ const swatch = t => `--c: ${t.c}; --c-hi: ${t.hi}; --c-lo: ${t.lo}; --on-c: ${t.
 
 function thumbHtml(t) {
   if (t.thumbnail) return `<span class="thumb" aria-hidden="true" style="--thumb: url(&quot;${esc(t.thumbnail)}&quot;)"></span>`;
-  const p = t.poses.idle, src = esc(boot()?.poseSrc(p) ?? p.src + p.frag);
-  const who = p.video ? `<video src="${src}" muted loop autoplay playsinline></video>` : `<img src="${src}" alt="">`;
+  const p = boot()?.pick?.(t.poses.idle, t.poses) ?? t.poses.idle, src = esc(boot()?.poseSrc(p) ?? p.src + p.frag);
+  const who = p.none ? '' : p.video ? `<video src="${src}" muted loop autoplay playsinline></video>` : `<img src="${src}" alt="">`;
   // the room a desktop Home shows: a theme's scene when it has one (Star Quest's planet), else its background, so two themes
   // that share a background (Star Quest and Space: the ship) still look like themselves
   const art = t.scene?.src ?? t.background, at = t.scene?.focus ? `; --thumb-at: ${Number(t.scene.focus[0])}% ${Number(t.scene.focus[1])}%` : '';

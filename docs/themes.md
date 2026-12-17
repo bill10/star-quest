@@ -118,6 +118,23 @@ pose that shows again opens on its still and waits afresh. Nothing plays in a hi
 for reduced motion it is the still only. `character.motion` is separate: `"portrait"` breathes the whole pose, moments and
 all. Any pose can take this form; one given as a file name is as before.
 
+## Transparent video on Safari and iPhone
+
+A video pose or moment with a transparent background is a VP9 WebM with an alpha channel (`yuva420p`). Chrome, Edge and
+Firefox keep its alpha; WebKit (Safari on a Mac, and every browser on an iPhone or iPad, Chrome and Firefox there included)
+plays the WebM but drops the alpha, so the figure stands in a dark box. WebKit's own transparent video is HEVC with alpha in
+a `.mov`. **Ship `x.mov` beside every transparent `x.webm`** (same name, same folder; theme.json still names the `.webm`):
+WebKit browsers play the `.mov`, every other browser the `.webm`. Make it on a Mac (it needs VideoToolbox):
+
+```sh
+ffmpeg -c:v libvpx-vp9 -i x.webm -an -c:v hevc_videotoolbox -allow_sw 1 -alpha_quality 0.75 -pix_fmt bgra -tag:v hvc1 x.mov
+```
+
+(`-c:v libvpx-vp9` before `-i` decodes the WebM's alpha, which ffmpeg's own VP9 decoder drops.) On WebKit with no `.mov`,
+a video pose shows the idle pose instead if that is a picture (the still of an idle still-with-moments), or nothing; a
+moment with no `.mov` is left out there, so a still with none is just its still. An `.mp4` has no alpha in any browser and
+plays as it is everywhere.
+
 ## Every field
 
 ```json
@@ -161,7 +178,7 @@ all. Any pose can take this form; one given as a file name is as before.
 | `accent` | no | The theme's own accent: a hex (`"#7fe0c4"`) or a preset's name (`citron`, `blue`, `grey`, `orange`, `violet`, `rose`). Shown when Settings → Accent is on *Theme's own* (the default). Default Space grey. |
 | `thumbnail` | no | The picture on the Settings pick. Without one, the pick shows the background with the idle pose standing in it. |
 | `character.alt` | no | What the character looks like, for screen readers. Default `Vega`. |
-| `character.poses` | yes | One file per pose: `idle` (needed), `talk` (while a line types or Voice speaks), `work` (while Vega works), `listen` (Voice, listening). A pose left out is the idle one. Each is a still image (svg, png, webp…), an animated one (apng, animated webp or gif), a looping video (webm, mp4: played muted, on a loop) or a still with moments, `{ "still", "moments", "every" }` (above). An SVG may carry its poses as fragments of one file, `"billion.svg#talk"`, as the built-ins do. |
+| `character.poses` | yes | One file per pose: `idle` (needed), `talk` (while a line types or Voice speaks), `work` (while Vega works), `listen` (Voice, listening). A pose left out is the idle one. Each is a still image (svg, png, webp…), an animated one (apng, animated webp or gif), a looping video (webm, mp4: played muted, on a loop) or a still with moments, `{ "still", "moments", "every" }` (above). A transparent webm wants its `.mov` beside it for Safari and iPhone (above). An SVG may carry its poses as fragments of one file, `"billion.svg#talk"`, as the built-ins do. |
 | `character.motion` | no | `"portrait"`: a still raster pose (png, jpg, webp…, or a still with moments; not an SVG or a video) breathes: a slow rise from its feet at idle and listening, a small bob while a line types, a soft pulse of light while Vega works. Still for anyone whose system asks for reduced motion. `"none"`, the default, keeps it still. |
 | `character.placement` | no | Where the character stands, per layout, as CSS lengths (`svh`, `vh`, `vw`, `rem`, `px`, `%`). Leave a value out to keep the built-in one, shown above. `avatar`: Home on a wide screen, where the character stands in a frame on the dialog box's top edge, beside its name tag: `height` is how tall the whole character is drawn there and `y` its top against the frame's (negative to leave headroom out; without it an SVG is drawn 18rem tall from −2.2rem, a picture 16rem from 0.35rem), or `bottom` instead of `y`, where the character's bottom stands above the frame's (`"0px"`: on the box's top edge, so a character cut off at the waist or knees stands behind the box; negative sinks it further). `frameWidth` and `frameHeight` are the frame's own size, 9.5rem by 8rem (head and shoulders) when left out; a theme that draws its character big sets them, e.g. `"40vw"` by `"100svh"`. The frame's height never reaches past the room between the menu and the box, so a frame taller than that fills it and shrinks from the top as the box grows (its top fades out, so the head never ends in a hard edge); when even that room is under 8rem, the character steps out until the box shrinks. With a big frame, `height` as a `%` is of the frame's height, so `{ "frameWidth": "40vw", "frameHeight": "100svh", "height": "104%", "bottom": "-4%" }` draws the character as tall as the room above the box, its cut-off edge just behind the box (the frame clips at the box's edge, so a sunk figure never shows a gap when `motion` bobs it). The name tag stands just right of the frame, but never further than the box's middle. `phone`: a narrow screen (a phone's Voice is 1.2× its height); `desktop`, `aside` and `voice`: the big figure of the mocks (`docs/mocks`) on a wide screen, alone, beside paper, and in Voice. `height` is the image's height, `y` its top, `x` its centre. |
 
