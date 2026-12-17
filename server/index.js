@@ -2,7 +2,7 @@
 // endpoint, and Vega itself. One process (docs/ARCHITECTURE.md).
 import { createServer } from 'http';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
-import { chmodSync, existsSync, mkdirSync } from 'fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from 'fs';
 import { basename, join, dirname, sep } from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
@@ -11,7 +11,7 @@ import { createChat } from './chat.js';
 import { createBulletin, bulletinTimes } from './bulletin.js';
 import { createToolStreams, handleMcpMessage, TOOLS } from './mcp.js';
 import { HOOK_EVENTS, HOOK_SPOOL, saveToolNames, startBillion } from './billion.js';
-import { allowedRoots, createTurns } from './turns.js';
+import { allowedRoots, createTurns, MAX_IMAGE_BYTES, sniffImage } from './turns.js';
 import { createTokens } from './tokens.js';
 import { callTargets, POUR_TOOLS } from './pour.js';
 import { VEGA_HOOKS, readSpool } from './vega-hook.js';
@@ -117,7 +117,7 @@ const same = (a, b) => { a = Buffer.from(String(a)); b = Buffer.from(b); return 
 // clock: () => ms, the Bulletin's and the quests' clock, for the tests.
 // dialogNoticeMs: how long Vega sits on a Claude Code dialog before the blocking notice (DIALOG_NOTICE_MS).
 // heartbeatMs: how often the sockets are pinged (HEARTBEAT_MS), shorter in the tests.
-export async function startServer({ configDir, port = 7077, host = '127.0.0.1', billion: billionOpts = {}, quests: questOpts = {}, keys: keyOpts = {}, skills: skillOpts = {}, voice: voiceOpts = {}, tts: ttsOpts = {}, update: updateOpts = {}, money: moneyOpts = {}, colony: colonyOpts = {}, token: givenToken = null, updatedFrom = null, service = null, clock = Date.now, claudeTmp = '/private/tmp', dialogNoticeMs = DIALOG_NOTICE_MS, heartbeatMs = HEARTBEAT_MS }) {
+export async function startServer({ configDir, port = 7077, host = '127.0.0.1', billion: billionOpts = {}, quests: questOpts = {}, keys: keyOpts = {}, skills: skillOpts = {}, voice: voiceOpts = {}, tts: ttsOpts = {}, update: updateOpts = {}, money: moneyOpts = {}, colony: colonyOpts = {}, token: givenToken = null, updatedFrom = null, service = null, clock = Date.now, claudeTmp = '/private/tmp', userHome = homedir(), dialogNoticeMs = DIALOG_NOTICE_MS, heartbeatMs = HEARTBEAT_MS }) {
   // Off this machine the socket's only gate is headers anyone can set: it drives Vega,
   // which runs without permission prompts, and carries the whole thread
   if (!LOOPBACK.has(host.includes(':') && !host.startsWith('[') ? `[${host}]` : host)) {
@@ -165,8 +165,8 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   const chat = createChat({ configDir, billion: () => billion, broadcast, backpack, onQuestion: q => { bulletin?.sync(q); moneyAlerts.settled(q); }, account: () => (watcher.holding() ? watcher.state() : null) });
   // Vega's turns from its hooks (server/turns.js): whose turn, the status line, the reply. What its hook script spooled
   // while this server was down (a restart) is taken in now, before a new Vega starts
-  // claudeTmp: where Claude Code keeps its scratchpads (the tests' own: a made-up one)
-  const turns = createTurns({ configDir, chat, roots: allowedRoots({ configDir, tmp: claudeTmp }) });
+  // claudeTmp: where Claude Code keeps its scratchpads; userHome: where a reply's pictures may come from (the tests': made-up ones)
+  const turns = createTurns({ configDir, chat, roots: allowedRoots({ configDir, tmp: claudeTmp }), home: userHome });
   chat.useTurns(turns);
   readSpool(join(configDir, HOOK_SPOOL), p => turns.event(p));
   let mcpUrl = null;
@@ -343,8 +343,23 @@ export async function startServer({ configDir, port = 7077, host = '127.0.0.1', 
   app.get('/backpack/:id/:name', (req, res) => {
     let host = '';
     try { host = new URL(`http://${req.headers.host}`).hostname; } catch {}
-    const path = (LOOPBACK.has(host) || remoteOrigin(req)) && backpack.pathOf(req.params.id, req.params.name);
-    if (!path) return res.status(404).end();
+    const f = (LOOPBACK.has(host) || remoteOrigin(req)) && backpack.fileOf(req.params.id, req.params.name);
+    if (!f) return res.status(404).end();
+    const path = f.path;
+    // A picture a reply linked to from the home folder (server/turns.js imageAt): checked again on every request, never
+    // trusted from the list. Still a plain file in the store (no link out of it), not over the cap, and still the picture
+    // its bytes said; sent as those bytes with that type (its name may say .txt), an SVG with nothing it may load.
+    if (f.sniffed) {
+      let buf;
+      try {
+        const st = lstatSync(path);
+        if (!st.isFile() || st.size > MAX_IMAGE_BYTES || !realpathSync.native(path).startsWith(realpathSync.native(f.dir) + sep)) return res.status(404).end();
+        buf = readFileSync(path);
+      } catch { return res.status(404).end(); }
+      if (!f.type || sniffImage(buf) !== f.type) return res.status(404).end();
+      const csp = f.type === 'image/svg+xml' ? "sandbox; default-src 'none'; style-src 'unsafe-inline'" : 'sandbox';
+      return res.set({ 'Content-Type': f.type, 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' }).send(buf);
+    }
     res.sendFile(path, {
       dotfiles: 'allow', // the config dir is ~/.star-quest: a dot in the path must not 404 every file
       headers: { ...(/\.pdf$/i.test(path) ? {} : { 'Content-Security-Policy': 'sandbox' }), 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' },

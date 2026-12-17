@@ -23,7 +23,8 @@
 //
 // The open turn is kept in vega-turn.json in the config dir, so a Stop the hook script spooled while the server was
 // down (a restart) still finds whose turn it was when the server takes the spool in on start.
-import { readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'fs';
+import { homedir } from 'os';
 import { basename, join, resolve, sep } from 'path';
 import { PREFIX } from './chat.js';
 import { BROWSER_TOOL, shownInput } from './vega-hook.js';
@@ -117,26 +118,110 @@ export function insideAllowed(path, roots) {
   return roots.some(r => (r instanceof RegExp ? r.test(p) : p.startsWith(r.endsWith(sep) ? r : r + sep))) ? p : null;
 }
 
-// The local files a reply's Markdown points at: ![alt](/path) and [label](/path) (also file:// and <…> forms). One
-// inside an allowed folder is taken out of the words (an image wholly, a link down to its label) and handed over as a
-// file, shown under the words as tell_user's files are. Any other local path stays as the plain text it was, and is
-// never served. { text, paths }.
+// A picture a reply links to may come from anywhere in the user's home folder, not only the allowed roots (the user,
+// 12/16: "why limit the folder. make it render any image"), but only a picture: its bytes are sniffed, never its name.
+// png, jpeg, gif, webp, avif, heic (Safari shows it; elsewhere it is a file to open), svg (served as an <img> under a
+// sandboxing CSP: server/index.js's /backpack route). Up to MAX_IMAGE_BYTES. Every other file keeps the roots' limit.
+export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+const ascii = (buf, at, n) => buf.toString('latin1', at, at + n);
+const HEIF_BRANDS = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1']);
+export function sniffImage(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 4) return null;
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (/^GIF8[79]a$/.test(ascii(buf, 0, 6))) return 'image/gif';
+  if (buf.length >= 12 && ascii(buf, 0, 4) === 'RIFF' && ascii(buf, 8, 4) === 'WEBP') return 'image/webp';
+  if (buf.length >= 12 && ascii(buf, 4, 4) === 'ftyp') {
+    // ISO media: the major brand, then the compatible ones up to the box's end
+    const end = Math.min(buf.readUInt32BE(0), buf.length, 256);
+    const brands = [ascii(buf, 8, 4)];
+    for (let at = 16; at + 4 <= end; at += 4) brands.push(ascii(buf, at, 4));
+    if (brands.some(b => b === 'avif' || b === 'avis')) return 'image/avif';
+    if (brands.some(b => HEIF_BRANDS.has(b))) return 'image/heic';
+    return null;
+  }
+  // SVG: text whose first element is <svg>, after an optional BOM, XML declaration, comments and doctype
+  let head = buf.toString('utf8', 0, Math.min(buf.length, 4096)).replace(/^\uFEFF/, '');
+  for (let prev; prev !== head;) {
+    prev = head;
+    head = head.replace(/^\s+/, '').replace(/^<\?xml[^>]*\?>/, '').replace(/^<!--[\s\S]*?-->/, '').replace(/^<!DOCTYPE\s+svg[^>]*>/i, '');
+  }
+  return /^<svg[\s>]/.test(head) ? 'image/svg+xml' : null;
+}
+
+// Never a picture from these, whatever it looks like: keys, keychains, cloud and GitHub credentials, Star Quest's own
+// folder (but its allowed roots: the Backpack and the desk's scratch/), Finnamon's, and any dot-folder in the home.
+const DENIED_UNDER_HOME = ['.ssh', '.gnupg', join('Library', 'Keychains'), '.aws', join('.config', 'gh'), '.star-quest', '.finnamon'];
+const canonical = p => { try { return realpathSync.native(p); } catch { return resolve(p); } };
+const under = (p, dir) => p.toLowerCase().startsWith((dir.endsWith(sep) ? dir : dir + sep).toLowerCase()); // macOS: case-blind
+export function imageDenied(path, { home = homedir(), configDir } = {}) {
+  const h = canonical(home);
+  if (!under(path, h)) return true; // outside the home folder: only the roots
+  if (configDir && under(path, canonical(configDir))) return true;
+  if (DENIED_UNDER_HOME.some(d => under(path, join(h, d)))) return true;
+  const dirs = path.slice(h.length + 1).split(sep).slice(0, -1);
+  return dirs.some(d => d.startsWith('.'));
+}
+
+// A picture a reply may show: { real, type, buf } (the bytes checked are the bytes kept, so a file swapped after the
+// check can't be what is copied) or null. Inside the roots, or in the home folder and not denied; a file, not over
+// MAX_IMAGE_BYTES, sniffed as a picture. The real path is taken again after reading, and must still be the same file.
+export function imageAt(path, { roots = [], home = homedir(), configDir } = {}) {
+  if (typeof path !== 'string' || !path.startsWith('/')) return null;
+  let p;
+  try { p = realpathSync.native(path); } catch { return null; }
+  if (!insideAllowed(p, roots) && imageDenied(p, { home, configDir })) return null;
+  let fd;
+  try {
+    fd = openSync(p, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    const st = fstatSync(fd);
+    if (!st.isFile() || st.size > MAX_IMAGE_BYTES) return null;
+    const buf = readFileSync(fd);
+    if (buf.length > MAX_IMAGE_BYTES) return null;
+    const now = realpathSync.native(path), again = statSync(now);
+    if (now !== p || again.ino !== st.ino || again.dev !== st.dev) return null;
+    const type = sniffImage(buf);
+    return type ? { real: p, type, buf } : null;
+  } catch { return null; } finally { if (fd !== undefined) closeSync(fd); }
+}
+
+// The local files a reply's Markdown points at: ![alt](/path) and [label](/path) (also file:// and <…> forms).
+// - ![alt](/path) that is a picture by its bytes (imageAt): taken out of the words and handed over as images, with the
+//   bytes checked, from the roots or from anywhere in the home folder but the denied places.
+// - Otherwise one inside an allowed folder is taken out of the words (an image wholly, a link down to its label) and
+//   handed over as a file (paths), shown under the words as tell_user's files are.
+// Any other local path stays as the plain text it was, and is never served. At most 10 in all.
+// { text, paths, images: [{ path, name, type, buf }] }. opts: { home, configDir } for imageAt.
 const LOCAL_LINK = /(!?)\[([^\]\n]*)\]\(\s*<?((?:file:\/\/)?\/[^)\s>]+)>?\s*\)/g;
-export function localFiles(text, roots) {
-  const paths = [];
+export function localFiles(text, roots, { home = homedir(), configDir } = {}) {
+  const paths = [], images = [];
+  const room = () => paths.length + images.length < 10;
   const out = String(text).replace(LOCAL_LINK, (all, bang, label, raw) => {
     let p = raw.replace(/^file:\/\//, '');
     try { p = decodeURIComponent(p); } catch {}
+    // Read a picture only while there is room for it and it isn't one already read: a reply full of links to big files
+    // never reads more than the 10 it can keep (each read is synchronous, up to MAX_IMAGE_BYTES)
+    let seen = null;
+    if (bang) { try { seen = realpathSync.native(p); } catch {} }
+    if (seen && images.some(i => i.path === seen)) return '';
+    const img = bang && room() ? imageAt(p, { roots, home, configDir }) : null;
+    if (img) {
+      const was = paths.indexOf(img.real); // linked as a file earlier: one copy, shown as the picture
+      if (was >= 0) paths.splice(was, 1);
+      if (!images.some(i => i.path === img.real) && room()) images.push({ path: img.real, name: basename(img.real), type: img.type, buf: img.buf });
+      return '';
+    }
     const real = insideAllowed(p, roots);
     if (!real) return all;
-    if (!paths.includes(real) && paths.length < 10) paths.push(real);
+    if (!paths.includes(real) && !images.some(i => i.path === real) && room()) paths.push(real);
     return bang ? '' : (label.trim() || basename(real));
   });
-  return { text: out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(), paths };
+  return { text: out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(), paths, images };
 }
 
-// chat: createChat's. configDir: where the open turn is kept. roots: allowedRoots(). midTurn: 'join' | 'next'.
-export function createTurns({ chat, configDir, roots = allowedRoots({ configDir }), midTurn = 'join', now = Date.now, log = console }) {
+// chat: createChat's. configDir: where the open turn is kept. roots: allowedRoots(). home: where a reply's pictures may
+// come from too (localFiles). midTurn: 'join' | 'next'.
+export function createTurns({ chat, configDir, roots = allowedRoots({ configDir }), home = homedir(), midTurn = 'join', now = Date.now, log = console }) {
   const file = join(configDir, TURN_FILE);
   let turn = null; // { promptId, user, at, took: [message ids], told: [message ids] }
   try { const t = JSON.parse(readFileSync(file, 'utf8')); if (t && typeof t === 'object' && typeof t.at === 'number') turn = { took: [], told: [], ...t }; } catch {}
@@ -184,8 +269,8 @@ export function createTurns({ chat, configDir, roots = allowedRoots({ configDir 
           chat.noReply(t.took);
           return { reply: null, missing: true };
         }
-        const { text, paths } = localFiles(raw, roots);
-        const r = chat.turnReply(text || raw.trim(), { took: t.took, told: t.told, since: t.at, files: paths });
+        const { text, paths, images } = localFiles(raw, roots, { home, configDir });
+        const r = chat.turnReply(text || raw.trim(), { took: t.took, told: t.told, since: t.at, files: paths, images });
         return { reply: r.id ?? null };
       }
       return { ignored: event || 'unknown' };
