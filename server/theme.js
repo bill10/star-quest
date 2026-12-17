@@ -1,6 +1,6 @@
 // The look of every room, one for every device, so both choices live in config.json beside the other settings the server keeps.
 // A theme is data, not code (docs/themes.md): a folder with a theme.json naming its background, its veil (the vignette's
-// tint), its character (one file per pose, still or moving, with alt text and where it stands in each layout), its own
+// tint), its character (one file per pose, still or moving, or a still with short moments, with alt text and where it stands in each layout), its own
 // accent and, optionally, a thumbnail. Two ship with the app in themes/ (Star Quest, the default, and Space); the user's own
 // live in <config dir>/themes/<id>/. Both are read again on every request, so a folder added, or a file in one replaced,
 // shows on the next page load with no restart. A folder whose theme.json is broken, or names a file that isn't there, is
@@ -61,6 +61,25 @@ function fileIn(dir, rel, what, kinds) {
   if (!st.isFile()) throw new Error(`${what}: ${rel} is not a file`);
   if (!real.startsWith(realpathSync(dir) + sep)) throw new Error(`${what}: ${rel} points outside the theme's folder`);
   return { rel, abs, type: kinds[ext], mtime: Math.floor(st.mtimeMs) };
+}
+
+// A pose may be a still with moments (docs/themes.md): { "still": "idle.png", "moments": ["blink.webm", …], "every": [4, 14] }.
+// The still is held, and now and then, after a random wait of every[0] to every[1] seconds, one moment plays once over it,
+// never the same one twice in a row (public/theme-boot.js momentClock), so a filmed character is mostly still, as a person is,
+// rather than a loop that moves all the time and then repeats. Each clip begins and ends on the still's frame. Handed on as
+// a still pose (src, video false) with its moments and every
+export const MOMENTS_EVERY = [3, 12];
+const STILL = { '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' };
+const MAX_MOMENTS = 12;
+function momentsPose(dir, v, what, url) {
+  for (const k of Object.keys(v)) if (!['still', 'moments', 'every'].includes(k)) throw new Error(`${what}: ${k} is not part of a pose; it is a file name, or { "still", "moments", "every" }`);
+  if (v.still == null) throw new Error(`${what}.still: the picture held between moments is needed (png, webp or jpg)`);
+  const still = fileIn(dir, v.still, `${what}.still`, STILL);
+  if (!Array.isArray(v.moments) || v.moments.length < 1 || v.moments.length > MAX_MOMENTS) throw new Error(`${what}.moments: a list of 1 to ${MAX_MOMENTS} short clips (webm or mp4), each beginning and ending on the still`);
+  const moments = v.moments.map((f, i) => url(fileIn(dir, f, `${what}.moments[${i}]`, VIDEO)));
+  const every = v.every ?? MOMENTS_EVERY;
+  if (!(Array.isArray(every) && every.length === 2 && every.every(n => typeof n === 'number' && Number.isFinite(n)) && every[0] >= 0.5 && every[0] <= every[1] && every[1] <= 600)) throw new Error(`${what}.every: [least, most] seconds between moments, from 0.5 to 600, the least first`);
+  return { src: url(still), frag: '', video: false, svg: false, moments, every: [every[0], every[1]] };
 }
 
 const veilOf = hex => hexOf(hex).match(/[0-9a-f]{2}/g).map(h => parseInt(h, 16)).join(' ');
@@ -141,6 +160,7 @@ export function readTheme(dir, id, builtin = false) {
     const poses = {};
     for (const pose of POSES) {
       const v = ch.poses[pose] ?? ch.poses.idle;
+      if (v && typeof v === 'object' && !Array.isArray(v)) { poses[pose] = momentsPose(dir, v, `character.poses.${pose}`, url); continue; }
       const [rel, frag = ''] = typeof v === 'string' ? v.split('#') : [v];
       if (frag && !/^[\w-]{1,40}$/.test(frag)) throw new Error(`character.poses.${pose}: #${frag} is not a fragment`);
       const f = fileIn(dir, rel, `character.poses.${pose}`, { ...IMAGE, ...VIDEO });

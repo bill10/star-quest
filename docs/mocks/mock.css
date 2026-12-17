@@ -2520,3 +2520,15 @@ body.space { background: #0b0908; }
   /* a hidden tab: all of it holds still (the tokens too, or they would come back out of step with their drone) */
   .colony.asleep *, .colony.asleep .falls i::before, .colony.asleep .falls i::after, .pour.asleep * { animation-play-state: paused !important; }
 }
+
+/* A pose that is a still with moments (public/theme-boot.js fillMoments, docs/themes.md): a box the still's shape, sized as
+   the <img> it stands in for (.portrait by its height, .face by its width), the still filling it and each clip laid over it,
+   unseen until it plays. A clip begins and ends on the still's frame, so the swap can't be seen; a short fade each way
+   covers what its codec changed in that frame. A pose change cuts it at once (data-cut), and reduced motion never plays one */
+[data-moments] { display: block; }
+.face [data-moments] { position: absolute; left: calc(var(--s) * -.6625); top: calc(var(--s) * -.2625); width: calc(var(--s) * 2.25); height: auto; }
+[data-moments] > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: fill; }
+[data-moments] > video { opacity: 0; transition: opacity .12s linear; pointer-events: none; }
+[data-moments] > video[data-on] { opacity: 1; }
+[data-moments] > video[data-cut] { transition: none; }
+@media (prefers-reduced-motion: reduce) { [data-moments] > video { display: none; } }
