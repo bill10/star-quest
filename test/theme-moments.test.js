@@ -176,7 +176,6 @@ test('a pose change cuts a moment short at once; shown again, the pose waits afr
   const i = s.playing.i;
   s.shown = false; s.clock.check(); // talk, work or listen took over
   assert.deepEqual(s.log.at(-1), { cut: i, at: s.now }, 'cut at once');
-  assert.equal(s.timers.size, 0, 'and no wait while the pose is hidden');
   s.to(s.now + 60000);
   assert.equal(s.log.length, 2, 'nothing plays while hidden');
   const back = s.now;
@@ -185,20 +184,25 @@ test('a pose change cuts a moment short at once; shown again, the pose waits afr
   assert.ok(at - back >= 4000, 'a fresh wait from when it shows again');
   s.to(at);
   assert.equal(s.log.length, 3);
-  // a pose hidden while it waits: the wait is dropped; one hidden by the page's own styles when it came due (no check yet) waits
-  // afresh when shown
+  // one hidden by the page's own styles when it came due (no check yet): no moment, and shown again it waits afresh
   s.end();
-  s.shown = false; s.clock.check();
-  assert.equal(s.timers.size, 0);
-  s.shown = true; s.clock.check();
   s.shown = false; s.to(s.now + 20000);
   assert.equal(s.log.length, 3, 'came due hidden: no moment');
   s.shown = true; s.clock.check();
-  assert.equal(s.timers.size, 1);
+  const [{ at: again }] = [...s.timers.values()];
+  assert.ok(again - s.now >= 4000);
   // a hidden pose's clock never starts one
   const hidden = rig(POSE, { shown: false });
   hidden.to(100000);
-  assert.deepEqual([hidden.log.length, hidden.timers.size], [0, 0]);
+  assert.equal(hidden.log.length, 0);
+  // but shown with no check (a face appended after it was dressed, a dialog opened): it notices at its next look, waits
+  // afresh, and then a moment plays
+  hidden.shown = true;
+  const noticed = [...hidden.timers.values()][0].at;
+  hidden.to(noticed);
+  assert.equal(hidden.log.length, 0, 'found shown: a fresh wait first, never opening on a moment');
+  hidden.to(hidden.now + 14000);
+  assert.equal(hidden.log.length, 1, 'then it comes to life');
   // stop (the theme changed): nothing is left waiting or playing
   const gone = rig(POSE);
   gone.to(20000);

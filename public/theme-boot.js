@@ -24,32 +24,38 @@
   // Moments (server/theme.js momentsPose): a pose's still is held, and after a random wait of every[0] to every[1] seconds
   // one of its short clips plays once over it, picked at random and never the same twice in a row; then the still again and
   // a new wait. Only while the pose is the one shown (shown()) and motion is welcome (reduced() false): a pose change, a
-  // hidden tab or reduced motion cuts a moment short at once and stops the waiting; shown again, it waits afresh, so a
-  // pose never opens on a moment. h: { play(i, done), cut(), shown(), reduced(), wait, unwait, random } (a clock to stand
+  // hidden tab or reduced motion cuts a moment short at once (check()). A hidden pose keeps a wait running and only looks
+  // again when it is up, so one shown with no change check() hears of (a face appended after it was dressed, a dialog
+  // opened) still comes to life; a pose found shown after it was hidden waits afresh first, so it never opens on a moment.
+  // Reduced motion stops the clock. h: { play(i, done), cut(), shown(), reduced(), wait, unwait, random } (a clock to stand
   // in for setTimeout in a test)
   function momentClock(p, h) {
     const wait = h.wait ?? ((f, ms) => setTimeout(f, ms)), unwait = h.unwait ?? (t => clearTimeout(t)), random = h.random ?? Math.random;
     const [lo, hi] = p.every, n = p.moments.length;
-    let timer = null, on = false, now = null, last = -1;
-    const arm = () => { timer = wait(due, (lo + random() * (hi - lo)) * 1000); };
+    let timer = null, run = false, seen = false, now = null, last = -1;
+    const arm = () => { if (timer != null) unwait(timer); timer = wait(due, (lo + random() * (hi - lo)) * 1000); };
+    const cut = () => { if (now) { now = null; h.cut(); } };
     function due() {
       timer = null;
-      if (!h.shown() || h.reduced()) { on = false; return; } // hidden since (a page's styles came late): wait afresh when shown
+      if (h.reduced()) { run = false; seen = false; return; }
+      if (!h.shown()) { seen = false; arm(); return; } // hidden: look again later
+      if (!seen) { seen = true; arm(); return; } // shown since the last look: a fresh wait first
       let i = Math.floor(random() * (last < 0 || n < 2 ? n : n - 1));
       if (last >= 0 && n > 1 && i >= last) i++;
       last = i;
       const mine = now = {};
-      h.play(i, () => { if (now !== mine) return; now = null; if (on) arm(); });
+      h.play(i, () => { if (now !== mine) return; now = null; if (run) arm(); });
     }
     function check() {
-      const live = h.shown() && !h.reduced();
-      if (live && !on) { on = true; if (!now) arm(); }
-      else if (!live && on) stop();
+      if (h.reduced()) return stop();
+      if (!h.shown()) { cut(); seen = false; if (!run || timer == null) { run = true; arm(); } return; }
+      if (!run) { run = true; seen = true; if (!now) arm(); return; }
+      if (!seen) { seen = true; if (!now) arm(); } // shown again: a fresh wait
     }
     function stop() {
-      on = false;
+      run = false; seen = false;
       if (timer != null) { unwait(timer); timer = null; }
-      if (now) { now = null; h.cut(); }
+      cut();
     }
     check();
     return { check, stop, get playing() { return !!now; }, get waiting() { return timer != null; } };
@@ -87,10 +93,12 @@
     el.dataset.moments = momentsKey(p);
     const still = document.createElement('img');
     still.alt = ''; still.decoding = 'async';
-    const ratio = () => { if (still.naturalWidth) el.style.aspectRatio = `${still.naturalWidth} / ${still.naturalHeight}`; };
+    const ratio = () => { if (el.firstChild === still && still.naturalWidth) el.style.aspectRatio = `${still.naturalWidth} / ${still.naturalHeight}`; };
     still.addEventListener('load', ratio);
     still.src = p.src;
-    ratio();
+    el.style.removeProperty('aspect-ratio');
+    el.replaceChildren(still);
+    ratio(); // a still since replaced (another theme, a new file) never sets the shape: ratio() asks that it is still el's
     const clips = p.moments.map(src => {
       const v = document.createElement('video');
       Object.assign(v, { muted: true, defaultMuted: true, playsInline: true, preload: 'auto', disablePictureInPicture: true });
