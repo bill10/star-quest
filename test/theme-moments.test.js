@@ -38,6 +38,10 @@ test('a pose given as { still, moments, every } is read as a still pose with its
   assert.deepEqual(idle.every, [4, 14]);
   assert.deepEqual(work.every, MOMENTS_EVERY, 'every left out: a natural 3 to 12 seconds');
   assert.deepEqual(MOMENTS_EVERY, [3, 12]);
+  assert.deepEqual(read({ poses: { idle: { still: 'idle.png', moments: ['blink.webm'], every: [0, 0] } } }).theme.poses.idle.every, [0, 0], 'back to back');
+  assert.deepEqual(read({ poses: { idle: { still: 'idle.png', moments: ['blink.webm'], every: [0, 600] } } }).theme.poses.idle.every, [0, 600]);
+  assert.equal(read({ poses: { idle: 'idle.png' }, motion: 'alive' }).theme.motion, 'alive');
+  assert.match(read({ poses: { idle: 'idle.png' }, motion: 'wobble' }).error, /character\.motion: "wobble" is not a motion; it is one of portrait, alive, none/);
   assert.deepEqual(listen, idle, 'a pose left out is idle, moments and all');
   assert.deepEqual(Object.keys(talk).sort(), ['frag', 'src', 'svg', 'video'], 'a plain file: exactly the fields it always had');
   assert.equal(path(talk.src), '/themes/film/me.png');
@@ -69,8 +73,9 @@ test('a broken still-with-moments pose skips the theme, with its reason in words
     [m({ still: 'idle.png', moments: ['blink.webm', 'idle.png'] }), /talk\.moments\[1\]: idle\.png is a \.png; it can be \.webm \.mp4/],
     [m({ still: 'idle.png', moments: ['gone.webm'] }), /talk\.moments\[0\]: gone\.webm is not in the folder/],
     [m({ still: 'idle.png', moments: ['../x.webm'] }), /talk\.moments\[0\]: .* is not a file name in the theme's folder/],
-    [m({ still: 'idle.png', moments: ['blink.webm'], every: [9, 3] }), /talk\.every: \[least, most\] seconds between moments, from 0\.5 to 600, the least first/],
-    [m({ still: 'idle.png', moments: ['blink.webm'], every: [0, 3] }), /talk\.every/],
+    [m({ still: 'idle.png', moments: ['blink.webm'], every: [9, 3] }), /talk\.every: \[least, most\] seconds between moments, from 0 \(back to back\) to 600, the least first/],
+    [m({ still: 'idle.png', moments: ['blink.webm'], every: [-0.1, 3] }), /talk\.every/],
+    [m({ still: 'idle.png', moments: ['blink.webm'], every: [-2, -1] }), /talk\.every/],
     [m({ still: 'idle.png', moments: ['blink.webm'], every: [3, 9000] }), /talk\.every/],
     [m({ still: 'idle.png', moments: ['blink.webm'], every: 5 }), /talk\.every/],
     [m({ still: 'idle.png', moments: ['blink.webm'], every: ['3', 9] }), /talk\.every/],
@@ -104,7 +109,7 @@ function rig(pose, { shown = true, reduced = false, rolls } = {}) {
     unwait: id => timers.delete(id),
     random,
     shown: () => s.shown, reduced: () => s.reduced,
-    play: (i, done) => { s.playing = { i, done }; log.push({ i, at: now }); },
+    play: (i, done, next) => { s.playing = { i, done, next }; log.push({ i, at: now }); },
     cut: () => { log.push({ cut: s.playing.i, at: now }); s.playing = null; },
   };
   // runs the clock forward to t, firing timers in order
@@ -117,7 +122,7 @@ function rig(pose, { shown = true, reduced = false, rolls } = {}) {
     now = t;
   };
   // the moment that is playing ends (its clip's ended), after its length
-  s.end = (len = 1000) => { now += len; const p = s.playing; s.playing = null; p.done(); };
+  s.end = (len = 1000, failed = false) => { now += len; const p = s.playing; s.playing = null; p.done(failed); };
   s.clock = bootClock()(pose, h);
   return s;
 }
@@ -226,4 +231,45 @@ test('reduced motion: the still only, no moments, and turning it on mid-moment c
   assert.equal(s.log.length, 2);
   // a moment that ends after it was cut is ignored: no new wait
   assert.equal(s.timers.size, 0);
+});
+
+test('every [0, 0]: back to back, each moment told the next one ahead, never the same twice in a row', () => {
+  const s = rig({ ...POSE, every: [0, 0] });
+  assert.equal(s.log.length, 1, 'one starts as the pose shows');
+  for (let k = 0; k < 200; k++) {
+    const { i, next } = s.playing;
+    assert.notEqual(next, i, 'the next is another one');
+    assert.equal(s.timers.size, 0);
+    s.end(700);
+    assert.deepEqual(s.log.at(-1), { i: next, at: s.now }, 'the one it was told, in the same instant the last one ended');
+  }
+  assert.deepEqual([...new Set(s.log.map(l => l.i))].sort(), [0, 1, 2]);
+});
+
+test('every [0, 0]: cut by a pose change, up at once when the pose is back; a hidden pose never spins; none with reduced motion', () => {
+  const s = rig({ ...POSE, every: [0, 0] });
+  const { i } = s.playing, stale = s.playing.done;
+  s.shown = false; s.clock.check();
+  assert.deepEqual(s.log.at(-1), { cut: i, at: s.now });
+  stale(); // the cut one's end, late
+  s.to(s.now + 10000);
+  assert.equal(s.log.length, 2, 'nothing while hidden');
+  assert.ok([...s.timers.values()].every(t => t.ms >= 500), 'it looks again now and then, not in a loop');
+  s.shown = true; s.clock.check();
+  assert.equal(s.log.at(-1).at, s.now, 'at once');
+  assert.notEqual(s.log.at(-1).i, i, 'and not the one that was cut');
+  s.reduced = true; s.clock.check();
+  assert.ok('cut' in s.log.at(-1));
+  const n = s.log.length;
+  s.to(s.now + 60000);
+  assert.deepEqual([s.log.length, s.timers.size], [n, 0]);
+  const off = rig({ ...POSE, every: [0, 0] }, { reduced: true });
+  off.to(60000);
+  assert.deepEqual([off.log.length, off.timers.size], [0, 0]);
+  // a browser that refuses to play: tried again in a second, never in a loop
+  const bad = rig({ ...POSE, every: [0, 0] });
+  bad.end(0, true);
+  assert.equal(bad.log.length, 1);
+  bad.to(999); assert.equal(bad.log.length, 1);
+  bad.to(1000); assert.equal(bad.log.length, 2);
 });

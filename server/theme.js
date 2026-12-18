@@ -23,8 +23,10 @@ export const DEFAULT_THEME = 'star-quest';
 export const userThemesDir = configDir => join(configDir, 'themes');
 export const POSES = ['idle', 'talk', 'work', 'listen'];
 // A still raster character can breathe: "portrait" is mock.css's gentle motion on its still, non-SVG poses (breathing at
-// idle, a bob while talking, a soft pulse while working), off under prefers-reduced-motion. "none", the default, is still
-export const MOTIONS = ['portrait', 'none'];
+// idle, a bob while talking, a soft pulse while working), off under prefers-reduced-motion. "alive" is for a realistic
+// character: one very small movement that never ends under every pose, videos too, in phase (public/theme-boot.js alive), so
+// the figure is never frozen and a pose change never moves it. "none", the default, is still
+export const MOTIONS = ['portrait', 'alive', 'none'];
 // scene.sprites: the sheets a scene may give its moving things (public/colony.js)
 export const SPRITES = ['rover', 'worker', 'drone'];
 // layout → the fields it takes, and the CSS variables (mock.css) they set. aside's x, and voice's, belong to the layout
@@ -83,7 +85,7 @@ function momentsPose(dir, v, what, url) {
   const moments = v.moments.map((f, i) => url(fileIn(dir, f, `${what}.moments[${i}]`, VIDEO)));
   const movs = v.moments.map(f => movBeside(dir, f, url)); // each moment's .mov for WebKit, null where it has none
   const every = v.every ?? MOMENTS_EVERY;
-  if (!(Array.isArray(every) && every.length === 2 && every.every(n => typeof n === 'number' && Number.isFinite(n)) && every[0] >= 0.5 && every[0] <= every[1] && every[1] <= 600)) throw new Error(`${what}.every: [least, most] seconds between moments, from 0.5 to 600, the least first`);
+  if (!(Array.isArray(every) && every.length === 2 && every.every(n => typeof n === 'number' && Number.isFinite(n)) && every[0] >= 0 && every[0] <= every[1] && every[1] <= 600)) throw new Error(`${what}.every: [least, most] seconds between moments, from 0 (back to back) to 600, the least first`);
   return { src: url(still), frag: '', video: false, svg: false, moments, every: [every[0], every[1]], ...(movs.some(Boolean) ? { movs } : {}) };
 }
 
@@ -182,7 +184,7 @@ export function readTheme(dir, id, builtin = false) {
     if (ch.alt != null && !str(ch.alt, 400)) throw new Error('character.alt: a sentence describing the character (up to 400 characters)');
     for (const k of Object.keys(ch.poses)) if (!POSES.includes(k)) throw new Error(`character.poses: ${k} is not a pose; they are ${POSES.join(', ')}`);
     if (ch.poses.idle == null) throw new Error('character.poses.idle: the idle pose is needed, the others fall back to it');
-    if (ch.motion != null && !MOTIONS.includes(ch.motion)) throw new Error(`character.motion: ${JSON.stringify(String(ch.motion)).slice(0, 40)} is not a motion; it is ${MOTIONS.join(' or ')}`);
+    if (ch.motion != null && !MOTIONS.includes(ch.motion)) throw new Error(`character.motion: ${JSON.stringify(String(ch.motion)).slice(0, 40)} is not a motion; it is one of ${MOTIONS.join(', ')}`);
     const poses = {};
     for (const pose of POSES) {
       const v = ch.poses[pose] ?? ch.poses.idle;
