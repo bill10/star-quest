@@ -15,11 +15,12 @@ import { CHROME, chrome } from './chrome.js';
 
 const FIX = new URL('./fixtures/moments/', import.meta.url).pathname;
 // Every change of what shows, from the page's own styles once a frame: the pose(s) up, and the event clip over the still
-const WATCH = `window.__seen = []; window.__under = []; let up0 = 0; (function look() {
+const WATCH = `window.__seen = []; window.__under = []; let up0 = 0, was = null; (function look() {
   const up = [...document.querySelectorAll('.avatar .portrait')].filter(e => getComputedStyle(e).opacity === '1').map(e => e.dataset.pose).join('+') || 'none';
   const on = document.querySelector('.portrait[data-pose=idle] video[data-on]');
   const now = up + (on ? ' ' + new URL(on.src).pathname.split('/').pop() : '');
-  if (!on) up0 = 0; else if (performance.now() - (up0 ||= performance.now()) > 250) __under.push(getComputedStyle(on.parentElement.querySelector('img')).opacity);
+  if (on !== was) { was = on; up0 = performance.now(); } // each clip's own time up: one can follow another with no frame between
+  if (on && performance.now() - up0 > 250) __under.push(getComputedStyle(on.parentElement.querySelector('img')).opacity);
   if (__seen.at(-1) !== now) __seen.push(now);
   requestAnimationFrame(look);
 })(); 1`;
