@@ -107,7 +107,7 @@
   // listens; else idle. react(name) plays an event's clip once. A clip holds the idle still up until it ends, and a pose
   // falling due meanwhile cuts it, but for one: a send's nod plays out before work (and the work clip waits for it). Talk is
   // never delayed. Nothing plays, and typing is not listened to, with reduced motion; nothing plays in a hidden tab.
-  // h: { talking(), busy(), voice(), hidden(), reduced(), has(name), play(name, done), cut(), show(pose), wait, unwait }
+  // h: { talking(), busy(), voice(), hidden(), reduced(), has(name), play(name, done), cut(), show(pose, clip: one plays next), wait, unwait }
   const LISTEN_MS = 4000;
   const HOLDS = { send: ['idle', 'work'], work: ['work'], replyEnd: ['idle'] }; // the poses that let an event's clip play out
   function reactions(h) {
@@ -119,7 +119,7 @@
     function start(name) {
       if (now) { now = null; h.cut(); }
       const mine = now = { name, from: due() };
-      h.show('idle');
+      h.show('idle', true);
       h.play(name, () => { if (now !== mine) return; now = null; check(); });
     }
     function check() {
@@ -162,7 +162,8 @@
     has: name => !!players.get(stage())?.has(name),
     play(name, done) { acting = stage(); players.get(acting).act(name, () => { acting = null; done(); }); },
     cut() { const el = acting; acting = null; players.get(el)?.cut(); },
-    show(pose) {
+    show(pose, clip) {
+      if (clip) acting = stage(); // now, or the idle coming up starts a moment first
       if (html.dataset.show !== pose) { html.dataset.show = pose; for (const c of clocks.values()) c.check(); } // every pose's moments: one is hidden, one shown
       else clocks.get(stage())?.check();
     },
@@ -219,8 +220,8 @@
     };
     const clips = p.moments.map(clip), acts = Object.fromEntries(Object.entries(p.events ?? {}).map(([k, src]) => [k, clip(src)]));
     el.replaceChildren(still, ...clips, ...Object.values(acts));
-    let playing = null, held = null, guard = null, hold = null; // held: the clip that ended, up until the next one is
-    const unhook = v => { clearTimeout(guard); clearTimeout(hold); hold = null; v.onended = v.onerror = v.onplaying = null; };
+    let playing = null, run = 0, held = null, guard = null, hold = null; // held: the clip that ended, up until the next one is
+    const unhook = v => { clearTimeout(guard); clearTimeout(hold); hold = null; v.onended = v.onerror = v.onplaying = v.ontimeupdate = null; };
     const off = v => { unhook(v); delete v.dataset.on; };
     const rewind = v => { try { if (v.currentTime) v.currentTime = 0; } catch {} };
     const drop = () => { if (held && held !== playing) delete held.dataset.on; held = null; };
@@ -228,23 +229,27 @@
       // next: the clip to have ready for when this one ends
       play(v, done, next) {
         playing = v;
+        const mine = ++run, current = () => playing === v && run === mine; // not a cut run of the same clip, heard from late
         const end = failed => {
-          if (playing !== v) return;
+          if (!current()) return;
           playing = null;
           unhook(v);
           if (failed) { v.pause(); drop(); delete v.dataset.on; } else held = v;
           done(failed); // may play the next one, over this one
           if (!playing) drop();
         };
-        v.onended = () => end(false); v.onerror = () => end(true);
-        // a clip that never starts, or stalls, gives up: an event's holds the next pose back, a moment's the next moment
+        v.onended = () => { if (v.ended) end(false); }; v.onerror = () => end(true);
+        // a clip that never starts, or stalls, gives up. An event's holds the next pose back, so it must start in 2 seconds and
+        // end on time; a moment only holds the next moment, so it may take its time to load, and is as long as it is
         const event = Object.values(acts).includes(v);
-        guard = setTimeout(end, 2000, true);
-        v.onplaying = () => { clearTimeout(guard); guard = setTimeout(end, (Number.isFinite(v.duration) ? v.duration : 10) * 1000 + 1000, true); };
+        const within = ms => { clearTimeout(guard); guard = setTimeout(end, ms, true); };
+        within(event ? 2000 : 30000);
+        if (event) v.onplaying = () => within((Number.isFinite(v.duration) ? v.duration : 10) * 1000 + 1000);
+        else v.onplaying = v.ontimeupdate = () => within(10000);
         // shown from its first drawn frame (the still's), never a blank one
         // an event's holds that frame while it fades in (mock.css, .12s), so a moving clip is never seen through to the still
         const show = () => {
-          if (playing !== v) return;
+          if (!current()) return;
           if (held) { // straight on from another clip: in its place at once, no fade
             const was = held;
             v.dataset.cut = was.dataset.cut = ''; v.dataset.on = '';
@@ -268,11 +273,11 @@
         const v = playing;
         playing = null;
         if (!v) return;
-        if (held) held.dataset.cut = '';
+        if (acting === el) { if (held === v) held = null; off(v); v.pause(); return; } // one held stays up for the event's clip to replace
         const was = held;
+        if (was) was.dataset.cut = '';
         drop();
         if (was) requestAnimationFrame(() => delete was.dataset.cut);
-        if (acting === el) { off(v); v.pause(); return; }
         v.dataset.cut = ''; off(v); v.pause();
         try { v.currentTime = 0; } catch {}
         requestAnimationFrame(() => delete v.dataset.cut);

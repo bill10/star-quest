@@ -140,3 +140,55 @@ test('"portrait" and "none" are as they were', { skip }, async () => {
     assert.equal(await page.evaluate(`document.querySelector('.portrait[data-pose=work]').getAnimations().length`), 0, 'a video pose moves by itself');
   });
 });
+
+const IDLE = 'document.querySelector(".portrait[data-pose=idle]")';
+test('back to back with events: the nod runs straight into the look away, the still never seen between', { skip }, async () => {
+  await home({ events: { send: 'blink.webm', work: 'smile.webm' } }, async page => {
+    const r = await page.evaluate(`new Promise(ok => {
+      const idle = ${IDLE}, [, , nod, think] = idle.querySelectorAll('video'), img = idle.querySelector('img'), room = document.querySelector('.room'), bad = [], order = [];
+      for (const [n, v] of [['nod', nod], ['think', think]]) v.addEventListener('ended', () => order.push(n));
+      starQuestTheme.react('send'); room.classList.add('busy'); starQuestTheme.react('work'); // work waits for the nod
+      const t0 = performance.now();
+      (function frame() {
+        if (order[0] === 'nod' && !order.includes('think')) { if (getComputedStyle(img).opacity !== '0' || !idle.querySelector('video[data-on]')) bad.push(Math.round(performance.now() - t0)); }
+        if (order.includes('think') || performance.now() - t0 > 8000) return ok({ order, bad });
+        requestAnimationFrame(frame);
+      })();
+    })`);
+    assert.deepEqual(r, { order: ['nod', 'think'], bad: [] });
+  });
+});
+
+test('a clip that is slow to load is waited for, and the late end of a cut run never stops the run after it', { skip }, async () => {
+  await home({ poses: { idle: { still: 'idle.png', moments: ['blink.webm'], every: [0, 0] }, work: 'smile.webm' } }, async page => {
+    // the clip takes 2.6 seconds to start, as over a slow link: never given up on before it is up
+    const early = await page.evaluate(`new Promise(ok => {
+      const v = ${IDLE}.querySelector('video'), room = document.querySelector('.room'), real = HTMLMediaElement.prototype;
+      room.classList.add('busy');
+      setTimeout(() => {
+        let pauses = 0;
+        v.play = () => new Promise((yes, no) => setTimeout(() => real.play.call(v).then(yes, no), 2600));
+        v.pause = () => { pauses++; real.pause.call(v); };
+        room.classList.remove('busy');
+        const t = setInterval(() => { if (v.dataset.on == null) return; clearInterval(t); delete v.play; delete v.pause; ok(pauses); }, 50);
+      }, 100);
+    })`);
+    assert.equal(early, 0);
+    // a run cut before its play() is refused, heard of only once the next run of the same clip plays
+    const moved = await page.evaluate(`new Promise(ok => {
+      const v = ${IDLE}.querySelector('video'), room = document.querySelector('.room'), tick = () => new Promise(r => setTimeout(r, 50));
+      (async () => {
+        room.classList.add('busy'); await tick();
+        v.play = () => { delete v.play; return new Promise((_, no) => setTimeout(() => no(new DOMException('cut', 'AbortError')), 300)); };
+        room.classList.remove('busy'); await tick();
+        room.classList.add('busy'); await tick();
+        room.classList.remove('busy');
+        await new Promise(r => setTimeout(r, 1500));
+        let n = 0, was = v.currentTime;
+        for (let k = 0; k < 20; k++) { await tick(); n += v.currentTime !== was; was = v.currentTime; }
+        ok(n);
+      })();
+    })`);
+    assert.ok(moved > 5, `the moments go on (${moved})`);
+  });
+});
