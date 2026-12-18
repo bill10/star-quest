@@ -87,6 +87,21 @@ function momentsPose(dir, v, what, url) {
   return { src: url(still), frag: '', video: false, svg: false, moments, every: [every[0], every[1]], ...(movs.some(Boolean) ? { movs } : {}) };
 }
 
+// One-off clips the character reacts with, as a person on a video call does (docs/themes.md): { "send": "nod.webm", "work":
+// "think.webm", "replyEnd": "smile.webm" }, each optional, each played once over the idle still (public/theme-boot.js
+// reactions), so each begins and ends on its frame and idle must be a still. Handed on as { src, mov? } per event
+export const EVENTS = ['send', 'work', 'replyEnd'];
+function eventClips(dir, v, idle, url) {
+  if (typeof v !== 'object' || Array.isArray(v)) throw new Error(`character.events: an object of ${EVENTS.join(', ')}, each a short clip (webm or mp4)`);
+  for (const k of Object.keys(v)) if (!EVENTS.includes(k)) throw new Error(`character.events: ${k} is not an event; they are ${EVENTS.join(', ')}`);
+  const named = EVENTS.filter(k => v[k] != null);
+  if (named.length && !(idle && typeof idle === 'object') && !STILL[extname(String(idle).split('#')[0]).toLowerCase()]) throw new Error('character.events: the clips play over the idle still, so character.poses.idle must be a still picture (png, webp or jpg) or a still with moments');
+  return Object.fromEntries(named.map(k => {
+    const src = url(fileIn(dir, v[k], `character.events.${k}`, VIDEO)), mov = movBeside(dir, v[k], url);
+    return [k, { src, ...(mov ? { mov } : {}) }];
+  }));
+}
+
 // The .mov beside a webm the theme names, served: its URL, or null when there is none (or the file isn't a webm)
 function movBeside(dir, rel, url) {
   if (extname(rel).toLowerCase() !== '.webm') return null;
@@ -179,6 +194,7 @@ export function readTheme(dir, id, builtin = false) {
       const video = !!VIDEO[extname(rel).toLowerCase()], mov = video && movBeside(dir, rel, url);
       poses[pose] = { src: url(f), frag: frag ? `#${frag}` : '', video, svg: f.type === 'image/svg+xml', ...(mov ? { mov } : {}) };
     }
+    const events = ch.events == null ? null : eventClips(dir, ch.events, ch.poses.idle, url);
     const vars = {};
     const place = ch.placement ?? {};
     if (typeof place !== 'object' || Array.isArray(place)) throw new Error('character.placement: an object of layouts');
@@ -203,7 +219,7 @@ export function readTheme(dir, id, builtin = false) {
       background: url(bgFile), veil: veilOf(bg.veil ?? '#14110e'), menuVeil: bg.menuVeil ?? 0,
       scene: sceneFile ? { src: url(sceneFile), veil: veilOf(bg.veil ?? '#14110e'), focus: sc.focus ?? null, zoom: sc.zoom ?? null, pad: sc.pad ?? null, plots: sc.plots ?? null, sites, paths: sc.paths ?? null, sprites: sprites ?? null } : null,
       accent: accentValue(m.accent) ?? DEFAULT_ACCENT, thumbnail: thumb && url(thumb),
-      alt: ch.alt?.trim() || 'Vega', poses, vars, motion: ch.motion ?? 'none',
+      alt: ch.alt?.trim() || 'Vega', poses, vars, motion: ch.motion ?? 'none', ...(events ? { events } : {}),
     };
     Object.defineProperty(theme, 'files', { value: files }); // not sent to the pages
     return { theme };
