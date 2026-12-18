@@ -137,8 +137,8 @@ answered. `character.events` gives the character those: one-off clips, beside it
 | Event | When it plays | Then |
 | --- | --- | --- |
 | `send` | You send a message or tap an answer on Home: a nod, "got it". | The pose that is due, usually work. |
-| `work` | Vega starts on your message: a short look away in thought. After the nod, if that is still playing. | `work` |
-| `replyEnd` | The reply is in: a line finishes typing, or Vega's turn ends with its message on Home. A small smile. | `idle` |
+| `work` | Vega starts on your message: a short look away in thought. After the nod, if that is still playing; for a message that waited its turn, when Vega gets to it. | `work` |
+| `replyEnd` | The reply is in: a line finishes typing, or Vega's turn ends with a new message and nothing of yours is left waiting. A small smile. | `idle` |
 
 Each is optional, a webm or mp4, played muted, once. **Each must begin and end on the idle still's exact frame**, like a
 moment: it is drawn over that still and taken away when it ends. So `idle` must be a still picture (png, webp or jpg) or a

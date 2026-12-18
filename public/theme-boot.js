@@ -153,7 +153,10 @@
     has: name => !!players.get(stage())?.has(name),
     play(name, done) { acting = stage(); players.get(acting).act(name, () => { acting = null; done(); }); },
     cut() { const el = acting; acting = null; players.get(el)?.cut(); },
-    show(pose) { if (html.dataset.show !== pose) html.dataset.show = pose; clocks.get(stage())?.check(); },
+    show(pose) {
+      if (html.dataset.show !== pose) { html.dataset.show = pose; for (const c of clocks.values()) c.check(); } // every pose's moments: one is hidden, one shown
+      else clocks.get(stage())?.check();
+    },
   });
 
   // Every still-with-moments on the page, checked when anything that shows or hides a pose changes: a class (.speaking,

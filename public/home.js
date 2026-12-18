@@ -21,6 +21,7 @@ import { render as md } from './md.js';
 import { dictation, readVoiceSetup } from './voice.js';
 import * as aloud from './readaloud.js';
 import { createColony } from './colony.js';
+import { createCues } from './cues.js';
 
 const $ = s => document.querySelector(s);
 const room = $('.room'), dlg = $('.dlg'), plate = $('.plate'), yours = $('.yours'), say = $('.say'), msgEl = $('.say .msg'), hint = $('.say .next');
@@ -940,17 +941,7 @@ const holdText = h => (!h ? null : h.signedOut
 // v.own) puts nothing on the live line (11/26: "if I don't send anything ... don't change your message box"): its steps are on
 // the step paper
 let mode = '', wasFree = true, paperSince = null;
-// The character's cues (figure): work as Vega starts on a message of yours, replyEnd once it is done and has said something since.
-// cueMode: the mode last seen with the thread here (null before: a page opened, or back, mid-turn is no start)
-let cueMode = null, owes = null; // owes: { last } Vega's last message as it started
-function cue(rs) {
-  if (!v.loaded || mode === 'notice' || mode === 'down') { cueMode = null; return; }
-  const last = rs.findLast(vega)?.id ?? null, began = mode === 'status' && cueMode === '';
-  if (mode === 'status') owes ??= { last };
-  cueMode = mode;
-  if (began) figure?.react('work');
-  else if (!mode && owes && owes.last !== last) { owes = null; figure?.react('replyEnd'); }
-}
+const cue = createCues(name => figure?.react(name)); // the character's work and replyEnd (cues.js)
 function render() {
   // A send that came back "dropped" had reached the thread after all: the input it was put back on clears
   if (unsent && server.state.messages.some(m => m.utterance === `chat-${unsent.nonce}` && !m.cancelled)) {
@@ -1013,7 +1004,7 @@ function render() {
   else if (onPaper) renderLedger([{ text: 'On it…', at: v.working ? v.since : expecting?.at ?? v.queue[0]?.deliveredAt ?? v.queue[0]?.at ?? paperSince }], null, { now, hold, lead: 1, on });
   else renderLedger([], null, { hold });
   renderLog(server.state.messages);
-  cue(rs);
+  cue(v.loaded ? { mode, job: v.working ? v.pinned.id : null, busy: v.busy, last: rs.findLast(vega)?.id ?? null } : null);
   renderBox(); // after the live line: the box shows it while it waits on Vega
   // While a message of yours waits, what you send now waits too, and the input says so
   const free = mode !== 'status';
