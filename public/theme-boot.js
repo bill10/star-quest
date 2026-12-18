@@ -8,7 +8,7 @@
 // theme's pose as the parser adds it, marked data-pose so a later change finds it. A pose that is a video (webm, mp4)
 // is a muted looping <video> in its place (on WebKit the .mov beside a webm, or a still: forEngine); a still with moments (short clips now and then) is a <span> holding the still and
 // its clips (fillMoments). A still raster pose of a theme whose character.motion is "portrait" is marked
-// data-motion, and mock.css lets it breathe. Settings' thumbnails (.thumb) are drawn by Settings, each in its own theme.
+// data-motion, and mock.css lets it breathe; "alive" moves every pose of Home's figure, videos too, very slightly and without end (alive). Settings' thumbnails (.thumb) are drawn by Settings, each in its own theme.
 // A theme with character.events reacts as a person on a video call does (reactions): it listens while you type, and plays a
 // one-off clip when you send, when Vega starts and when a reply ends. The pose shown is then data-show on <html>.
 // The accent: --c, --c-hi, --c-lo and --on-c as style on <html>; mock.css mixes its glows from --c. An SVG pose is asked
@@ -56,28 +56,37 @@
   // hidden tab or reduced motion cuts a moment short at once (check()). A hidden pose keeps a wait running and only looks
   // again when it is up, so one shown with no change check() hears of (a face appended after it was dressed, a dialog
   // opened) still comes to life; a pose found shown after it was hidden waits afresh first, so it never opens on a moment.
-  // Reduced motion stops the clock. h: { play(i, done), cut(), shown(), reduced(), wait, unwait, random } (a clock to stand
-  // in for setTimeout in a test)
+  // A wait of 0 (every: [0, 0], back to back) is no wait at all: the next moment starts as the last one ends, and one starts
+  // as the pose shows. So each moment is played with the one after it already picked, for the player to have it ready.
+  // A moment that failed (done(true): a browser that refuses to play, a broken file) never starts another in under a second.
+  // Reduced motion stops the clock. h: { play(i, done, next), cut(), shown(), reduced(), wait, unwait, random } (a clock to
+  // stand in for setTimeout in a test)
   function momentClock(p, h) {
     const wait = h.wait ?? ((f, ms) => setTimeout(f, ms)), unwait = h.unwait ?? (t => clearTimeout(t)), random = h.random ?? Math.random;
     const [lo, hi] = p.every, n = p.moments.length;
-    let timer = null, run = false, seen = false, now = null, last = -1;
-    const arm = () => { if (timer != null) unwait(timer); timer = wait(due, (lo + random() * (hi - lo)) * 1000); };
+    const LOOK = 500; // a hidden pose's shortest wait before it looks again
+    let timer = null, run = false, seen = false, now = null, next = null;
+    function arm(least = 0) {
+      if (timer != null) unwait(timer);
+      timer = null;
+      const ms = Math.max(least, (lo + random() * (hi - lo)) * 1000);
+      if (ms > 0) timer = wait(due, ms); else due();
+    }
+    // any moment but the one before it (last)
+    const pick = last => { let i = Math.floor(random() * (last == null || n < 2 ? n : n - 1)); if (last != null && n > 1 && i >= last) i++; return i; };
     const cut = () => { if (now) { now = null; h.cut(); } };
     function due() {
       timer = null;
       if (h.reduced()) { run = false; seen = false; return; }
-      if (!h.shown()) { seen = false; arm(); return; } // hidden: look again later
+      if (!h.shown()) { seen = false; arm(LOOK); return; } // hidden: look again later
       if (!seen) { seen = true; arm(); return; } // shown since the last look: a fresh wait first
-      let i = Math.floor(random() * (last < 0 || n < 2 ? n : n - 1));
-      if (last >= 0 && n > 1 && i >= last) i++;
-      last = i;
-      const mine = now = {};
-      h.play(i, () => { if (now !== mine) return; now = null; if (run) arm(); });
+      const i = next ?? pick(), mine = now = {};
+      next = pick(i);
+      h.play(i, failed => { if (now !== mine) return; now = null; if (run) arm(failed ? 1000 : 0); }, next);
     }
     function check() {
       if (h.reduced()) return stop();
-      if (!h.shown()) { cut(); seen = false; if (!run || timer == null) { run = true; arm(); } return; }
+      if (!h.shown()) { cut(); seen = false; if (!run || timer == null) { run = true; arm(LOOK); } return; }
       if (!run) { run = true; seen = true; if (!now) arm(); return; }
       if (!seen) { seen = true; if (!now) arm(); } // shown again: a fresh wait
     }
@@ -186,7 +195,9 @@
   const momentsKey = p => [p.src, ...p.moments, ...(p.every ?? []), ...Object.entries(p.events ?? {}).flat()].join(' ');
   // A still-with-moments: a <span data-moments> sized by its still's shape (aspect-ratio), the still an <img> filling it
   // and each moment a muted <video> over it, preloaded, unseen until its first frame is drawn, which is the still's, so the
-  // swap can't be seen; it fades out on ended, onto the still it ends on (mock.css .moments)
+  // swap can't be seen; it fades out on ended, onto the still it ends on (mock.css .moments). One that follows straight on
+  // (every: [0, 0], a clip after an event's) was rewound while the last one played, and takes its place in one frame: the
+  // last one's end frame is held until then, so there is never a frame of nothing, nor of the still
   function fillMoments(el, p) {
     clocks.get(el)?.stop();
     clocks.delete(el);
@@ -208,36 +219,59 @@
     };
     const clips = p.moments.map(clip), acts = Object.fromEntries(Object.entries(p.events ?? {}).map(([k, src]) => [k, clip(src)]));
     el.replaceChildren(still, ...clips, ...Object.values(acts));
-    let playing = null, guard = null, hold = null;
-    const off = v => { clearTimeout(guard); clearTimeout(hold); hold = null; delete v.dataset.on; v.onended = v.onerror = v.onplaying = null; };
+    let playing = null, held = null, guard = null, hold = null; // held: the clip that ended, up until the next one is
+    const unhook = v => { clearTimeout(guard); clearTimeout(hold); hold = null; v.onended = v.onerror = v.onplaying = null; };
+    const off = v => { unhook(v); delete v.dataset.on; };
+    const rewind = v => { try { if (v.currentTime) v.currentTime = 0; } catch {} };
+    const drop = () => { if (held && held !== playing) delete held.dataset.on; held = null; };
     const player = {
-      play(v, done) {
+      // next: the clip to have ready for when this one ends
+      play(v, done, next) {
         playing = v;
-        const end = () => { if (playing !== v) return; playing = null; off(v); done(); };
-        v.onended = end; v.onerror = end;
-        // an event's clip holds the next pose back: one that never starts, or stalls, gives up
+        const end = failed => {
+          if (playing !== v) return;
+          playing = null;
+          unhook(v);
+          if (failed) { v.pause(); drop(); delete v.dataset.on; } else held = v;
+          done(failed); // may play the next one, over this one
+          if (!playing) drop();
+        };
+        v.onended = () => end(false); v.onerror = () => end(true);
+        // a clip that never starts, or stalls, gives up: an event's holds the next pose back, a moment's the next moment
         const event = Object.values(acts).includes(v);
-        if (event) {
-          guard = setTimeout(end, 2000);
-          v.onplaying = () => { clearTimeout(guard); guard = setTimeout(end, (Number.isFinite(v.duration) ? v.duration : 10) * 1000 + 1000); };
-        }
+        guard = setTimeout(end, 2000, true);
+        v.onplaying = () => { clearTimeout(guard); guard = setTimeout(end, (Number.isFinite(v.duration) ? v.duration : 10) * 1000 + 1000, true); };
         // shown from its first drawn frame (the still's), never a blank one
         // an event's holds that frame while it fades in (mock.css, .12s), so a moving clip is never seen through to the still
         const show = () => {
           if (playing !== v) return;
+          if (held) { // straight on from another clip: in its place at once, no fade
+            const was = held;
+            v.dataset.cut = was.dataset.cut = ''; v.dataset.on = '';
+            drop();
+            getComputedStyle(v).opacity; getComputedStyle(was).opacity; // the swap is made before transitions are back
+            delete v.dataset.cut; delete was.dataset.cut;
+            if (next && next !== v) rewind(next);
+            return;
+          }
           v.dataset.on = '';
-          if (event) { v.pause(); hold = setTimeout(() => { hold = null; v.play().catch(end); }, 120); }
+          if (next && next !== v) rewind(next);
+          if (event) { v.pause(); hold = setTimeout(() => { hold = null; v.play().catch(() => end(true)); }, 120); }
         };
-        try { v.currentTime = 0; } catch {}
+        rewind(v);
         const go = v.play?.();
         if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(show); else v.addEventListener('playing', show, { once: true });
-        go?.catch?.(() => { if (hold == null) end(); }); // not the hold's own pause
+        go?.catch?.(() => { if (hold == null) end(true); }); // not the hold's own pause
       },
       // at once, as the pose goes with it; into an event's clip on the same still (acting), by the clip's short fade instead
       cut() {
         const v = playing;
         playing = null;
         if (!v) return;
+        if (held) held.dataset.cut = '';
+        const was = held;
+        drop();
+        if (was) requestAnimationFrame(() => delete was.dataset.cut);
         if (acting === el) { off(v); v.pause(); return; }
         v.dataset.cut = ''; off(v); v.pause();
         try { v.currentTime = 0; } catch {}
@@ -246,8 +280,46 @@
     };
     players.set(el, { has: name => !!acts[name], act: (name, done) => { clocks.get(el)?.check(); player.play(acts[name], done); }, cut: player.cut });
     // an event's clip playing here counts as not shown: it cuts a moment, and the still waits afresh after it
-    if (clips.length) clocks.set(el, momentClock(p, { shown: () => acting !== el && visible(el), reduced: () => !!REDUCED?.matches, play: (i, done) => player.play(clips[i], done), cut: player.cut }));
+    if (clips.length) clocks.set(el, momentClock(p, { shown: () => acting !== el && visible(el), reduced: () => !!REDUCED?.matches, play: (i, done, next) => player.play(clips[i], done, clips[next]), cut: player.cut }));
     watch();
+  }
+
+  // character.motion "alive": a realistic figure is never frozen. Three slow movements of Home's figure (.portrait) that never
+  // end, rooted at its feet (mock.css): a breath, a lean from one foot to the other and a drift. Their periods share no
+  // multiple, so together they never visibly repeat, and one is always moving while another turns. Every pose, a video too, runs
+  // the same ones from the page's time 0, so all are always at the same point and changing pose never moves the figure. The
+  // constant .4% down keeps a cut-off foot under the box's edge as the lean lifts one end of it, for a figure up to twice as
+  // wide as tall; the breath only ever grows. translate, rotate and scale alone: the compositor runs them.
+  // Not with reduced motion; paused in a hidden tab
+  const SINE = 'cubic-bezier(.37, 0, .63, 1)';
+  const ALIVE = [
+    [4100, [{ scale: '1 1' }, { scale: '1.001 1.0045', offset: .42 }, { scale: '1 1' }]], // in a little quicker than out
+    [7300, [{ translate: '-1.2px .4%' }, { translate: '1.2px .4%', offset: .5 }, { translate: '-1.2px .4%' }]],
+    [11300, [{ rotate: '.22deg' }, { rotate: '-.22deg', offset: .5 }, { rotate: '.22deg' }]],
+  ];
+  const living = new Map(); // element → its animations
+  const still = el => { for (const a of living.get(el) ?? []) a.cancel(); living.delete(el); };
+  function beat() {
+    for (const [el, anims] of living) {
+      if (!el.isConnected || REDUCED?.matches) still(el);
+      else for (const a of anims) { if (document.hidden) a.pause(); else if (a.playState !== 'running') a.startTime = 0; }
+    }
+  }
+  function alive(el, on) {
+    if (!on || REDUCED?.matches || !el.animate) return still(el);
+    if (!living.has(el)) living.set(el, ALIVE.map(([duration, frames]) => {
+      const a = el.animate(frames.map(f => ({ ...f, easing: SINE })), { duration, iterations: Infinity });
+      a.startTime = 0;
+      return a;
+    }));
+    beat();
+  }
+  let beating = false;
+  function keepBeat() {
+    if (beating) return;
+    beating = true;
+    document.addEventListener('visibilitychange', beat);
+    REDUCED?.addEventListener?.('change', dressAll);
   }
 
   // An element showing a pose: an <img>, for a video a muted looping <video> (no controls, no sound, inline on a phone), for
@@ -300,11 +372,15 @@
     if (events.length) p = { ...p, moments: p.moments ?? [], events: Object.fromEntries(events) };
     const el = poseElement(p, img);
     label(el, theme.alt);
-    if (p.none) { el.alt = ''; delete el.dataset.motion; return el; } // nothing shown: nothing to read out or breathe
+    if (el !== img) alive(img, false);
+    if (p.none) { el.alt = ''; delete el.dataset.motion; alive(el, false); return el; } // nothing shown: nothing to read out or breathe
     // a still raster pose in a theme that asks for motion breathes (mock.css), one with moments too; an SVG or a video moves
     // by itself, or not at all
     if (theme.motion === 'portrait' && !p.svg && !p.video) el.dataset.motion = 'portrait';
+    else if (theme.motion === 'alive' && el.matches('.portrait')) el.dataset.motion = 'alive';
     else delete el.dataset.motion;
+    if (el.dataset.motion === 'alive') keepBeat();
+    alive(el, el.dataset.motion === 'alive');
     return el;
   }
   const dressAll = () => { for (const i of document.querySelectorAll(`${SEEN}, [data-pose]`)) if (!i.closest('.thumb')) dress(i); };

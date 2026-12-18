@@ -250,7 +250,7 @@ test('a manifest is checked: a broken one is skipped with its reason, a missing 
       'avatar-y-and-bottom': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { y: '1rem', bottom: '0px' } } } }, /y places the figure by its top, bottom by its bottom; give one of them/],
       'avatar-negative-frame': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { frameWidth: '-4rem' } } } }, /placement\.avatar\.frameWidth: a size, not below 0/],
       'avatar-frame-words': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, placement: { avatar: { frameHeight: 'tall' } } } }, /placement\.avatar\.frameHeight: a CSS length/],
-      'bad-motion': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, motion: 'dance' } }, /character\.motion: "dance" is not a motion; it is portrait or none/],
+      'bad-motion': [{ ...MINIMAL, character: { poses: { idle: 'me.png' }, motion: 'dance' } }, /character\.motion: "dance" is not a motion; it is one of portrait, alive, none/],
       'Upper': [MINIMAL, /lower-case letters/],
       'space': [MINIMAL, /a built-in theme is already called space/],
       'star-quest': [MINIMAL, /a built-in theme is already called star-quest/],

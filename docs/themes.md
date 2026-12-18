@@ -110,13 +110,38 @@ played now and then at random:
   framing, size and pose), so the clip is drawn over the still and taken away when it ends with no jump: film the person
   coming back to where they started, or cut the clip there. Make them the still's size, or at least its shape.
 - `every`: `[least, most]`, the seconds between one moment's end and the next one's start, picked at random each time
-  (0.5 to 600, the least first). Default `[3, 12]`.
+  (0 to 600, the least first). Default `[3, 12]`. `[0, 0]` is back to back: the next clip is ready before the last one ends
+  and takes its place in one frame, and one starts as soon as the pose shows.
 
 One moment plays at a time, chosen at random and never the same one twice in a row (with a single clip, that clip each
 time). A pose change (Vega starts talking, working or listening) goes to the new pose at once and cuts a moment short; a
-pose that shows again opens on its still and waits afresh. Nothing plays in a hidden tab, and for anyone whose system asks
+pose that shows again opens on its still and waits afresh (with `[0, 0]`, not at all). Nothing plays in a hidden tab, and for anyone whose system asks
 for reduced motion it is the still only. `character.motion` is separate: `"portrait"` breathes the whole pose, moments and
-all. Any pose can take this form; one given as a file name is as before.
+all, and `"alive"` moves the whole figure (below). Any pose can take this form; one given as a file name is as before.
+
+## Never frozen
+
+No real person is completely still for even a second, so a realistic character that holds a still looks like a photo. Two
+settings together keep one alive:
+
+```json
+"character": {
+  "poses": { "idle": { "still": "idle.png", "moments": ["breathe.webm", "blink.webm", "tilt.webm"], "every": [0, 0] }, "work": "work.webm" },
+  "motion": "alive"
+}
+```
+
+- `"every": [0, 0]` leaves no held still between clips. Give it several, a few seconds each and mostly quiet, or it reads as
+  fidgeting; with one clip it is a loop.
+- `"motion": "alive"` adds a very small movement of Home's whole figure that never ends, under every pose alike: a breath
+  (0.45% taller, every 4.1 s), a lean of 0.22° each way from the feet (11.3 s) and a drift of a pixel or so each way (7.3 s).
+  The three never line up the same way twice, so it doesn't visibly repeat. It covers the joins between clips and any still.
+  All the poses, videos too, move as one, so changing pose or playing a clip never makes the figure jump. The figure stands
+  0.4% lower with it, so a character cut off at the waist never shows a gap above the dialog box as it leans. Nothing else
+  on the page moves.
+
+`"alive"` is off for anyone whose system asks for reduced motion, and pauses in a hidden tab. A figure filmed moving a lot
+by itself doesn't need it; a drawn one usually looks better with `"portrait"`.
 
 ## Reactions
 
@@ -216,7 +241,7 @@ plays as it is everywhere.
 | `character.alt` | no | What the character looks like, for screen readers. Default `Vega`. |
 | `character.poses` | yes | One file per pose: `idle` (needed), `talk` (while a line types or Voice speaks), `work` (while Vega works), `listen` (Voice, listening). A pose left out is the idle one. Each is a still image (svg, png, webp…), an animated one (apng, animated webp or gif), a looping video (webm, mp4: played muted, on a loop) or a still with moments, `{ "still", "moments", "every" }` (above). A transparent webm wants its `.mov` beside it for Safari and iPhone (above). An SVG may carry its poses as fragments of one file, `"billion.svg#talk"`, as the built-ins do. |
 | `character.events` | no | One-off clips the character reacts with, `{ "send", "work", "replyEnd" }`, each a webm or mp4 that begins and ends on the idle still; with it the character also listens while you type (above, "Reactions"). |
-| `character.motion` | no | `"portrait"`: a still raster pose (png, jpg, webp…, or a still with moments; not an SVG or a video) breathes: a slow rise from its feet at idle and listening, a small bob while a line types, a soft pulse of light while Vega works. Still for anyone whose system asks for reduced motion. `"none"`, the default, keeps it still. |
+| `character.motion` | no | `"portrait"`: a still raster pose (png, jpg, webp…, or a still with moments; not an SVG or a video) breathes: a slow rise from its feet at idle and listening, a small bob while a line types, a soft pulse of light while Vega works. `"alive"`: for a realistic character, a very small movement that never ends under every pose, videos too, so it is never frozen (above, "Never frozen"). Either is still for anyone whose system asks for reduced motion. `"none"`, the default, adds nothing. |
 | `character.placement` | no | Where the character stands, per layout, as CSS lengths (`svh`, `vh`, `vw`, `rem`, `px`, `%`). Leave a value out to keep the built-in one, shown above. `avatar`: Home on a wide screen, where the character stands in a frame on the dialog box's top edge, beside its name tag: `height` is how tall the whole character is drawn there and `y` its top against the frame's (negative to leave headroom out; without it an SVG is drawn 18rem tall from −2.2rem, a picture 16rem from 0.35rem), or `bottom` instead of `y`, where the character's bottom stands above the frame's (`"0px"`: on the box's top edge, so a character cut off at the waist or knees stands behind the box; negative sinks it further). `frameWidth` and `frameHeight` are the frame's own size, 9.5rem by 8rem (head and shoulders) when left out; a theme that draws its character big sets them, e.g. `"40vw"` by `"100svh"`. The frame's height never reaches past the room between the menu and the box, so a frame taller than that fills it and shrinks from the top as the box grows (its top fades out, so the head never ends in a hard edge); when even that room is under 8rem, the character steps out until the box shrinks. With a big frame, `height` as a `%` is of the frame's height, so `{ "frameWidth": "40vw", "frameHeight": "100svh", "height": "104%", "bottom": "-4%" }` draws the character as tall as the room above the box, its cut-off edge just behind the box (the frame clips at the box's edge, so a sunk figure never shows a gap when `motion` bobs it). The name tag stands just right of the frame, but never further than the box's middle. `phone`: a narrow screen (a phone's Voice is 1.2× its height); `desktop`, `aside` and `voice`: the big figure of the mocks (`docs/mocks`) on a wide screen, alone, beside paper, and in Voice. `height` is the image's height, `y` its top, `x` its centre. |
 
 All files are named relative to the theme's folder (subfolders are fine; `..` and paths outside the folder are not), and
