@@ -118,6 +118,42 @@ pose that shows again opens on its still and waits afresh. Nothing plays in a hi
 for reduced motion it is the still only. `character.motion` is separate: `"portrait"` breathes the whole pose, moments and
 all. Any pose can take this form; one given as a file name is as before.
 
+## Reactions
+
+On a video call a person listens while you talk, nods when you are done, looks away to think, and smiles once they have
+answered. `character.events` gives the character those: one-off clips, beside its `poses`:
+
+```json
+"character": {
+  "poses": {
+    "idle": { "still": "idle.png", "moments": ["blink.webm", "smile.webm"] },
+    "listen": { "still": "listen.png", "moments": ["attentive-nod.webm"], "every": [2, 6] },
+    "work": "work.webm"
+  },
+  "events": { "send": "nod.webm", "work": "think.webm", "replyEnd": "smile-end.webm" }
+}
+```
+
+| Event | When it plays | Then |
+| --- | --- | --- |
+| `send` | You send a message or tap an answer on Home: a nod, "got it". | The pose that is due, usually work. |
+| `work` | Vega starts on your message: a short look away in thought. After the nod, if that is still playing; for a message that waited its turn, when Vega gets to it. | `work` |
+| `replyEnd` | The reply is in: a line finishes typing, or Vega's turn ends with a new message and nothing of yours is left waiting. A small smile. | `idle` |
+
+Each is optional, a webm or mp4, played muted, once. **Each must begin and end on the idle still's exact frame**, like a
+moment: it is drawn over that still and taken away when it ends. So `idle` must be a still picture (png, webp or jpg) or a
+still with moments. Keep them short, a second or two.
+
+With `events` in the theme (an empty `{}` will do), the character also **listens while you type**: the `listen` pose shows
+while the message box has the focus and words in it and a key was pressed in the last 4 seconds. It goes back to the pose
+that is due after that, when the box empties, or on a send. The mic listening shows it too, and between turns the character
+rests on `idle`.
+
+A clip cuts a moment that is playing. A pose that falls due cuts a clip, except that `send` plays out before work starts; a
+reply typing never waits. The same clip never plays twice at once. Nothing plays in a hidden tab, and for anyone whose
+system asks for reduced motion there are no clips and typing changes nothing. A transparent webm wants its `.mov` beside it
+(below); on Safari and iPhone an event with none is skipped. A theme without `events` does none of this.
+
 ## Transparent video on Safari and iPhone
 
 A video pose or moment with a transparent background is a VP9 WebM with an alpha channel (`yuva420p`). Chrome, Edge and
@@ -179,6 +215,7 @@ plays as it is everywhere.
 | `thumbnail` | no | The picture on the Settings pick. Without one, the pick shows the background with the idle pose standing in it. |
 | `character.alt` | no | What the character looks like, for screen readers. Default `Vega`. |
 | `character.poses` | yes | One file per pose: `idle` (needed), `talk` (while a line types or Voice speaks), `work` (while Vega works), `listen` (Voice, listening). A pose left out is the idle one. Each is a still image (svg, png, webp…), an animated one (apng, animated webp or gif), a looping video (webm, mp4: played muted, on a loop) or a still with moments, `{ "still", "moments", "every" }` (above). A transparent webm wants its `.mov` beside it for Safari and iPhone (above). An SVG may carry its poses as fragments of one file, `"billion.svg#talk"`, as the built-ins do. |
+| `character.events` | no | One-off clips the character reacts with, `{ "send", "work", "replyEnd" }`, each a webm or mp4 that begins and ends on the idle still; with it the character also listens while you type (above, "Reactions"). |
 | `character.motion` | no | `"portrait"`: a still raster pose (png, jpg, webp…, or a still with moments; not an SVG or a video) breathes: a slow rise from its feet at idle and listening, a small bob while a line types, a soft pulse of light while Vega works. Still for anyone whose system asks for reduced motion. `"none"`, the default, keeps it still. |
 | `character.placement` | no | Where the character stands, per layout, as CSS lengths (`svh`, `vh`, `vw`, `rem`, `px`, `%`). Leave a value out to keep the built-in one, shown above. `avatar`: Home on a wide screen, where the character stands in a frame on the dialog box's top edge, beside its name tag: `height` is how tall the whole character is drawn there and `y` its top against the frame's (negative to leave headroom out; without it an SVG is drawn 18rem tall from −2.2rem, a picture 16rem from 0.35rem), or `bottom` instead of `y`, where the character's bottom stands above the frame's (`"0px"`: on the box's top edge, so a character cut off at the waist or knees stands behind the box; negative sinks it further). `frameWidth` and `frameHeight` are the frame's own size, 9.5rem by 8rem (head and shoulders) when left out; a theme that draws its character big sets them, e.g. `"40vw"` by `"100svh"`. The frame's height never reaches past the room between the menu and the box, so a frame taller than that fills it and shrinks from the top as the box grows (its top fades out, so the head never ends in a hard edge); when even that room is under 8rem, the character steps out until the box shrinks. With a big frame, `height` as a `%` is of the frame's height, so `{ "frameWidth": "40vw", "frameHeight": "100svh", "height": "104%", "bottom": "-4%" }` draws the character as tall as the room above the box, its cut-off edge just behind the box (the frame clips at the box's edge, so a sunk figure never shows a gap when `motion` bobs it). The name tag stands just right of the frame, but never further than the box's middle. `phone`: a narrow screen (a phone's Voice is 1.2× its height); `desktop`, `aside` and `voice`: the big figure of the mocks (`docs/mocks`) on a wide screen, alone, beside paper, and in Voice. `height` is the image's height, `y` its top, `x` its centre. |
 

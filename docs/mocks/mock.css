@@ -532,6 +532,10 @@ button.tab { background: none; border: 0; cursor: pointer; }
 body:not(.speaking) .asking .portrait.listen { opacity: 1; }
 body:not(.speaking) .asking .portrait:not(.listen) { opacity: 0; }
 .flow .notice { display: none; }
+/* A theme whose character reacts (character.events): public/theme-boot.js says which pose shows, over the classes above */
+html[data-show] .avatar .portrait { opacity: 0 !important; }
+html[data-show="idle"] .avatar .portrait[data-pose="idle"], html[data-show="talk"] .avatar .portrait[data-pose="talk"],
+html[data-show="work"] .avatar .portrait[data-pose="work"], html[data-show="listen"] .avatar .portrait[data-pose="listen"] { opacity: 1 !important; }
 .flow[data-view="bulletin"] #bulletin, .flow[data-view="log"] #log { display: block; }
 .flow .next { background: none; border: 0; cursor: pointer; }
 .flow .sub:empty { display: none; }
@@ -2531,4 +2535,7 @@ body.space { background: #0b0908; }
 [data-moments] > video { opacity: 0; transition: opacity .12s linear; pointer-events: none; }
 [data-moments] > video[data-on] { opacity: 1; }
 [data-moments] > video[data-cut] { transition: none; }
+/* once a clip is fully up the still goes, or a transparent clip that moves shows a second figure behind it; it is back at once as
+   the clip ends or is cut, under its fade */
+[data-moments]:has(> video[data-on]) > img { opacity: 0; transition: opacity 0s .12s; }
 @media (prefers-reduced-motion: reduce) { [data-moments] > video { display: none; } }

@@ -9,6 +9,8 @@
 // is a muted looping <video> in its place (on WebKit the .mov beside a webm, or a still: forEngine); a still with moments (short clips now and then) is a <span> holding the still and
 // its clips (fillMoments). A still raster pose of a theme whose character.motion is "portrait" is marked
 // data-motion, and mock.css lets it breathe. Settings' thumbnails (.thumb) are drawn by Settings, each in its own theme.
+// A theme with character.events reacts as a person on a video call does (reactions): it listens while you type, and plays a
+// one-off clip when you send, when Vega starts and when a reply ends. The pose shown is then data-show on <html>.
 // The accent: --c, --c-hi, --c-lo and --on-c as style on <html>; mock.css mixes its glows from --c. An SVG pose is asked
 // for in the accent (?accent=), so the server draws its rim light in it.
 (() => {
@@ -88,6 +90,75 @@
     return { check, stop, get playing() { return !!now; }, get waiting() { return timer != null; } };
   }
 
+  // An event's clip as this browser plays it: the webm or mp4; on WebKit a webm's .mov, and null (skipped) with none
+  const eventSrc = (e, webkit = WEBKIT) => (!e ? null : webkit && isWebm(e.src) ? e.mov ?? null : e.src);
+
+  // Reactions (server/theme.js eventClips): which pose is due, and the one-off clip played over the idle still on the way to
+  // it. Due: talk while a reply types; listen while you type (typed(), for LISTEN_MS after each key); work; listen while the mic
+  // listens; else idle. react(name) plays an event's clip once. A clip holds the idle still up until it ends, and a pose
+  // falling due meanwhile cuts it, but for one: a send's nod plays out before work (and the work clip waits for it). Talk is
+  // never delayed. Nothing plays, and typing is not listened to, with reduced motion; nothing plays in a hidden tab.
+  // h: { talking(), busy(), voice(), hidden(), reduced(), has(name), play(name, done), cut(), show(pose), wait, unwait }
+  const LISTEN_MS = 4000;
+  const HOLDS = { send: ['idle', 'work'], work: ['work'], replyEnd: ['idle'] }; // the poses that let an event's clip play out
+  function reactions(h) {
+    const wait = h.wait ?? ((f, ms) => setTimeout(f, ms)), unwait = h.unwait ?? (t => clearTimeout(t));
+    let typing = null, now = null, thinkNext = false, wasTalking = false; // now: { name, from: the pose due as it began }
+    const due = () => (h.talking() ? 'talk' : typing != null && !h.reduced() ? 'listen' : h.busy() ? 'work' : h.voice() ? 'listen' : 'idle');
+    const still = () => h.reduced() || h.hidden();
+    const quit = () => { thinkNext = false; if (now) { now = null; h.cut(); } };
+    function start(name) {
+      if (now) { now = null; h.cut(); }
+      const mine = now = { name, from: due() };
+      h.show('idle');
+      h.play(name, () => { if (now !== mine) return; now = null; check(); });
+    }
+    function check() {
+      const talking = h.talking(), ended = wasTalking && !talking;
+      wasTalking = talking;
+      const pose = due();
+      if (still() || (now && pose !== now.from && !HOLDS[now.name].includes(pose))) quit();
+      if (pose !== 'work') thinkNext = false;
+      if (ended) return react('replyEnd');
+      if (!now && thinkNext) { thinkNext = false; return start('work'); }
+      h.show(now ? 'idle' : pose);
+    }
+    function react(name) {
+      if (name === 'send') untype();
+      if (name !== now?.name && h.has(name) && !still()) {
+        const pose = due();
+        if (name === 'work' && now?.name === 'send') thinkNext = pose === 'work';
+        else if (name === 'send' ? pose !== 'talk' : HOLDS[name].includes(pose)) return start(name);
+      }
+      check();
+    }
+    const untype = () => { if (typing != null) { unwait(typing); typing = null; } };
+    return {
+      check, react,
+      typed() { untype(); typing = wait(() => { typing = null; check(); }, LISTEN_MS); check(); },
+      untyped() { if (typing != null) { untype(); check(); } },
+      stop() { untype(); quit(); wasTalking = false; },
+      get playing() { return now?.name ?? null; },
+    };
+  }
+  // The page's: Home's idle .portrait holds the clips (fillMoments), the classes say what is due, as they do for mock.css
+  const stage = () => document.querySelector('.avatar .portrait[data-pose="idle"]');
+  const players = new WeakMap(); // a still-with-clips element → its { act(name, done), cut(), has(name) } (fillMoments)
+  let acting = null, live = null; // acting: the element an event's clip is playing in
+  const reacts = () => live ??= reactions({
+    talking: () => document.body?.classList.contains('speaking') ?? false,
+    busy: () => !!stage()?.closest('.busy'),
+    voice: () => !!document.querySelector('.mic.listening'),
+    hidden: () => document.hidden, reduced: () => !!REDUCED?.matches,
+    has: name => !!players.get(stage())?.has(name),
+    play(name, done) { acting = stage(); players.get(acting).act(name, () => { acting = null; done(); }); },
+    cut() { const el = acting; acting = null; players.get(el)?.cut(); },
+    show(pose) {
+      if (html.dataset.show !== pose) { html.dataset.show = pose; for (const c of clocks.values()) c.check(); } // every pose's moments: one is hidden, one shown
+      else clocks.get(stage())?.check();
+    },
+  });
+
   // Every still-with-moments on the page, checked when anything that shows or hides a pose changes: a class (.speaking,
   // .busy, .asking: mock.css swaps the poses by opacity, at once), the URL's hash (the mocks' #speaking), the tab's
   // visibility, the reduced-motion setting
@@ -95,6 +166,7 @@
   const REDUCED = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   let watching = false;
   function checkClocks() {
+    if (theme?.events && stage()) reacts().check(); // first: it says which pose shows
     for (const [el, c] of clocks) { if (el.isConnected) c.check(); else { c.stop(); clocks.delete(el); } }
   }
   function watch() {
@@ -111,12 +183,13 @@
     const cs = getComputedStyle(el);
     return cs.opacity !== '0' && cs.visibility !== 'hidden';
   };
-  const momentsKey = p => [p.src, ...p.moments, ...p.every].join(' ');
+  const momentsKey = p => [p.src, ...p.moments, ...(p.every ?? []), ...Object.entries(p.events ?? {}).flat()].join(' ');
   // A still-with-moments: a <span data-moments> sized by its still's shape (aspect-ratio), the still an <img> filling it
   // and each moment a muted <video> over it, preloaded, unseen until its first frame is drawn, which is the still's, so the
   // swap can't be seen; it fades out on ended, onto the still it ends on (mock.css .moments)
   function fillMoments(el, p) {
     clocks.get(el)?.stop();
+    clocks.delete(el);
     el.dataset.moments = momentsKey(p);
     const still = document.createElement('img');
     still.alt = ''; still.decoding = 'async';
@@ -126,41 +199,54 @@
     el.style.removeProperty('aspect-ratio');
     el.replaceChildren(still);
     ratio(); // a still since replaced (another theme, a new file) never sets the shape: ratio() asks that it is still el's
-    const clips = p.moments.map(src => {
+    const clip = src => {
       const v = document.createElement('video');
       Object.assign(v, { muted: true, defaultMuted: true, playsInline: true, preload: 'auto', disablePictureInPicture: true });
       v.setAttribute('aria-hidden', 'true');
       v.src = src;
       return v;
-    });
-    el.replaceChildren(still, ...clips);
-    let playing = null;
-    const off = v => { delete v.dataset.on; v.onended = v.onerror = null; };
-    const clock = momentClock(p, {
-      shown: () => visible(el),
-      reduced: () => !!REDUCED?.matches,
-      play(i, done) {
-        const v = clips[i];
+    };
+    const clips = p.moments.map(clip), acts = Object.fromEntries(Object.entries(p.events ?? {}).map(([k, src]) => [k, clip(src)]));
+    el.replaceChildren(still, ...clips, ...Object.values(acts));
+    let playing = null, guard = null, hold = null;
+    const off = v => { clearTimeout(guard); clearTimeout(hold); hold = null; delete v.dataset.on; v.onended = v.onerror = v.onplaying = null; };
+    const player = {
+      play(v, done) {
         playing = v;
         const end = () => { if (playing !== v) return; playing = null; off(v); done(); };
         v.onended = end; v.onerror = end;
+        // an event's clip holds the next pose back: one that never starts, or stalls, gives up
+        const event = Object.values(acts).includes(v);
+        if (event) {
+          guard = setTimeout(end, 2000);
+          v.onplaying = () => { clearTimeout(guard); guard = setTimeout(end, (Number.isFinite(v.duration) ? v.duration : 10) * 1000 + 1000); };
+        }
         // shown from its first drawn frame (the still's), never a blank one
-        const show = () => { if (playing === v) v.dataset.on = ''; };
+        // an event's holds that frame while it fades in (mock.css, .12s), so a moving clip is never seen through to the still
+        const show = () => {
+          if (playing !== v) return;
+          v.dataset.on = '';
+          if (event) { v.pause(); hold = setTimeout(() => { hold = null; v.play().catch(end); }, 120); }
+        };
         try { v.currentTime = 0; } catch {}
         const go = v.play?.();
         if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(show); else v.addEventListener('playing', show, { once: true });
-        go?.catch?.(end);
+        go?.catch?.(() => { if (hold == null) end(); }); // not the hold's own pause
       },
+      // at once, as the pose goes with it; into an event's clip on the same still (acting), by the clip's short fade instead
       cut() {
         const v = playing;
         playing = null;
         if (!v) return;
+        if (acting === el) { off(v); v.pause(); return; }
         v.dataset.cut = ''; off(v); v.pause();
         try { v.currentTime = 0; } catch {}
         requestAnimationFrame(() => delete v.dataset.cut);
       },
-    });
-    clocks.set(el, clock);
+    };
+    players.set(el, { has: name => !!acts[name], act: (name, done) => { clocks.get(el)?.check(); player.play(acts[name], done); }, cut: player.cut });
+    // an event's clip playing here counts as not shown: it cuts a moment, and the still waits afresh after it
+    if (clips.length) clocks.set(el, momentClock(p, { shown: () => acting !== el && visible(el), reduced: () => !!REDUCED?.matches, play: (i, done) => player.play(clips[i], done), cut: player.cut }));
     watch();
   }
 
@@ -208,7 +294,10 @@
     const pose = img.dataset.pose || FRAG[src.slice(11)] || 'idle';
     if (!img.dataset.pose) { img.dataset.pose = pose; if (img.getAttribute('alt')) img.dataset.alt = '1'; }
     if (!theme) return img;
-    const p = forEngine(theme.poses[pose] ?? theme.poses.idle, theme.poses);
+    let p = forEngine(theme.poses[pose] ?? theme.poses.idle, theme.poses);
+    // Home's idle still holds the theme's event clips too, the ones this browser can play
+    const events = theme.events && pose === 'idle' && img.matches('.avatar .portrait') ? Object.entries(theme.events).flatMap(([k, e]) => (eventSrc(e) ? [[k, eventSrc(e)]] : [])) : [];
+    if (events.length) p = { ...p, moments: p.moments ?? [], events: Object.fromEntries(events) };
     const el = poseElement(p, img);
     label(el, theme.alt);
     if (p.none) { el.alt = ''; delete el.dataset.motion; return el; } // nothing shown: nothing to read out or breathe
@@ -222,7 +311,9 @@
 
   function setTheme(t) {
     if (!t?.poses) return;
+    live?.stop(); // another theme's clip, cut
     theme = t;
+    if (!t.events) delete html.dataset.show; // the classes alone choose the pose (mock.css)
     html.dataset.themeArt = t.id;
     // a still picture (png, jpg, webp…) is trimmed to the character, an SVG has its headroom drawn in: mock.css places them apart
     const idle = forEngine(t.poses.idle, t.poses);
@@ -244,6 +335,7 @@
     for (const v of [...s]) if (v.startsWith('--t-')) s.removeProperty(v);
     for (const [k, v] of Object.entries(t.vars || {})) s.setProperty(k, v);
     dressAll();
+    if (t.events) { watch(); checkClocks(); }
   }
   function setAccent(a) {
     if (!a?.tokens) return;
@@ -264,7 +356,12 @@
       observer.observe(document, { childList: true, subtree: true });
       document.addEventListener('DOMContentLoaded', () => { dressAll(); observer.disconnect(); });
     },
-    setTheme, setAccent, poseSrc, poseElement, momentClock, isWebKit, forEngine,
+    setTheme, setAccent, poseSrc, poseElement, momentClock, reactions, eventSrc, isWebKit, forEngine,
+    // Home tells the character what happens (home.js): an event ('send', 'work', 'replyEnd'), a key typed into the box, the
+    // box emptied or left. A theme with no events takes no notice
+    react: name => { if (theme?.events && stage()) reacts().react(name); },
+    typed: () => { if (theme?.events && stage()) reacts().typed(); },
+    untyped: () => { live?.untyped(); },
     // the pose this browser shows (forEngine): Settings' thumbnails
     pick: (p, poses) => forEngine(p, poses),
     // Markup made later (Party's portrait, the Purse's face) names billion.svg too: this dresses it

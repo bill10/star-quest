@@ -21,6 +21,7 @@ import { render as md } from './md.js';
 import { dictation, readVoiceSetup } from './voice.js';
 import * as aloud from './readaloud.js';
 import { createColony } from './colony.js';
+import { createCues } from './cues.js';
 
 const $ = s => document.querySelector(s);
 const room = $('.room'), dlg = $('.dlg'), plate = $('.plate'), yours = $('.yours'), say = $('.say'), msgEl = $('.say .msg'), hint = $('.say .next');
@@ -40,6 +41,9 @@ const HELLO = 'Hello. I\'m Vega, your steward. Tell me what needs doing in plain
 const server = connect();
 let v = view(server.state);
 const hhmm = at => { const d = new Date(at); return Number.isNaN(+d) ? '' : (d.toDateString() === new Date().toDateString() ? '' : `${d.toLocaleDateString([], { weekday: 'short' })} `) + d.toTimeString().slice(0, 5); };
+
+// The character (public/theme-boot.js): a theme with character.events reacts to what happens here, the others take no notice
+const figure = window.starQuestTheme;
 
 // ----- the pointer. at: the id of the Vega message the box shows (null before there is one). awaiting: a send that had no newer
 // message to move to (rule 4): { after: the id the box was on, box: your words for your box over it }; the box shows the status
@@ -72,6 +76,7 @@ function next() {
 // comes (rule 4). The one place that decides, so a change of that rule is a change here
 // It gives back an undo, for a send that didn't go: the box goes back to what it showed
 function onSend(box) {
+  figure?.react('send');
   const was = { at, awaiting };
   const undo = () => { at = was.at; awaiting = was.awaiting; render(); };
   if (!awaiting && after(rowsNow(), at).length) return undo;
@@ -365,6 +370,11 @@ function mine(yes, hint) {
   const q = replyTo && server.state.messages.find(m => m.q?.id === replyTo)?.q;
   input.placeholder = hint || (q ? `Your answer to Q${q.n}` : yes ? SAY : 'I\'ll answer this once I finish');
 }
+// The character listens while you compose: a key, or words typed on a phone's keyboard, with something in the box
+const composing = () => { if (input.value.trim() && document.activeElement === input) figure?.typed(); };
+input.addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !['Enter', 'Escape', 'Tab', 'Shift', 'Alt', 'Meta', 'Control'].includes(e.key) || e.key === 'Enter' && e.shiftKey) composing(); });
+input.addEventListener('input', e => { if (!input.value.trim()) figure?.untyped(); else if (e.isTrusted) composing(); });
+input.addEventListener('blur', () => figure?.untyped());
 input.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
   e.preventDefault();
@@ -931,6 +941,7 @@ const holdText = h => (!h ? null : h.signedOut
 // v.own) puts nothing on the live line (11/26: "if I don't send anything ... don't change your message box"): its steps are on
 // the step paper
 let mode = '', wasFree = true, paperSince = null;
+const cue = createCues(name => figure?.react(name)); // the character's work and replyEnd (cues.js)
 function render() {
   // A send that came back "dropped" had reached the thread after all: the input it was put back on clears
   if (unsent && server.state.messages.some(m => m.utterance === `chat-${unsent.nonce}` && !m.cancelled)) {
@@ -993,6 +1004,7 @@ function render() {
   else if (onPaper) renderLedger([{ text: 'On it…', at: v.working ? v.since : expecting?.at ?? v.queue[0]?.deliveredAt ?? v.queue[0]?.at ?? paperSince }], null, { now, hold, lead: 1, on });
   else renderLedger([], null, { hold });
   renderLog(server.state.messages);
+  cue(v.loaded ? { mode, job: v.working ? v.pinned.id : null, busy: v.busy, last: rs.findLast(vega)?.id ?? null } : null);
   renderBox(); // after the live line: the box shows it while it waits on Vega
   // While a message of yours waits, what you send now waits too, and the input says so
   const free = mode !== 'status';
