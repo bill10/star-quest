@@ -180,6 +180,8 @@ test('an account first counted on the latest day is not growth; one new earlier 
     assert.equal(nw.delta(nw.netWorthHistory(db, 600)).amount, before.amount, 'a new debt: not a fall');
     add('x-early', 'depository', ['2026-10-12 05:00:00', 3000], ['2026-10-20 05:00:00', 3400]);
     assert.equal(nw.delta(nw.netWorthHistory(db, 600)).amount, before.amount + 400, 'new on the 12th: only what it gained since yesterday');
+    add('x-late', 'depository', ['2026-10-19 05:00:00', null], ['2026-10-20 05:00:00', 20000]);
+    assert.equal(nw.delta(nw.netWorthHistory(db, 600)).amount, before.amount + 400, 'linked yesterday with no balance, first balance today: not a rise');
   } finally { db.close(); }
 });
 

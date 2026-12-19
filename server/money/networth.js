@@ -98,7 +98,8 @@ export function netWorthHistory(db, months = 12, { hidden = false, propertyHisto
     + '     seed AS (SELECT b.account_id, max(b.as_of) m FROM balances b JOIN acct USING (account_id) '
     + "              WHERE b.as_of < datetime('now', ?) GROUP BY b.account_id) "
     + "SELECT b.account_id, a.type, date(b.as_of) d, b.as_of t, b.current, b.as_of >= datetime('now', ?) shown, "
-    + '(SELECT date(min(as_of)) FROM balances WHERE account_id = b.account_id) first '
+    + '(SELECT date(min(as_of)) FROM balances WHERE account_id = b.account_id) first, '
+    + '(SELECT date(min(as_of)) FROM balances WHERE account_id = b.account_id AND current IS NOT NULL) counted '
     + 'FROM balances b JOIN acct a USING (account_id) '
     + 'WHERE EXISTS (SELECT 1 FROM day WHERE day.account_id = b.account_id AND day.m = b.as_of) '
     + '   OR EXISTS (SELECT 1 FROM seed WHERE seed.account_id = b.account_id AND seed.m = b.as_of) '
@@ -119,7 +120,8 @@ export function netWorthHistory(db, months = 12, { hidden = false, propertyHisto
     if (j >= events.length || (i < rows.length && rows[i].t <= events[j].t)) stream.push(rows[i++]); else stream.push(events[j++]);
   }
   const latest = new Map(); // account -> [balance, is a liability]
-  const first = new Map();
+  const first = new Map(); // account -> the day of its first row, Finnamon's reading
+  const counted = new Map(); // account -> the day of its first real balance: a bank can link first and send one later
   const out = [];
   for (const r of stream) {
     if (r.hide && !latest.has(r.account_id)) continue; // hiding an account that never counted changes no day
@@ -128,6 +130,7 @@ export function netWorthHistory(db, months = 12, { hidden = false, propertyHisto
       if (g && r.d >= g) continue; // counted after it was hidden: not counted
       latest.set(r.account_id, [r.current || 0, isDebt(r.type)]);
       first.set(r.account_id, r.first);
+      counted.set(r.account_id, r.counted);
     }
     if (!r.shown) continue; // the balance an account carried into the window
     const prop = round2(propOn(r.d));
@@ -139,12 +142,12 @@ export function netWorthHistory(db, months = 12, { hidden = false, propertyHisto
       const worth = debt ? -v : v, seen = first.get(k);
       if (g && g <= r.d) { // hidden by this day: it left this month, or today, if it had counted before then
         if (g >= monthStart && seen < monthStart) month.left += worth;
-        if (g === r.d && seen < r.d) today.left += worth;
+        if (g === r.d && counted.get(k) < r.d) today.left += worth;
         continue;
       }
       if (debt) liabilities += v; else assets += v;
       if (seen >= monthStart) month.fresh += worth; // accounts first seen this month, or today: not growth
-      if (seen === r.d) today.fresh += worth;
+      if (counted.get(k) === r.d) today.fresh += worth;
     }
     const point = {
       date: r.d, new_this_month: round2(arrived(month)), ...(propertyHistory ? { new_today: round2(arrived(today)) } : {}), net_worth: round2(assets - liabilities), assets: round2(assets), liabilities: round2(liabilities),
