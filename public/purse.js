@@ -109,8 +109,8 @@ function drawPurse() {
   if (p.net_worth < 0) for (const e of purseEl.querySelectorAll('[data-k=nw0], [data-k=nw]')) e.prepend(veiled ? '' : '−');
   const c = p.change, since = c ? shortDay(parse(c.since)) : '';
   const pct = c?.pct == null ? '' : ` (${Math.abs(c.pct).toFixed(1)}%)`; // up or down is said by the word or the arrow
-  put('chg', ...(c ? [veiled ? `${signWord(c.amount)} $••••` : `${signWord(c.amount)} ${whole(c.amount)}${pct}`, el('span', 'since', ` since ${since}`)] : [el('span', 'since', 'No change to show until a month has gone by')]));
-  put('chg2', ...(c ? [el('span', 'arrow', c.amount < 0 ? '↓' : '↑'), el('b', null, veiled ? '$•••• (••%)' : `${whole(c.amount)}${pct}`), ` since ${since}`] : ['The change since the 1st shows once there is a month of balances.']));
+  put('chg', ...(c ? [veiled ? `${signWord(c.amount)} $••••` : `${signWord(c.amount)} ${whole(c.amount)}${pct}`, el('span', 'since', ` since ${since}`)] : [el('span', 'since', 'No change to show until a day has gone by')]));
+  put('chg2', ...(c ? [el('span', 'arrow', c.amount < 0 ? '↓' : '↑'), el('b', null, veiled ? '$•••• (••%)' : `${whole(c.amount)}${pct}`), ` since ${since}`] : ['The change shows once there are two days of balances.']));
   purseEl.querySelector('.arrow')?.setAttribute('aria-hidden', 'true');
   // The ledger: each share is of total assets, as in Finnamon, so Liabilities can read 42% owed
   const L = p.ledger, tb = purseEl.querySelector('.nw-ledger tbody');

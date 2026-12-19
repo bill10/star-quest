@@ -46,7 +46,7 @@ const OWNER = { type: 'string', description: 'Optional: only the accounts of one
 export const MONEY_TOOLS = [
   {
     name: 'money_purse',
-    description: 'The purse: net worth now, its change since the 1st of the month, Cash, Investments, Property and Liabilities, the weekly trend for a year, '
+    description: 'The purse: net worth now, its change over 1 day (change_1_day: since is the day compared with, the last one counted before the latest; null with only one day of balances), Cash, Investments, Property and Liabilities, the weekly trend for a year, '
       + 'banks that need a new login, and every account with its bank, last four digits, type, owner (whose it is: a household member\'s name, or Joint), '
       + 'balance and when it was counted, plus the household\'s owners. Hidden accounts are left out unless include_hidden (the trend counts them before the day they were hidden). Read it before any answer about '
       + 'balances, net worth or whose an account is. Net worth is always the whole household\'s.',
@@ -364,7 +364,7 @@ const READ = {
   money_purse(db, a) {
     const p = purseView(db);
     const out = {
-      net_worth: p.net_worth, change_this_month: p.change, counted_at: p.counted_at, synced_at: p.synced_at,
+      net_worth: p.net_worth, change_1_day: p.change, counted_at: p.counted_at, synced_at: p.synced_at,
       ledger: p.ledger, trend_weekly: p.trend,
       banks_needing_login: p.banks_needing_login, empty: p.empty,
     };

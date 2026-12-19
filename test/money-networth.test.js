@@ -150,19 +150,64 @@ test('a bank removed with keep history counts in past points up to the day it le
   } finally { db.close(); }
 });
 
-// Value: protects=the month change across a swap of logins this month; fails_when=the change shows the old login's value as a fall (it left) or the new one's as a rise; why_new=new_this_month now nets accounts that left this month; seam=the real store; no_claim=a swap whose new login arrives on a later day
-test('a swap of logins this month moves neither the month change nor the 1st\'s figure', () => {
-  const { db } = storeOf('finnamon-demo.db'), f = FINNAMON['finnamon-demo.db'];
+// Value: protects=the purse's change covering 1 day (Star Quest's own, where Finnamon's counts from the 1st); fails_when=it compares with anything but the last earlier day, since isn't that day, one day of balances gives a change, or the 1st of a month stops it; why_new=the window moved from the month to a day; seam=delta on made-up points; no_claim=accounts new that day (below)
+test('the change is the latest day against the last earlier one, and since names that day', () => {
+  const day = (date, net_worth, new_today = 0) => ({ date, net_worth, new_today });
+  const hist = [day('2026-11-30', 90000), day('2026-12-16', 100000), day('2026-12-17', 101000), day('2026-12-18', 100495)];
+  assert.deepEqual(nw.delta(hist), { amount: -505, pct: -0.5, since: '2026-12-17' }, 'a normal day: yesterday');
+  assert.deepEqual(nw.delta(hist.filter(p => p.date !== '2026-12-17')), { amount: 495, pct: 0.5, since: '2026-12-16' }, 'a missed day: the last one counted');
+  assert.equal(nw.delta([day('2026-12-18', 100495)]), null, 'a first day');
+  assert.equal(nw.delta([]), null);
+  assert.deepEqual(nw.delta([day('2026-11-29', 80000), day('2026-11-30', 90000), day('2026-12-01', 90900)]), { amount: 900, pct: 1, since: '2026-11-30' }, 'the 1st: across the month boundary');
+  assert.deepEqual(nw.delta([day('2026-12-17', 0), day('2026-12-18', 50)]), { amount: 50, pct: null, since: '2026-12-17' }, 'no percent of nothing');
+});
+
+// Value: protects=an account first counted on the latest day never reading as growth, and counting normally from the next day; fails_when=a new account's balance (or a new debt) is in the change, or one new earlier this month is still taken out; why_new=the protection moved from the month to the day; seam=the real store; no_claim=a swap of logins (below)
+test('an account first counted on the latest day is not growth; one new earlier this month counts normally', () => {
+  const { db } = storeOf('finnamon-demo.db');
   try {
-    relinkFidelity(db, '2026-11-01 07:00:00', '2026-11-01 07:30:00');
-    const h = nw.netWorthHistory(db, 600, { propertyHistory: false });
-    assert.deepEqual(h, f.history, 'the swap on the last day: every point Finnamon\'s, the 1st included');
-    assert.deepEqual(nw.delta(h), nw.delta(f.history));
-    assert.deepEqual(purse.purse(db).change, (({ amount, pct, since }) => ({ amount, pct, since }))(nw.delta(nw.netWorthHistory(db, 13))));
+    db.exec("DELETE FROM balances WHERE as_of >= '2026-10-21'"); // the latest day is 20 October
+    const before = nw.delta(nw.netWorthHistory(db, 600));
+    assert.equal(before.since, '2026-10-19');
+    db.exec("INSERT INTO items (item_id, institution, owner, status) VALUES ('x', 'Made-up Bank', 'sam', 'good')");
+    const add = (id, type, ...counts) => {
+      db.prepare("INSERT INTO accounts (account_id, item_id, name, type, owner) VALUES (?, 'x', ?, ?, 'sam')").run(id, id, type);
+      for (const [at, v] of counts) db.prepare('INSERT INTO balances (account_id, as_of, current) VALUES (?, ?, ?)').run(id, at, v);
+    };
+    add('x-new', 'depository', ['2026-10-20 05:00:00', 5000]);
+    assert.equal(nw.delta(nw.netWorthHistory(db, 600)).amount, before.amount, 'new today: not a rise');
+    add('x-debt', 'loan', ['2026-10-20 05:00:00', 12000]);
+    assert.equal(nw.delta(nw.netWorthHistory(db, 600)).amount, before.amount, 'a new debt: not a fall');
+    add('x-early', 'depository', ['2026-10-12 05:00:00', 3000], ['2026-10-20 05:00:00', 3400]);
+    assert.equal(nw.delta(nw.netWorthHistory(db, 600)).amount, before.amount + 400, 'new on the 12th: only what it gained since yesterday');
   } finally { db.close(); }
 });
 
-// Value: protects=the month change's offset only for money that was counted before the 1st, and no point for hiding an account that never counted; fails_when=an account both first seen and hidden this month cancels a newer account's arrival, or a hide with no balance adds a day; why_new=review findings on the offset and hide points; seam=the real store; no_claim=a swap with overlapping logins
+// Value: protects=the change across a swap of logins on the latest day; fails_when=it shows the old login's value as a fall (it left) or the new one's as a rise, or an account hidden that day offsets more than arrived; why_new=new_today nets accounts that left that day; seam=dropBank's keep-history write on the real store; no_claim=a swap whose new login arrives on a later day
+test('a swap of logins on the latest day moves neither the change nor any point', () => {
+  const { db } = storeOf('finnamon-demo.db'), f = FINNAMON['finnamon-demo.db'];
+  const plain = storeOf('finnamon-demo.db');
+  try {
+    const was = nw.delta(nw.netWorthHistory(plain.db, 600));
+    assert.equal(was.since, '2026-10-31', 'the latest day is the 1st of November: the change crosses the month');
+    relinkFidelity(db, '2026-11-01 07:00:00', '2026-11-01 07:30:00');
+    assert.deepEqual(nw.netWorthHistory(db, 600, { propertyHistory: false }), f.history, 'every point Finnamon\'s, the last day included');
+    assert.deepEqual(nw.delta(nw.netWorthHistory(db, 600)), was);
+    // The new login brings more than left: what left (the old login's last count, the day before) is offset, and the
+    // rest is new money, not growth, so the change is the other accounts' alone
+    const moved = Object.values(FINNAMON_BALANCES).reduce((n, rows) => n + rows.at(-1).current - rows.findLast(r => r.as_of < '2026-11-01').current, 0);
+    db.exec("UPDATE balances SET current = current + 1000 WHERE account_id='new-brk'");
+    const h = nw.netWorthHistory(db, 600);
+    assert.equal(h.at(-1).new_today, Math.round((1000 + moved) * 100) / 100);
+    assert.equal(nw.delta(h).amount, Math.round(h.at(-1).net_worth - h.at(-2).net_worth - 1000 - moved));
+    // It brings less: the offset stops at zero, so the shortfall shows as the fall it is
+    db.exec("UPDATE balances SET current = current - 3000 WHERE account_id='new-brk'");
+    assert.equal(nw.netWorthHistory(db, 600).at(-1).new_today, 0);
+    assert.equal(nw.delta(nw.netWorthHistory(db, 600)).amount, was.amount - 2000);
+  } finally { db.close(); plain.db.close(); }
+});
+
+// Value: protects=new_this_month's offset only for money that was counted before the 1st, and no point for hiding an account that never counted; fails_when=an account both first seen and hidden this month cancels a newer account's arrival, or a hide with no balance adds a day; why_new=review findings on the offset and hide points; seam=the real store; no_claim=a swap with overlapping logins
 test('only money counted before the 1st offsets new money, and hiding an account that never counted adds no point', () => {
   const { db } = storeOf('finnamon-demo.db'), f = FINNAMON['finnamon-demo.db'];
   try {
@@ -216,8 +261,8 @@ test('the trend counts each property at the value it had that day, and ends at t
   } finally { db.close(); }
 });
 
-// Value: protects=banks needing a new login sorted first with their state, Reconnect only where a login helps, the key's counts, and the month change; fails_when=a bank in ITEM_LOGIN_REQUIRED isn't first or isn't counted, a manual bank offers Reconnect, or the change isn't Finnamon's delta; why_new=the key and the modal's states are new; seam=the real store; no_claim=Reconnect itself (M5)
-test('a bank needing a new login sorts first and is counted on the key; the month change is Finnamon\'s', () => {
+// Value: protects=banks needing a new login sorted first with their state, Reconnect only where a login helps, the key's counts, and the 1-day change; fails_when=a bank in ITEM_LOGIN_REQUIRED isn't first or isn't counted, a manual bank offers Reconnect, or the purse's change isn't delta's; why_new=the key and the modal's states are new; seam=the real store; no_claim=Reconnect itself (M5)
+test('a bank needing a new login sorts first and is counted on the key; the change is the 1-day one', () => {
   const { db } = storeOf('finnamon-demo.db');
   try {
     db.exec("UPDATE items SET status='ITEM_LOGIN_REQUIRED', last_synced_at='2026-10-29 08:00:00' WHERE item_id='demo-rocket'");
@@ -232,7 +277,7 @@ test('a bank needing a new login sorts first and is counted on the key; the mont
     assert.deepEqual(p.key.fix.map(f => [f.name, f.why, f.reconnect]), [['Fidelity', 'error', false], ['Rocket Mortgage', 'login', true]], 'the key\'s line: each bank to fix, and whether Reconnect fixes it');
     assert.equal(p.stale_accounts, 3);
     assert.deepEqual(p.change, (({ amount, pct, since }) => ({ amount, pct, since }))(nw.delta(nw.netWorthHistory(db, 13))));
-    assert.equal(p.change.since, '2026-11-01');
+    assert.equal(p.change.since, '2026-10-31');
     assert.deepEqual(p.key.providers, ['Plaid']);
     // An older Finnamon's CSV bank is By file, after the linked ones
     const old = storeOf('finnamon-012.db');

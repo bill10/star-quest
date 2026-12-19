@@ -148,6 +148,9 @@ test('every tool\'s answer on the demo household is capped and carries no raw_js
       const rows = Object.values(data).filter(Array.isArray);
       for (const r of rows) assert.ok(r.length <= MAX_ROWS, `${where}: ${r.length} rows`);
     }
+    const p = json(answer(money, 'money_purse', { accounts: false }));
+    assert.equal(p.change_1_day.since, '2026-10-31', 'the change is over 1 day, named for it');
+    assert.ok(!('change_this_month' in p));
     const all = json(answer(money, 'money_transactions', { from: '2020-01-01', limit: 200 }));
     assert.equal(all.matched, 278 + 600, 'the count is the whole');
     assert.ok(all.transactions.length <= MAX_ROWS);
