@@ -654,7 +654,7 @@
           [
             [
               "money_purse",
-              "The purse: net worth, its change this month, the four totals and trend, and each account with its balance and how fresh it is."
+              "The purse: net worth, its 1-day change, the four totals and trend, and each account with its balance and how fresh it is."
             ],
             [
               "money_transactions",

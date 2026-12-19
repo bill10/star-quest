@@ -139,6 +139,7 @@ test('Backpack with the demo household: the purse, G, the eye, the key, the acco
     await page.until('!document.querySelector("#purse").hidden');
     assert.equal(await page.evaluate(text('[data-k=nw0]')), whole(NW), 'the closed purse: Finnamon\'s net worth');
     assert.equal(await page.evaluate('document.querySelector("#purse-body").hidden'), true, 'closed by default');
+    assert.match(await page.evaluate(text('#purse [data-k=chg]')), /^down \$402 \(0\.1%\) since 31 Oct$/, 'the 1-day change names the day before');
     await page.key('g');
     assert.equal(await page.evaluate('document.querySelector("#purse-body").hidden'), false, 'G opens it');
     assert.equal(await page.evaluate(text('[data-k=nw]')), whole(NW));
