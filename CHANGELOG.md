@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.22.2] - 2026-12-20
+
+### Fixed
+
+- **Money coming in is called a deposit, not "An unusual charge".** An unusual deposit on the Bulletin now says so, and a big one asks whether you were expecting it (*I expected it / Not expected / Not sure yet*) instead of telling you to call about your card. The purse's category picker no longer calls money in a charge either.
+
 ## [0.22.1] - 2026-12-20
 
 ### Fixed
