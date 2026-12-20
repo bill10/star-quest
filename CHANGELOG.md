@@ -4,6 +4,12 @@ Every release of Star Quest, newest first. Each section is written by
 `scripts/release.js` from the `changelog.d/` fragments merged since the last
 release; see [CONTRIBUTING.md](CONTRIBUTING.md#releases). Don't edit it by hand.
 
+## [0.22.1] - 2026-12-20
+
+### Fixed
+
+- **A line break inside a table's cell shows as one.** When Vega wrote `<br>` in a table, the tag showed as text; it now breaks the line. Any other HTML still shows as plain text.
+
 ## [0.22.0] - 2026-12-19
 
 ### Changed
