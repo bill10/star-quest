@@ -226,6 +226,41 @@ test('Done and answers on the Bulletin resolve the alert (dismiss, normal); an a
   } finally { t.cleanup(); }
 });
 
+// Value: protects=money in worded as a deposit, and its answers resolving the alert as a charge's do; fails_when=a deposit is called a charge or asks "Was it you?", "I expected it" doesn't dismiss, "Not expected" or "Not sure yet" resolves anything, "it's normal" writes no rule, or a charge's or a transfer's words change; why_new=a deposit was titled "An unusual charge"; seam=render, post and the real chat's answer; no_claim=the detector that writes the alert
+test('money in is a deposit, as a note and as a question', () => {
+  const render = (confidence, p, kind = 'anomaly:no_source') => alerts.render({ tier: 'anomaly', kind, verdict: 'promote', confidence, payload_json: JSON.stringify({ amount: -640, date: '2026-11-01', ...p }) });
+  assert.deepEqual(render('low', { name: 'Lantern Supply' }), { title: 'An unusual deposit', text: '$640.00 from Lantern Supply, 1 November.' });
+  assert.equal(render('low', {}).text, '$640.00 from a sender with no name, 1 November.');
+  const q = render('high', { name: 'Lantern Supply' });
+  assert.equal(q.title, 'A big deposit');
+  assert.deepEqual(q.choices, ['I expected it', 'Not expected', 'Not sure yet']);
+  assert.match(q.text, /^\$640\.00 from Lantern Supply, 1 November\. Were you expecting it\? If not, ask the bank or the sender about it before you spend it/);
+  assert.doesNotMatch(q.text, /Was it you|card|freeze|charge/);
+
+  // Money out, and transfers either way, read as they did
+  assert.deepEqual(render('low', { amount: 640 }), { title: 'An unusual charge', text: '$640.00 at a charge with no name, 1 November.' });
+  assert.deepEqual(render('high', { amount: 640, name: 'Lantern Supply' }), { title: 'A big charge', choices: ['It was me', 'Not me', 'Not sure yet'],
+    text: "$640.00 at Lantern Supply, 1 November. Was it you? If it wasn't, call the number on the back of the card or the bank: I can't freeze it. If it's normal there, say so and I won't ask about it again." });
+  for (const amount of [640, -640]) for (const c of ['low', 'high']) assert.equal(render(c, { amount, name: 'Lantern Supply' }, 'anomaly:unmatched_transfer').title, 'A transfer');
+});
+
+test('answers on a deposit: "I expected it" dismisses, "it\'s normal" writes the rule, the other two change nothing', () => {
+  const t = setup();
+  try {
+    const add = t.db.prepare("INSERT INTO alerts (tier, kind, key, account_id, payload_json, as_of, verdict, confidence) VALUES ('anomaly', 'anomaly:no_source', ?, 'demo-chk', ?, '2026-11-03 12:00:00', 'promote', 'high')");
+    const answers = { 'I expected it': 'dismissed', "It's normal": 'normal', 'Not expected': null, 'Not sure yet': null };
+    const keys = Object.keys(answers);
+    keys.forEach((a, i) => add.run(`anom:nosrc:in-${i}`, JSON.stringify({ name: `Lantern Supply ${i}`, amount: -640, date: '2026-11-02' })));
+    alerts.post(t.db, t.bulletin);
+    keys.forEach((answer, i) => {
+      const key = `anom:nosrc:in-${i}`, item = itemFor(t, key);
+      assert.equal(item.title, 'A big deposit');
+      assert.deepEqual(t.chat.answer(item.id, answer, { typed: answer === "It's normal" }), { ok: true });
+      assert.equal(alertBy(t.db, key).resolution, answers[answer], answer);
+    });
+  } finally { t.cleanup(); }
+});
+
 // Value: protects=bank text staying data on the Bulletin; fails_when=a merchant name's markdown marks reach the item's words; why_new=new; seam=render; no_claim=every Plaid field
 test('bank text on an item is plain: no markdown marks or links from a merchant name', () => {
   const w = alerts.render({ tier: 'rule', kind: 'duplicate_charge', payload_json: JSON.stringify({ merchant: '**[click](http://x)** _now_', amount: 12, account: 'Card', mask: '1234', date_a: '2026-11-01', date_b: '2026-11-01' }) });
