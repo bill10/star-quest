@@ -3,7 +3,7 @@
 // turn's end (its closing text is the reply since 11/22): # headings (all one size, a bold line), ``` code blocks (kept
 // whole, blank lines and all), > quotes and --- rules. parse() makes a tree of plain objects; dom() builds it with
 // createElement and text nodes, so nothing Vega writes ever reaches innerHTML.
-// Anything else (raw HTML, a javascript: link, an image) stays as the literal text it was.
+// <br> is a line break (a table's cell has no other). Anything else (other raw HTML, a javascript: link, an image) stays as the literal text it was.
 
 const ITEM = /^\s*(?:[-*+]|(\d{1,9})[.)])\s+(.*)$/;
 const ROW = /^\s*\|.*\|\s*$/;
@@ -26,7 +26,7 @@ function runs(text) {
   if (buf.length) out.push({ text: buf.join('\n') });
   return out;
 }
-const INLINE = /`([^`\n]+)`|\*\*(?=\S)(.+?)\*\*|\*(?=[^*\s])([^*\n]*?[^*\s])\*|\[([^\]\n]+)\]\(\s*([^)\s]+)\s*\)|(https?:\/\/[^\s<>"“”]+)/gi;
+const INLINE = /`([^`\n]+)`|\*\*(?=\S)(.+?)\*\*|\*(?=[^*\s])([^*\n]*?[^*\s])\*|\[([^\]\n]+)\]\(\s*([^)\s]+)\s*\)|(https?:\/\/[^\s<>"“”]+)|[ \t]*(<br\s*\/?>)[ \t]*/gi;
 // A bare URL ends before punctuation that is the sentence's, and before a ")" or "]" that has no opener in the URL
 function trimUrl(u) {
   for (;;) {
@@ -41,7 +41,7 @@ export function inline(s, inLink = false) {
   const out = [];
   let last = 0;
   for (const m of s.matchAll(INLINE)) {
-    const [all, code, bold, em, label, href, bare] = m;
+    const [all, code, bold, em, label, href, bare, br] = m;
     if (m.index > last) out.push(s.slice(last, m.index));
     if (bare) {
       const url = trimUrl(bare);
@@ -51,7 +51,8 @@ export function inline(s, inLink = false) {
       continue;
     }
     last = m.index + all.length;
-    if (code) out.push({ tag: 'code', kids: [code] });
+    if (br) out.push('\n'); // the one way to break a line in a table's cell
+    else if (code) out.push({ tag: 'code', kids: [code] });
     else if (bold) out.push({ tag: 'strong', kids: inline(bold, inLink) });
     else if (em) out.push({ tag: 'em', kids: inline(em, inLink) });
     else if (/^https?:\/\//i.test(href)) out.push({ tag: 'a', href, kids: inline(label, true) });

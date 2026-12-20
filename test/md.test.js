@@ -87,6 +87,14 @@ test('pipe tables stay tables', () => {
   assert.equal(md('| a | b |\n|---|---|\n| x | **y** |'), '<table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><th>x</th><td><strong>y</strong></td></tr></tbody></table>');
 });
 
+// Value: protects=line breaks in table cells; fails_when=<br> shows as text, or other tags or a <br> in code become markup
+test('<br> is a line break, in a table cell and elsewhere; in code it is text, and no other tag is markup', () => {
+  assert.equal(md('| a | b |\n|---|---|\n| x | **10 AM:** go<br>**2 PM:** back <br/> home |'), '<table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><th>x</th><td><strong>10 AM:</strong> go<br><strong>2 PM:</strong> back<br>home</td></tr></tbody></table>');
+  assert.equal(md('one<BR />two **a<br>b**'), '<p>one<br>two <strong>a<br>b</strong></p>');
+  assert.equal(md('`<br>` <b>x</b> <br onclick=x>'), '<p><code>&lt;br&gt;</code> &lt;b&gt;x&lt;/b&gt; &lt;br onclick=x&gt;</p>');
+  assert.equal(plain('go<br>back'), 'go\nback', 'read aloud, the tag is not said');
+});
+
 test('read aloud: the words without the symbols', () => {
   assert.equal(plain('Ask **before**:\n- spends `money`;\n- [a link](https://a.example).'), 'Ask before:\n\nspends money;\na link.');
 });
