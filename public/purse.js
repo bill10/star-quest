@@ -1097,7 +1097,7 @@ function drawDetail(id) {
     }
     const li = el('li'), who = el('div', 'payee', t.name || 'A transaction');
     if (t.pending) who.append(el('mark', null, 'Pending'));
-    who.append(catButton({ id: t.id, name: t.name, code: t.category_code ?? null, label: t.category }, () => { openDetail(shown); if (lgDlg.open && lgKind !== 'property') loadLedger(); }));
+    who.append(catButton({ id: t.id, name: t.name, amount: t.amount, code: t.category_code ?? null, label: t.category }, () => { openDetail(shown); if (lgDlg.open && lgKind !== 'property') loadLedger(); }));
     const inn = t.amount < 0; // Plaid's sign: positive is money out
     li.append(el('time', null, shortDay(parse(t.date))), who, el('span', `amt${inn ? ' in' : ''}`, veiled ? '••••' : `${inn ? '+' : a.owed ? '' : '−'}${cents(t.amount)}`));
     li.querySelector('time').dateTime = t.date;
@@ -1443,7 +1443,7 @@ function drawAccountsAndTx() {
     if (t.pending) mer.append(' ', el('mark', null, 'Pending'));
     const inn = t.amount < 0;
     li.append(time, mer, el('span', 'last4 num', t.mask ? `···${t.mask}` : ''),
-      catButton({ id: t.id, name: t.name, code: t.category, label: t.category_label }, r => { lgSay(categorySaid(t, r)); loadLedger(); }),
+      catButton({ id: t.id, name: t.name, amount: t.amount, code: t.category, label: t.category_label }, r => { lgSay(categorySaid(t, r)); loadLedger(); }),
       el('span', `amt${inn ? ' in' : ''}`, veiled ? '••••' : `${inn ? '+' : owed ? '' : '−'}${cents(t.amount)}`));
     ol.append(li);
   }
@@ -1480,10 +1480,11 @@ function budgetEffect(t, code) {
   if (!out.length && !into.length) return after.length ? `It stays in ${andList(after)}.` : 'It counts toward no budget either way.';
   return `Moves it between budgets too: ${[out.length ? `out of ${andList(out)}` : '', into.length ? `into ${andList(into)}` : ''].filter(Boolean).join(', ')}.`;
 }
+const txNoun = t => (t.amount < 0 ? 'transaction' : 'charge'); // money in (negative) may be a deposit, a refund or a card payment
 function categorySaid(t, r) {
   const lab = r.category ? (cats?.find(c => c.code === r.category)?.label ?? r.category) : 'no category';
   if (r.rule) return `Every ${t.name || 'charge from that merchant'} charge is under ${lab} from now on${r.charges ? `: ${plural(r.charges, 'charge')} so far` : ''}.`;
-  return `This ${t.name || ''} charge is under ${lab} now.`.replace('  ', ' ');
+  return `This ${t.name || ''} ${txNoun(t)} is under ${lab} now.`.replace('  ', ' ');
 }
 
 function catButton(t, onDone) {
@@ -1519,13 +1520,13 @@ async function openPicker(wrap, b, t, onDone) {
   lab.innerHTML = '<i class="i i-search" aria-hidden="true"></i><span class="vh">Find a category</span>';
   lab.append(q);
   ul.setAttribute('role', 'listbox');
-  ul.setAttribute('aria-label', `Categories for ${t.name || 'this charge'}`);
+  ul.setAttribute('aria-label', `Categories for ${t.name || `this ${txNoun(t)}`}`);
   const every = el('input');
   every.type = 'checkbox';
   every.checked = !!t.name;
   every.disabled = !t.name;
   const all = el('label', 'cp-all');
-  all.append(every, el('span', null, t.name ? `Every ${t.name} charge, from now on` : 'This charge only: it has no merchant name'));
+  all.append(every, el('span', null, t.name ? `Every ${t.name} charge, from now on` : `This ${txNoun(t)} only: it has no merchant name`));
   const note = el('p', 'cp-note', budgetEffect(t));
   err.hidden = true;
   err.setAttribute('role', 'alert');

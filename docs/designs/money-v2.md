@@ -180,7 +180,7 @@ The Backpack's menu count reads *2 banks need you*. *Plaid developer keys* stays
 - **Right: the facts.** Balance (or Owed), Available (or Credit left), Counted, Kind, Number, **Bank** (its name, which goes back to the list, its state, its provider, and *Reconnect* when it needs a new login), Alerts and *In net worth*. A boxed line closes the column: *Nothing in Star Quest can move money out of it.*
 
 **9. An alert** (`money-v2-bulletin.html`, `bulletin.png`). After each count the server runs the detectors and posts what they find to the Bulletin under **Money**. That tag is not *Finnamon*, which is a code project with its own quests.
-- **Questions** are things only you can settle, with Vega's recommendation: a big charge (*It was me / Not me / Not sure yet*) and a bank that needs a new login (*Reconnect / Later*).
+- **Questions** are things only you can settle, with Vega's recommendation: a big charge (*It was me / Not me / Not sure yet*), a big deposit (*I expected it / Not expected / Not sure yet*) and a bank that needs a new login (*Reconnect / Later*).
 - **Notes** are written down, with nothing to answer: low balance, a bill due, pay landed, a price went up.
 
 Vega's words stay true to what it can do: *"I can't move it"*, *"I can't freeze it"*.

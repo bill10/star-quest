@@ -13,13 +13,14 @@
 //
 // How (routeOf): a question for what only the user can settle, a note for the rest.
 // - question: a bank that needs a new login (sync_health in RELOGIN, consent_expiring), choices Reconnect / Later; and a
-//   big charge, an anomaly Vega promoted with high confidence, choices It was me / Not me / Not sure yet;
+//   big charge, an anomaly Vega promoted with high confidence, choices It was me / Not me / Not sure yet
+//   (money in, a negative amount, is a big deposit instead: I expected it / Not expected / Not sure yet);
 // - note: every other rule (low balance, a duplicate, a new subscription, a price change, budget pace, a bank not
 //   counting, a broken detector), and an anomaly Vega promoted with low confidence (Finnamon's Sunday roundup).
 //
-// Back (settled): Done on a note or a question dismisses the alert (fine this once); "It was me" dismisses it too; an
+// Back (settled): Done on a note or a question dismisses the alert (fine this once); "It was me" and "I expected it" dismiss it too; an
 // answer that says it's normal writes the "it's normal" rule (budgets.normal from the alert, scoped as that alert is).
-// Not me, Not sure yet, Reconnect and Later change nothing: Vega reads the answer and the alert stays open (a bank's
+// Not me, Not expected, Not sure yet, Reconnect and Later change nothing: Vega reads the answer and the alert stays open (a bank's
 // closes by itself once it counts again, detect.resolveRecovered). An item whose alerts were all resolved some other
 // way (Vega's money_resolve, a bank that recovered) is taken down from the Bulletin on the next routing.
 import { existsSync } from 'fs';
@@ -32,6 +33,7 @@ export const PROJECT = 'Money';
 export const RELOGIN = ['ITEM_LOGIN_REQUIRED', 'PENDING_EXPIRATION', 'PENDING_DISCONNECT']; // what an update-mode login fixes (notify.RELOGIN)
 const NO_RECONNECT = ['NO_TOKEN', 'ITEM_NOT_FOUND', 'INVALID_ACCESS_TOKEN', 'DB_ERROR', 'SYNC_ERROR'];
 export const CHARGE_CHOICES = ['It was me', 'Not me', 'Not sure yet'];
+export const DEPOSIT_CHOICES = ['I expected it', 'Not expected', 'Not sure yet'];
 export const LOGIN_CHOICES = ['Reconnect', 'Later'];
 const HANDED = 'sq_triage_handed'; // state: the groups last handed to Vega, JSON
 const BY_HAND = "(item_id = 'manual:by-hand' OR item_id IN (SELECT item_id FROM sq_items WHERE provider = 'byhand'))";
@@ -168,6 +170,10 @@ export function merchantNow(db, a) {
   return db.prepare('SELECT display FROM tx_now WHERE transaction_id = ?').get(a.transaction_id)?.display ?? null;
 }
 
+// An unusual charge's amount, and whether it is money in (negative, Plaid's sign) that isn't a transfer
+const amountOf = p => Number(p.amount ?? p.last_amount ?? p.avg_amount);
+const isDeposit = a => a.kind.startsWith('anomaly:') && a.kind !== 'anomaly:unmatched_transfer' && amountOf(payload(a)) < 0;
+
 // { title, text, choices?, recommended? } for one alert (the family's best), in Vega's voice. notify.render's facts.
 export function render(a, { top = [], merchant = null } = {}) {
   const p = payload(a), k = a.kind, route = routeOf(a);
@@ -241,15 +247,19 @@ export function render(a, { top = [], merchant = null } = {}) {
     return { title: 'A bill skipped', text: `${payee(p.merchant, 'A bill')} usually charges ${money(p.avg_amount)} ${bank(String(p.frequency ?? '').toLowerCase().replace(/_/g, ' '))} on ${account(p)}, last on ${day(p.last_date)}. It was due on ${day(p.predicted_next_date)} and hasn't come.${reasonOf(a)}` };
   }
   if (k.startsWith('anomaly:')) {
-    const amount = Number(p.amount ?? p.last_amount ?? p.avg_amount), out = !(amount < 0), xfer = k === 'anomaly:unmatched_transfer';
-    let head = `${money(Math.abs(amount))} ${out ? (xfer ? 'to' : 'at') : 'from'} ${payee(merchant || p.merchant || p.name, 'a charge with no name')}${p.account ? ` on ${account(p)}` : ''}${p.date ? `, ${day(p.date)}` : ''}`;
+    const amount = amountOf(p), out = !(amount < 0), xfer = k === 'anomaly:unmatched_transfer', deposit = isDeposit(a);
+    let head = `${money(Math.abs(amount))} ${out ? (xfer ? 'to' : 'at') : 'from'} ${payee(merchant || p.merchant || p.name, out ? 'a charge with no name' : 'a sender with no name')}${p.account ? ` on ${account(p)}` : ''}${p.date ? `, ${day(p.date)}` : ''}`;
     // (not when an alias has renamed it since the count: the new name may be a place you know)
     if (k === 'anomaly:first_merchant' && p.merchant && (!merchant || merchant === p.merchant)) head += ', the first time there';
+    if (route === 'question' && deposit) {
+      return { title: 'A big deposit', choices: DEPOSIT_CHOICES,
+        text: `${head}.${reasonOf(a)} Were you expecting it? If not, ask the bank or the sender about it before you spend it: they may take it back. If it's normal from there, say so and I won't ask about it again.` };
+    }
     if (route === 'question') {
       return { title: xfer ? 'A transfer' : 'A big charge', choices: CHARGE_CHOICES,
         text: `${head}.${reasonOf(a)} Was it you? If it wasn't, call the number on the back of the card or the bank: I can't freeze it. If it's normal there, say so and I won't ask about it again.` };
     }
-    return { title: xfer ? 'A transfer' : 'An unusual charge', text: `${head}.${reasonOf(a)}` };
+    return { title: xfer ? 'A transfer' : deposit ? 'An unusual deposit' : 'An unusual charge', text: `${head}.${reasonOf(a)}` };
   }
   return { title: 'An alert', text: `${bank(k)}: something changed in your money. Ask me about it, and I'll look.` };
 }
@@ -291,11 +301,16 @@ export function sweep(db, bulletin) {
 // Returns what was done, or null.
 export function settle(db, q) {
   if (!q?.id || !['answered', 'done'].includes(q.status)) return null;
-  const open = db.prepare('SELECT a.id, a.kind FROM sq_alert_posts p JOIN alerts a ON a.id = p.alert_id WHERE p.bulletin_id = ? AND a.resolved_at IS NULL ORDER BY a.id').all(q.id);
+  const open = db.prepare('SELECT a.id, a.kind, a.payload_json FROM sq_alert_posts p JOIN alerts a ON a.id = p.alert_id WHERE p.bulletin_id = ? AND a.resolved_at IS NULL ORDER BY a.id').all(q.id);
   if (!open.length) return null;
   const answer = String(q.answer ?? '').trim();
-  const normal = /\b(it'?s|that'?s|is|was)\s+(normal|fine there|expected)\b|^normal\b/i.test(answer) && !/\bnot\s+normal\b/i.test(answer);
-  const how = q.status === 'done' || q.done ? 'dismiss' : normal ? 'normal' : /^it was me\b/i.test(answer) ? 'dismiss' : null;
+  // A deposit's question asks "Were you expecting it?", so there "expected" answers for this once and writes no rule, and
+  // only as the whole answer ("I expected it next month, not now" is for Vega to read)
+  const deposit = open.some(isDeposit);
+  const says = deposit ? /\b(it'?s|that'?s|is|was)\s+(normal|fine there)\b|^normal\b/i : /\b(it'?s|that'?s|is|was)\s+(normal|fine there|expected)\b|^normal\b/i;
+  const fine = /^it was me\b/i.test(answer) || (deposit && /^(yes,? )?(i expected it|it was expected)[.!]*$/i.test(answer));
+  const normal = says.test(answer) && !/\bnot\s+normal\b/i.test(answer);
+  const how = q.status === 'done' || q.done ? 'dismiss' : normal ? 'normal' : fine ? 'dismiss' : null;
   if (!how) return null;
   const a = open[0];
   return tx(db, () => (how === 'normal' ? { how, ...budgets.normal(db, { alertId: a.id, note: 'from the Bulletin' }) } : { how, ...budgets.dismiss(db, a.id) }));
