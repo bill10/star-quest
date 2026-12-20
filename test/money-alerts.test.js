@@ -244,18 +244,19 @@ test('money in is a deposit, as a note and as a question', () => {
   for (const amount of [640, -640]) for (const c of ['low', 'high']) assert.equal(render(c, { amount, name: 'Lantern Supply' }, 'anomaly:unmatched_transfer').title, 'A transfer');
 });
 
-test('answers on a deposit: "I expected it" dismisses, "it\'s normal" writes the rule, the other two change nothing', () => {
+test('answers on a deposit: "I expected it" dismisses, "it\'s normal" writes the rule, anything else changes nothing', () => {
   const t = setup();
   try {
     const add = t.db.prepare("INSERT INTO alerts (tier, kind, key, account_id, payload_json, as_of, verdict, confidence) VALUES ('anomaly', 'anomaly:no_source', ?, 'demo-chk', ?, '2026-11-03 12:00:00', 'promote', 'high')");
-    const answers = { 'I expected it': 'dismissed', "It's normal": 'normal', 'Not expected': null, 'Not sure yet': null };
+    const answers = { 'I expected it': 'dismissed', "It's normal": 'normal', 'Not expected': null, 'Not sure yet': null,
+      'Yes, it was expected': 'dismissed', "I don't think that was expected": null, 'I expected it next month, not now': null };
     const keys = Object.keys(answers);
     keys.forEach((a, i) => add.run(`anom:nosrc:in-${i}`, JSON.stringify({ name: `Lantern Supply ${i}`, amount: -640, date: '2026-11-02' })));
     alerts.post(t.db, t.bulletin);
     keys.forEach((answer, i) => {
       const key = `anom:nosrc:in-${i}`, item = itemFor(t, key);
       assert.equal(item.title, 'A big deposit');
-      assert.deepEqual(t.chat.answer(item.id, answer, { typed: answer === "It's normal" }), { ok: true });
+      assert.deepEqual(t.chat.answer(item.id, answer, { typed: !alerts.DEPOSIT_CHOICES.includes(answer) }), { ok: true });
       assert.equal(alertBy(t.db, key).resolution, answers[answer], answer);
     });
   } finally { t.cleanup(); }

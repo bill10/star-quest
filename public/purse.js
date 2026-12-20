@@ -1480,7 +1480,7 @@ function budgetEffect(t, code) {
   if (!out.length && !into.length) return after.length ? `It stays in ${andList(after)}.` : 'It counts toward no budget either way.';
   return `Moves it between budgets too: ${[out.length ? `out of ${andList(out)}` : '', into.length ? `into ${andList(into)}` : ''].filter(Boolean).join(', ')}.`;
 }
-const txNoun = t => (t.amount < 0 ? 'deposit' : 'charge'); // money in is negative (Plaid's sign)
+const txNoun = t => (t.amount < 0 ? 'transaction' : 'charge'); // money in (negative) may be a deposit, a refund or a card payment
 function categorySaid(t, r) {
   const lab = r.category ? (cats?.find(c => c.code === r.category)?.label ?? r.category) : 'no category';
   if (r.rule) return `Every ${t.name || 'charge from that merchant'} charge is under ${lab} from now on${r.charges ? `: ${plural(r.charges, 'charge')} so far` : ''}.`;

@@ -170,6 +170,10 @@ export function merchantNow(db, a) {
   return db.prepare('SELECT display FROM tx_now WHERE transaction_id = ?').get(a.transaction_id)?.display ?? null;
 }
 
+// An unusual charge's amount, and whether it is money in (negative, Plaid's sign) that isn't a transfer
+const amountOf = p => Number(p.amount ?? p.last_amount ?? p.avg_amount);
+const isDeposit = a => a.kind.startsWith('anomaly:') && a.kind !== 'anomaly:unmatched_transfer' && amountOf(payload(a)) < 0;
+
 // { title, text, choices?, recommended? } for one alert (the family's best), in Vega's voice. notify.render's facts.
 export function render(a, { top = [], merchant = null } = {}) {
   const p = payload(a), k = a.kind, route = routeOf(a);
@@ -243,7 +247,7 @@ export function render(a, { top = [], merchant = null } = {}) {
     return { title: 'A bill skipped', text: `${payee(p.merchant, 'A bill')} usually charges ${money(p.avg_amount)} ${bank(String(p.frequency ?? '').toLowerCase().replace(/_/g, ' '))} on ${account(p)}, last on ${day(p.last_date)}. It was due on ${day(p.predicted_next_date)} and hasn't come.${reasonOf(a)}` };
   }
   if (k.startsWith('anomaly:')) {
-    const amount = Number(p.amount ?? p.last_amount ?? p.avg_amount), out = !(amount < 0), xfer = k === 'anomaly:unmatched_transfer', deposit = !out && !xfer;
+    const amount = amountOf(p), out = !(amount < 0), xfer = k === 'anomaly:unmatched_transfer', deposit = isDeposit(a);
     let head = `${money(Math.abs(amount))} ${out ? (xfer ? 'to' : 'at') : 'from'} ${payee(merchant || p.merchant || p.name, out ? 'a charge with no name' : 'a sender with no name')}${p.account ? ` on ${account(p)}` : ''}${p.date ? `, ${day(p.date)}` : ''}`;
     // (not when an alias has renamed it since the count: the new name may be a place you know)
     if (k === 'anomaly:first_merchant' && p.merchant && (!merchant || merchant === p.merchant)) head += ', the first time there';
@@ -297,11 +301,16 @@ export function sweep(db, bulletin) {
 // Returns what was done, or null.
 export function settle(db, q) {
   if (!q?.id || !['answered', 'done'].includes(q.status)) return null;
-  const open = db.prepare('SELECT a.id, a.kind FROM sq_alert_posts p JOIN alerts a ON a.id = p.alert_id WHERE p.bulletin_id = ? AND a.resolved_at IS NULL ORDER BY a.id').all(q.id);
+  const open = db.prepare('SELECT a.id, a.kind, a.payload_json FROM sq_alert_posts p JOIN alerts a ON a.id = p.alert_id WHERE p.bulletin_id = ? AND a.resolved_at IS NULL ORDER BY a.id').all(q.id);
   if (!open.length) return null;
   const answer = String(q.answer ?? '').trim();
-  const normal = /\b(it'?s|that'?s|is|was)\s+(normal|fine there|expected)\b|^normal\b/i.test(answer) && !/\bnot\s+normal\b/i.test(answer);
-  const how = q.status === 'done' || q.done ? 'dismiss' : normal ? 'normal' : /^(it was me|i expected it)\b/i.test(answer) ? 'dismiss' : null;
+  // A deposit's question asks "Were you expecting it?", so there "expected" answers for this once and writes no rule, and
+  // only as the whole answer ("I expected it next month, not now" is for Vega to read)
+  const deposit = open.some(isDeposit);
+  const says = deposit ? /\b(it'?s|that'?s|is|was)\s+(normal|fine there)\b|^normal\b/i : /\b(it'?s|that'?s|is|was)\s+(normal|fine there|expected)\b|^normal\b/i;
+  const fine = /^it was me\b/i.test(answer) || (deposit && /^(yes,? )?(i expected it|it was expected)[.!]*$/i.test(answer));
+  const normal = says.test(answer) && !/\bnot\s+normal\b/i.test(answer);
+  const how = q.status === 'done' || q.done ? 'dismiss' : normal ? 'normal' : fine ? 'dismiss' : null;
   if (!how) return null;
   const a = open[0];
   return tx(db, () => (how === 'normal' ? { how, ...budgets.normal(db, { alertId: a.id, note: 'from the Bulletin' }) } : { how, ...budgets.dismiss(db, a.id) }));
