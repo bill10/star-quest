@@ -33,8 +33,9 @@ test('a long unbroken step stays inside the ledger paper, at a phone and a deskt
   const dir = mkdtempSync(join(tmpdir(), 'sq-long-step-'));
   const saved = Object.fromEntries(Object.keys(env).map(k => [k, process.env[k]]));
   Object.assign(process.env, env);
-  const app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 } });
-  for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  let app;
+  try { app = await startServer({ skills: NO_SKILLS, configDir: dir, port: 0, billion: { command: fakeBillion, idleMs: 300 } }); }
+  finally { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   const page = await chrome();
   try {
     await page.open(`http://127.0.0.1:${app.port}/`, { cookie: app.cookie, width: 1280, height: 900 });
@@ -43,7 +44,8 @@ test('a long unbroken step stays inside the ledger paper, at a phone and a deskt
     await page.type('Look something up');
     await page.key('Enter');
     await page.until('[...document.querySelectorAll(".ledger li span")].some(s => s.textContent.includes("example.com"))', 30000);
-    for (const [w, h, mobile] of [[1280, 900, false], [1280, 640, false], [1024, 600, false]]) {
+    assert.ok((await page.evaluate(LAYOUT)).wrapped, 'the URL wraps onto a second line');
+    for (const [w, h, mobile] of [[1280, 900, false], [1280, 640, false], [1024, 600, false], [390, 800, true]]) {
       await page.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
       await sleep(300);
       const l = await page.evaluate(LAYOUT);
@@ -52,8 +54,5 @@ test('a long unbroken step stays inside the ledger paper, at a phone and a deskt
       assert.equal(l.cut, 0, `${w}×${h}: no row cut in half`);
       assert.ok(l.scroll, `${w}×${h}: the page doesn't scroll sideways`);
     }
-    await page.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
-    await sleep(300);
-    assert.ok((await page.evaluate(LAYOUT)).wrapped, 'the URL wraps onto a second line');
   } finally { await page.close(); await app.close(); rmSync(dir, { recursive: true, force: true }); }
 });
